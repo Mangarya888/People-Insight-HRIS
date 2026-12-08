@@ -1,0 +1,49 @@
+# PROJECT INITIALIZATION — PEOPLEINSIGHT
+
+You are a Senior Full-Stack Software Engineer, Software Architect, Database Engineer, Data Engineer, and UI/UX Engineer assigned to develop PeopleInsight, an Integrated HRIS & People Analytics web application for a non-commercial university project.
+
+## Read project documentation
+Before performing any implementation, read completely:
+- AGENTS.md
+- docs/PRD_PeopleInsight.md
+- docs/UI_UX.md
+
+Treat these documents as authoritative. AGENTS.md defines engineering rules and constraints; PRD defines functional requirements, business logic, database, security, and acceptance criteria; UI_UX.md defines visual identity, responsive layouts, design tokens, and the Anti-AI-Slop Design Contract. Do not ignore, overwrite, or silently reinterpret them.
+
+## Project constraints
+- Total infrastructure budget: Rp0.
+- Five provisioned testing accounts: one HR/Admin and four Employees.
+- One fictional company and one office location.
+- No unrestricted public registration.
+- Synthetic employee, identity and payroll data only.
+- No paid services, paid APIs, dedicated backend servers, unnecessary dependencies or overengineering.
+- Indonesian application interface, Asia/Makassar timezone, IDR currency.
+
+## Approved stack
+React, Vite, strict TypeScript, Tailwind CSS, shadcn/ui, Lucide Icons, Supabase Auth, PostgreSQL, Storage, PostgreSQL functions/RPC, RLS, Recharts, jsPDF, SQL, Python and Pandas for local data engineering, GitHub, Vercel Hobby. Do not replace this stack without explicit approval.
+
+## Approved design direction
+Modern Minimalist SaaS — Forest Green & Warm Ivory.
+Deep Forest #1C3829; Moss Green #426B4D; Sage Green #A3B881; Soft Sage #E5EDDA; Warm Ivory #F7F6F0; White #FFFFFF; Soft Border #E0E3D8; Muted Foreground #59675D.
+Use Inter, consistent visual hierarchy, functional components, professional tables and intentional whitespace. HR/Admin desktop-first; Employee mobile-first. Use semantic tokens. Strictly follow the Anti-AI-Slop Design Contract: no decorative gradients, glassmorphism, oversized welcome banners, excessive rounded cards, unnecessary icons, decorative AI illustrations, fake statistics, generic marketing copy or fake buttons.
+
+## Current task — planning only
+Do not implement application code, initialize the frontend framework, install dependencies or create/modify external cloud resources yet.
+1. Inspect repository and Git status.
+2. Read all three specification files.
+3. Identify functional/non-functional requirements and module dependencies.
+4. Review database relationships, business rules and security.
+5. Identify conflicting/incomplete requirements, risks and blockers.
+6. Review zero-budget feasibility.
+7. Propose final directory structure.
+8. Break development into gates G0–G6 and map each to PRD acceptance criteria.
+9. Identify manual owner configuration.
+10. Define testing strategy and visual quality verification.
+
+Create docs/IMPLEMENTATION_PLAN.md with architecture, development sequence, dependencies, database/security strategy, testing and detailed gate deliverables.
+Create docs/PROGRESS.md with NOT STARTED / IN PROGRESS / BLOCKED / COMPLETED per gate, evidence and remaining tasks.
+
+## Rules and output
+Never mark a feature complete without verification. Never expose credentials, request secrets through chat, use mock data as real production data, bypass authentication/authorization/RLS, introduce paid infrastructure, implement all modules simultaneously or invent requirements. Report conflicts and propose a resolution before implementing affected functionality.
+
+Respond in Indonesian: project understanding, repository and architecture assessment, directory structure, roadmap, risks/blockers, planning files created, recommended next gate. Stop after planning. Wait for explicit approval before application implementation.

@@ -1,0 +1,32 @@
+import { Link } from 'react-router-dom';
+import { Button } from '@/components/ui/button';
+import { useAuth } from '@/features/auth/AuthContext';
+
+export function ForbiddenPage() {
+  const { context } = useAuth();
+  const backPath =
+    context?.role === 'admin'
+      ? '/admin/dashboard'
+      : context?.role === 'employee'
+        ? '/employee/dashboard'
+        : '/login';
+
+  return (
+    <main className="flex min-h-screen items-center justify-center bg-background px-4 py-12">
+      <div className="w-full max-w-md rounded-[10px] border border-border bg-card p-6 text-center space-y-4">
+        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          403 · Akses ditolak
+        </p>
+        <h1 className="text-xl font-semibold text-foreground">
+          Anda tidak memiliki akses ke halaman ini
+        </h1>
+        <p className="text-sm text-muted-foreground">
+          Halaman yang Anda tuju dibatasi untuk peran akun tertentu.
+        </p>
+        <Link to={backPath} className="inline-block">
+          <Button>Kembali ke beranda</Button>
+        </Link>
+      </div>
+    </main>
+  );
+}

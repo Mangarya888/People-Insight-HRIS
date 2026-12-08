@@ -1,0 +1,30 @@
+# EXECUTE G0 — HIGH-FIDELITY UI PROTOTYPE
+
+Read and follow AGENTS.md, docs/PRD_PeopleInsight.md, docs/UI_UX.md, docs/IMPLEMENTATION_PLAN.md and docs/PROGRESS.md. Inspect the repository first.
+
+I explicitly authorize a limited high-fidelity frontend prototype as part of G0, not implementation of real business features. If the planning gate prohibits framework setup, document the limited prototype exception and keep G1 foundation pending.
+
+## Objective
+Build a professional, responsive visual prototype using the approved stack and Forest Green & Warm Ivory design system. Initialize React, Vite, TypeScript, Tailwind CSS and necessary approved UI components, preserving existing documentation and code.
+
+Prototype screens only:
+1. Login
+2. HR/Admin Dashboard
+3. Employee Management
+4. Employee Mobile Dashboard
+5. Attendance
+6. Payroll
+7. People Analytics
+
+Create reusable design tokens, typography, layout, sidebar, header, mobile navigation, buttons, forms, tables and charts. Complete/review the conceptual ERD draft and user flows required by G0; do not apply database migrations yet.
+
+## Design quality
+Strictly follow UI_UX.md Anti-AI-Slop Design Contract. Adapt shadcn/ui defaults to the approved tokens. Use consistent spacing, restrained typography, accessible contrast, meaningful hierarchy and appropriate information density. Avoid decorative elements without workflow value.
+
+## Prototype limitations
+Do not implement real authentication, payroll processing, camera capture, GPS validation or database operations. Clearly label synthetic fixtures and isolate prototype-only interactions from future business logic. Do not introduce an authentication bypass that can persist in production. Do not create Supabase or Vercel resources yet. Keep cost Rp0.
+
+## Verification
+Run locally, lint, typecheck, tests where applicable and production build. Inspect actual rendered screenshots at 1440, 1280, 768, 390 and 360px if browser tooling is available. Check VQ-01–VQ-08, fix alignment, spacing, overflow, contrast and responsive issues. Report PASS/FAIL/BLOCKED with evidence; do not invent screenshot or test results. Update docs/PROGRESS.md and relevant planning docs.
+
+Respond in Indonesian with implementation details, changed files, verification results, remaining visual issues and manual steps. Stop after prototype; G0 visual approval requires human review. Do not proceed to G1 until I approve.

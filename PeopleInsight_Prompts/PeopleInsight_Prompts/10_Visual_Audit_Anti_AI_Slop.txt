@@ -1,0 +1,13 @@
+# PEOPLEINSIGHT — VISUAL QUALITY AUDIT
+
+Act as a Senior Product Designer and Frontend Design Reviewer. Perform a critical visual audit of the existing PeopleInsight application.
+
+Read AGENTS.md, docs/PRD_PeopleInsight.md, docs/UI_UX.md (including Anti-AI-Slop Design Contract), implementation plan and progress file before reviewing. Inspect actual rendered pages and screenshots whenever browser tools are available.
+
+Evaluate visual hierarchy, typography, spacing/alignment, information density, color harmony, Forest Green & Warm Ivory token compliance, desktop/mobile responsiveness, table readability, form usability, chart clarity, accessibility, loading/empty/error/success states, component consistency and functional interactions.
+
+Identify patterns that make the application feel generic, unfinished or AI-generated: unnecessary cards, oversized headings, excessive badges, repetitive layouts, arbitrary colors, decorative gradients, glassmorphism, generic icons, decorative elements, poor spacing, inconsistent borders and meaningless dashboard statistics.
+
+Do not redesign the entire application without justification. First produce a prioritized list of issues with affected pages and components. Then fix the identified issues within the existing design system without changing approved functionality/business logic. Do not extend the current development gate or replace real data with fixtures.
+
+Run visual verification again at 1440, 1280, 768, 390 and 360px as applicable. Run lint, typecheck, relevant tests and build. Report before/after findings and VQ-01–VQ-08 results (PASS/FAIL/BLOCKED), evidence, affected files and remaining issues in Indonesian. Never fabricate screenshot results. Update docs/PROGRESS.md. Keep all changes within approved scope and Rp0 infrastructure constraint.

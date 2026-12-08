@@ -1,0 +1,41 @@
+# EXECUTE G2 — EMPLOYEE SELF SERVICE
+
+Read completely:
+- AGENTS.md
+- docs/PRD_PeopleInsight.md
+- docs/UI_UX.md
+- docs/IMPLEMENTATION_PLAN.md
+- docs/PROGRESS.md
+
+Inspect the current repository, Git status, existing code, migrations and test results. Preserve user changes.
+
+I authorize implementation of G2 only, provided the preceding gate has been verified and approved. If the prerequisite is not met, report the blocker instead of skipping it.
+
+## Scope
+Implement employee profile editing, profile completeness, private document storage, upload, versioning, verification and ownership restrictions. Verify T06–T09 and role isolation.
+
+## Requirements
+1. Follow the PRD, approved stack and business rules.
+2. Maintain Forest Green & Warm Ivory and the Anti-AI-Slop Design Contract.
+3. Keep infrastructure costs Rp0. Do not create or upgrade cloud resources without owner approval.
+4. Do not modify unrelated modules or overwrite working code.
+5. Implement real functionality, not placeholder buttons or fake results.
+6. Enforce authorization, ownership, RLS and server-side validation.
+7. Never expose secrets or use actual sensitive employee documents.
+8. Add appropriate tests and reproducible migrations.
+9. Run lint, typecheck, tests and build.
+10. Inspect actual rendered UI when browser tooling is available; check VQ-01–VQ-08 as relevant.
+11. Record PASS, FAIL or BLOCKED for each applicable acceptance criterion with actual evidence.
+12. Update docs/PROGRESS.md and relevant documentation.
+
+If external credentials or owner configuration are required, provide exact manual instructions instead of inventing successful execution. If specifications conflict, report and propose a resolution before implementing affected functionality.
+
+## Report in Indonesian
+- Implementation summary and changed files.
+- Requirements implemented and migration changes.
+- Commands executed, test and acceptance results.
+- Visual quality results.
+- Remaining issues and risks.
+- Manual actions required and recommended next step.
+
+Stop after G2. Do not automatically implement the next gate. Do not mark completion without actual verification.

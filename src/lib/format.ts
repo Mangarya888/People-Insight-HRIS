@@ -1,0 +1,89 @@
+const MONTHS_SHORT_ID = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'Mei',
+  'Jun',
+  'Jul',
+  'Agu',
+  'Sep',
+  'Okt',
+  'Nov',
+  'Des',
+];
+
+/**
+ * Format integer IDR without decimals (e.g., 5400000 -> "Rp5.400.000").
+ */
+export function formatIDR(amount: number | null | undefined): string {
+  if (amount === null || amount === undefined || Number.isNaN(amount)) {
+    return '—';
+  }
+  const rounded = Math.trunc(amount);
+  const absFormatted = Math.abs(rounded)
+    .toString()
+    .replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return rounded < 0 ? `-Rp${absFormatted}` : `Rp${absFormatted}`;
+}
+
+/**
+ * Format compact IDR for chart axes (e.g., 21000000 -> "Rp21 jt").
+ */
+export function formatIDRCompact(amount: number): string {
+  if (Math.abs(amount) >= 1_000_000) {
+    const jt = amount / 1_000_000;
+    const formatted = Number.isInteger(jt) ? jt.toString() : jt.toFixed(1).replace('.', ',');
+    return `Rp${formatted} jt`;
+  }
+  if (Math.abs(amount) >= 1_000) {
+    return `Rp${Math.round(amount / 1_000)} rb`;
+  }
+  return formatIDR(amount);
+}
+
+/**
+ * Format calendar-only ISO date (YYYY-MM-DD) safely without UTC day shift.
+ */
+export function formatDateID(isoDate: string | null | undefined): string {
+  if (!isoDate) return '—';
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(isoDate);
+  if (!match) return isoDate;
+  const year = Number(match[1]);
+  const monthIdx = Number(match[2]) - 1;
+  const day = Number(match[3]);
+  const monthLabel = MONTHS_SHORT_ID[monthIdx] ?? match[2];
+  return `${day} ${monthLabel} ${year}`;
+}
+
+/**
+ * Format percentage with Indonesian comma decimal or "N/A" when denominator is 0.
+ */
+export function formatPercent(
+  numerator: number,
+  denominator: number,
+  decimals = 1,
+): string {
+  if (denominator <= 0) return 'N/A';
+  const pct = (numerator / denominator) * 100;
+  return `${pct.toFixed(decimals).replace('.', ',')}%`;
+}
+
+/**
+ * Mask synthetic 16-digit NIK for list display (shows last 4 digits only).
+ */
+export function maskNikDemo(nik: string | null | undefined): string {
+  if (!nik) return '—';
+  if (nik.length <= 4) return '••••';
+  return `${'•'.repeat(nik.length - 4)}${nik.slice(-4)}`;
+}
+
+/**
+ * Extract up to 2 uppercase initials from full name.
+ */
+export function getInitials(fullName: string): string {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'PI';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}

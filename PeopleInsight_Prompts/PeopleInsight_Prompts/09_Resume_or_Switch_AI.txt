@@ -1,0 +1,16 @@
+# RESUME PEOPLEINSIGHT — HANDOVER
+
+You are taking over an existing PeopleInsight development project.
+
+Before modifying anything, read:
+- AGENTS.md
+- docs/PRD_PeopleInsight.md
+- docs/UI_UX.md
+- docs/IMPLEMENTATION_PLAN.md
+- docs/PROGRESS.md
+
+Inspect existing source code, Git status, recent commits, database migrations and test results. If a planning file does not exist yet, report it. Determine the current development gate based on actual implementation evidence, not claims alone.
+
+Do not recreate the project from scratch, replace working architecture, redesign the approved interface, introduce new features, paid services or unnecessary dependencies. Preserve uncommitted user changes and never expose secrets.
+
+Identify unfinished tasks, bugs, technical risks and blocked requirements. Summarize the current state in Indonesian and recommend the next smallest actionable development task. Wait for approval before changing code.
