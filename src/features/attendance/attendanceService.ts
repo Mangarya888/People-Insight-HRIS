@@ -1,7 +1,7 @@
 import { mapServerError } from '@/lib/errors';
 import { getTodayWitaISO } from '@/lib/geo';
 import { supabase } from '@/lib/supabase';
-import type { AttendanceRecord, OfficeLocation } from '@/types/domain';
+import type { AttendanceRecord, LeaveRequest, OfficeLocation } from '@/types/domain';
 
 const PHOTO_BUCKET = 'attendance-photos';
 
@@ -44,6 +44,22 @@ export async function adminSetOffice(input: {
 
   if (error) throw new Error(mapServerError(error));
   return data as OfficeLocation;
+}
+
+export async function getMyTodayApprovedLeave(): Promise<LeaveRequest | null> {
+  const client = requireClient();
+  const today = getTodayWitaISO();
+  const { data, error } = await client
+    .from('leave_requests')
+    .select('*')
+    .eq('status', 'approved')
+    .lte('start_date', today)
+    .gte('end_date', today)
+    .limit(1)
+    .maybeSingle();
+
+  if (error) throw new Error(mapServerError(error));
+  return (data as LeaveRequest | null) ?? null;
 }
 
 export async function getMyTodayAttendance(): Promise<AttendanceRecord | null> {

@@ -6,6 +6,7 @@ import { StatusChip } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
 import {
   getActiveOffice,
+  getMyTodayApprovedLeave,
   getMyTodayAttendance,
   listMyAttendances,
   submitAttendance,
@@ -15,10 +16,11 @@ import {
   type BrowserPositionResult,
   calculateHaversineMeters,
   formatTimeWita,
+  getTodayWitaISO,
   requestBrowserLocation,
 } from '@/lib/geo';
 import { captureAndCompressVideoFrame } from '@/lib/image';
-import type { AttendanceRecord, OfficeLocation } from '@/types/domain';
+import type { AttendanceRecord, LeaveRequest, OfficeLocation } from '@/types/domain';
 
 type StepPhase = 'idle' | 'locating' | 'location_ready' | 'camera' | 'preview' | 'submitting' | 'done';
 
@@ -27,6 +29,7 @@ export function EmployeeAttendancePage() {
   const [loading, setLoading] = React.useState(true);
   const [office, setOffice] = React.useState<OfficeLocation | null>(null);
   const [todayRecord, setTodayRecord] = React.useState<AttendanceRecord | null>(null);
+  const [todayApprovedLeave, setTodayApprovedLeave] = React.useState<LeaveRequest | null>(null);
   const [history, setHistory] = React.useState<AttendanceRecord[]>([]);
 
   const [phase, setPhase] = React.useState<StepPhase>('idle');
@@ -65,13 +68,15 @@ export function EmployeeAttendancePage() {
     setLoading(true);
     setErrorMsg(null);
     try {
-      const [off, todayRec, hist] = await Promise.all([
+      const [off, todayRec, approvedLv, hist] = await Promise.all([
         getActiveOffice(),
         getMyTodayAttendance(),
+        getMyTodayApprovedLeave(),
         listMyAttendances(),
       ]);
       setOffice(off);
       setTodayRecord(todayRec);
+      setTodayApprovedLeave(approvedLv);
       setHistory(hist);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Gagal memuat data absensi.');
@@ -255,6 +260,17 @@ export function EmployeeAttendancePage() {
               <div className="rounded-[10px] border border-border bg-card p-5 text-sm text-muted-foreground">
                 Lokasi kantor belum dikonfigurasi oleh HR. Hubungi admin untuk mengatur koordinat
                 kantor di Pengaturan.
+              </div>
+            ) : !todayRecord && todayApprovedLeave ? (
+              <div className="rounded-[10px] border border-[#CBD5E1] bg-[var(--info-bg)] p-5 space-y-2 text-sm text-[var(--info-text)]">
+                <p className="font-semibold">Absensi tidak tersedia hari ini</p>
+                <p className="text-xs">
+                  Anda memiliki pengajuan izin yang sudah disetujui untuk tanggal{' '}
+                  <strong>{formatDateID(getTodayWitaISO())}</strong> (
+                  {formatDateID(todayApprovedLeave.start_date)} –{' '}
+                  {formatDateID(todayApprovedLeave.end_date)}). Sesuai aturan, absensi check-in
+                  diblokir saat izin disetujui.
+                </p>
               </div>
             ) : attendanceMode === 'completed' || phase === 'done' ? (
               <section className="rounded-[10px] border border-border bg-card p-5 space-y-4">

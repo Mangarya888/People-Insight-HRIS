@@ -2,6 +2,7 @@ import * as React from 'react';
 import { MapPin } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { PageHeader } from '@/components/common/PageHeader';
+import { TimePicker24h } from '@/components/common/TimePicker24h';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { adminSetOffice, getActiveOffice } from '@/features/attendance/attendanceService';
@@ -13,6 +14,12 @@ import type { UserRole } from '@/types/domain';
 
 interface SettingsPageProps {
   role: UserRole;
+}
+
+const TIME_24H_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+function isValidTime24h(val: string): boolean {
+  return TIME_24H_REGEX.test(val.trim());
 }
 
 export function SettingsPage({ role }: SettingsPageProps) {
@@ -112,8 +119,14 @@ export function SettingsPage({ role }: SettingsPageProps) {
       setOfficeError('Radius absensi harus bilangan bulat antara 50–500 meter.');
       return;
     }
-    if (workStart >= workEnd) {
-      setOfficeError('Jam masuk harus lebih awal dari jam pulang.');
+    if (!isValidTime24h(workStart) || !isValidTime24h(workEnd)) {
+      setOfficeError('Gunakan format waktu 24 jam HH:MM (contoh: 08:00 atau 23:59).');
+      return;
+    }
+    if (workStart.trim() >= workEnd.trim()) {
+      setOfficeError(
+        'Jam masuk harus lebih awal dari jam pulang (sesuai aturan MVP tanpa shift lintas hari; contoh 08:00 s.d. 17:00 atau 18:00 s.d. 23:59).',
+      );
       return;
     }
     if (!Number.isInteger(graceNum) || graceNum < 0 || graceNum > 60) {
@@ -128,8 +141,8 @@ export function SettingsPage({ role }: SettingsPageProps) {
         latitude: latNum,
         longitude: lngNum,
         radius_m: radNum,
-        work_start: `${workStart}:00`,
-        work_end: `${workEnd}:00`,
+        work_start: `${workStart.trim()}:00`,
+        work_end: `${workEnd.trim()}:00`,
         late_grace_minutes: graceNum,
       });
       setOfficeSuccess(
@@ -289,29 +302,25 @@ export function SettingsPage({ role }: SettingsPageProps) {
                       onChange={(e) => setRadiusM(e.target.value)}
                     />
                   </div>
-                  <div className="space-y-1">
-                    <label htmlFor="office-start" className="text-xs font-medium text-foreground">
-                      Jam masuk (WITA) *
-                    </label>
-                    <Input
-                      id="office-start"
-                      type="time"
-                      value={workStart}
-                      onChange={(e) => setWorkStart(e.target.value)}
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label htmlFor="office-end" className="text-xs font-medium text-foreground">
-                      Jam pulang (WITA) *
-                    </label>
-                    <Input
-                      id="office-end"
-                      type="time"
-                      value={workEnd}
-                      onChange={(e) => setWorkEnd(e.target.value)}
-                    />
-                  </div>
+                  <TimePicker24h
+                    id="office-start"
+                    label="Jam masuk (24 jam WITA) *"
+                    value={workStart}
+                    onChange={setWorkStart}
+                    disabled={officeSaving}
+                  />
+                  <TimePicker24h
+                    id="office-end"
+                    label="Jam pulang (24 jam WITA) *"
+                    value={workEnd}
+                    onChange={setWorkEnd}
+                    disabled={officeSaving}
+                  />
                 </div>
+                <p className="text-[11px] text-muted-foreground">
+                  Format 24 jam (<code>00:00</code>–<code>23:59</code>). Sesuai PRD MVP (tanpa shift
+                  lintas malam), jam pulang harus pada hari yang sama setelah jam masuk.
+                </p>
 
                 <div className="space-y-1 max-w-xs">
                   <label htmlFor="office-grace" className="text-xs font-medium text-foreground">
