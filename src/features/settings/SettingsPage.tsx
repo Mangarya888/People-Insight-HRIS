@@ -1,10 +1,13 @@
 import * as React from 'react';
+import { MapPin } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { useAuth } from '@/features/auth/AuthContext';
+import { adminSetOffice, getActiveOffice } from '@/features/attendance/attendanceService';
+import { useAuth } from '@/features/auth/useAuth';
 import { changePasswordSchema } from '@/features/employees/employeeSchemas';
+import { requestBrowserLocation } from '@/lib/geo';
 import { supabase } from '@/lib/supabase';
 import type { UserRole } from '@/types/domain';
 
@@ -14,11 +17,130 @@ interface SettingsPageProps {
 
 export function SettingsPage({ role }: SettingsPageProps) {
   const { context, signOut } = useAuth();
+
+  // Office settings (Admin only)
+  const [officeName, setOfficeName] = React.useState('');
+  const [latitude, setLatitude] = React.useState('');
+  const [longitude, setLongitude] = React.useState('');
+  const [radiusM, setRadiusM] = React.useState('100');
+  const [workStart, setWorkStart] = React.useState('08:00');
+  const [workEnd, setWorkEnd] = React.useState('17:00');
+  const [graceMinutes, setGraceMinutes] = React.useState('0');
+  const [officeLoading, setOfficeLoading] = React.useState(role === 'admin');
+  const [officeSaving, setOfficeSaving] = React.useState(false);
+  const [locatingOffice, setLocatingOffice] = React.useState(false);
+  const [officeError, setOfficeError] = React.useState<string | null>(null);
+  const [officeSuccess, setOfficeSuccess] = React.useState<string | null>(null);
+
+  // Password change
   const [newPassword, setNewPassword] = React.useState('');
   const [confirmPassword, setConfirmPassword] = React.useState('');
   const [submitting, setSubmitting] = React.useState(false);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
   const [successMsg, setSuccessMsg] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (role !== 'admin') return;
+    let active = true;
+    async function loadOffice() {
+      try {
+        const office = await getActiveOffice();
+        if (active && office) {
+          setOfficeName(office.name);
+          setLatitude(String(office.latitude));
+          setLongitude(String(office.longitude));
+          setRadiusM(String(office.radius_m));
+          setWorkStart(office.work_start.slice(0, 5));
+          setWorkEnd(office.work_end.slice(0, 5));
+          setGraceMinutes(String(office.late_grace_minutes));
+        }
+      } catch (err) {
+        if (active) {
+          setOfficeError(err instanceof Error ? err.message : 'Gagal memuat pengaturan kantor.');
+        }
+      } finally {
+        if (active) setOfficeLoading(false);
+      }
+    }
+    void loadOffice();
+    return () => {
+      active = false;
+    };
+  }, [role]);
+
+  const handleUseCurrentLocation = async () => {
+    setOfficeError(null);
+    setOfficeSuccess(null);
+    setLocatingOffice(true);
+    try {
+      const pos = await requestBrowserLocation();
+      setLatitude(pos.latitude.toFixed(6));
+      setLongitude(pos.longitude.toFixed(6));
+      setOfficeSuccess(
+        `Koordinat perangkat diambil (akurasi ~${Math.round(pos.accuracy)} m). Klik "Simpan lokasi kantor" untuk menerapkan.`,
+      );
+    } catch (err) {
+      setOfficeError(err instanceof Error ? err.message : 'Gagal mengambil lokasi perangkat.');
+    } finally {
+      setLocatingOffice(false);
+    }
+  };
+
+  const handleSaveOffice = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setOfficeError(null);
+    setOfficeSuccess(null);
+
+    const latNum = Number(latitude);
+    const lngNum = Number(longitude);
+    const radNum = Number(radiusM);
+    const graceNum = Number(graceMinutes);
+
+    if (officeName.trim().length < 2) {
+      setOfficeError('Nama kantor minimal 2 karakter.');
+      return;
+    }
+    if (!Number.isFinite(latNum) || latNum < -90 || latNum > 90) {
+      setOfficeError('Latitude harus berupa angka valid antara -90 dan 90.');
+      return;
+    }
+    if (!Number.isFinite(lngNum) || lngNum < -180 || lngNum > 180) {
+      setOfficeError('Longitude harus berupa angka valid antara -180 dan 180.');
+      return;
+    }
+    if (!Number.isInteger(radNum) || radNum < 50 || radNum > 500) {
+      setOfficeError('Radius absensi harus bilangan bulat antara 50–500 meter.');
+      return;
+    }
+    if (workStart >= workEnd) {
+      setOfficeError('Jam masuk harus lebih awal dari jam pulang.');
+      return;
+    }
+    if (!Number.isInteger(graceNum) || graceNum < 0 || graceNum > 60) {
+      setOfficeError('Toleransi keterlambatan harus 0–60 menit.');
+      return;
+    }
+
+    setOfficeSaving(true);
+    try {
+      await adminSetOffice({
+        name: officeName.trim(),
+        latitude: latNum,
+        longitude: lngNum,
+        radius_m: radNum,
+        work_start: `${workStart}:00`,
+        work_end: `${workEnd}:00`,
+        late_grace_minutes: graceNum,
+      });
+      setOfficeSuccess(
+        'Pengaturan lokasi kantor dan jam kerja disimpan. Perubahan berlaku untuk absensi berikutnya.',
+      );
+    } catch (err) {
+      setOfficeError(err instanceof Error ? err.message : 'Gagal menyimpan pengaturan kantor.');
+    } finally {
+      setOfficeSaving(false);
+    }
+  };
 
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -59,19 +181,157 @@ export function SettingsPage({ role }: SettingsPageProps) {
     <AppShell role={role} pageTitle="Pengaturan">
       <div className="space-y-6 max-w-2xl">
         <PageHeader
-          title="Pengaturan akun"
-          description="Kelola kata sandi dan keamanan sesi Anda."
+          title="Pengaturan"
+          description="Kelola konfigurasi sistem dan keamanan akun Anda."
         />
 
         {role === 'admin' ? (
-          <section className="rounded-[10px] border border-border bg-card p-5 space-y-2">
-            <h2 className="text-base font-semibold text-foreground">
-              Lokasi kantor &amp; jam kerja
-            </h2>
-            <p className="text-sm text-muted-foreground">
-              Konfigurasi koordinat kantor, radius absensi (50–500 m), dan jam kerja WITA akan
-              diaktifkan pada Gate G3 bersama modul Smart Attendance.
-            </p>
+          <section className="rounded-[10px] border border-border bg-card p-5 space-y-4">
+            <div>
+              <h2 className="text-base font-semibold text-foreground">
+                Lokasi kantor &amp; jam kerja (WITA)
+              </h2>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Isi koordinat riil lokasi pengujian yang disepakati. Perubahan tidak mengubah
+                histori absensi yang sudah tercatat.
+              </p>
+            </div>
+
+            {officeError ? (
+              <div
+                role="alert"
+                className="rounded-lg border border-[#FECACA] bg-[var(--danger-bg)] px-3 py-2 text-xs text-[var(--danger-text)]"
+              >
+                {officeError}
+              </div>
+            ) : null}
+            {officeSuccess ? (
+              <div
+                role="status"
+                className="rounded-lg border border-[#BBF7D0] bg-[var(--success-bg)] px-3 py-2 text-xs text-[var(--success-text)]"
+              >
+                {officeSuccess}
+              </div>
+            ) : null}
+
+            {officeLoading ? (
+              <p className="text-xs text-muted-foreground">Memuat konfigurasi kantor…</p>
+            ) : (
+              <form onSubmit={handleSaveOffice} className="space-y-4">
+                <div className="space-y-1">
+                  <label htmlFor="office-name" className="text-xs font-medium text-foreground">
+                    Nama kantor *
+                  </label>
+                  <Input
+                    id="office-name"
+                    value={officeName}
+                    onChange={(e) => setOfficeName(e.target.value)}
+                    placeholder="Kantor Pusat Demo (Makassar)"
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => void handleUseCurrentLocation()}
+                    disabled={locatingOffice || officeSaving}
+                  >
+                    <MapPin className="h-4 w-4" aria-hidden="true" />
+                    {locatingOffice ? 'Mengambil koordinat…' : 'Gunakan lokasi perangkat saat ini'}
+                  </Button>
+                  <span className="text-xs text-muted-foreground">
+                    Atau salin lat/lng dari aplikasi peta di HP Anda (tanpa integrasi peta eksternal).
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="space-y-1">
+                    <label htmlFor="office-lat" className="text-xs font-medium text-foreground">
+                      Latitude (-90 s.d. 90) *
+                    </label>
+                    <Input
+                      id="office-lat"
+                      type="number"
+                      step="any"
+                      value={latitude}
+                      onChange={(e) => setLatitude(e.target.value)}
+                      placeholder="-5.147665"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label htmlFor="office-lng" className="text-xs font-medium text-foreground">
+                      Longitude (-180 s.d. 180) *
+                    </label>
+                    <Input
+                      id="office-lng"
+                      type="number"
+                      step="any"
+                      value={longitude}
+                      onChange={(e) => setLongitude(e.target.value)}
+                      placeholder="119.432731"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div className="space-y-1">
+                    <label htmlFor="office-radius" className="text-xs font-medium text-foreground">
+                      Radius (50–500 m) *
+                    </label>
+                    <Input
+                      id="office-radius"
+                      type="number"
+                      min={50}
+                      max={500}
+                      value={radiusM}
+                      onChange={(e) => setRadiusM(e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label htmlFor="office-start" className="text-xs font-medium text-foreground">
+                      Jam masuk (WITA) *
+                    </label>
+                    <Input
+                      id="office-start"
+                      type="time"
+                      value={workStart}
+                      onChange={(e) => setWorkStart(e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label htmlFor="office-end" className="text-xs font-medium text-foreground">
+                      Jam pulang (WITA) *
+                    </label>
+                    <Input
+                      id="office-end"
+                      type="time"
+                      value={workEnd}
+                      onChange={(e) => setWorkEnd(e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1 max-w-xs">
+                  <label htmlFor="office-grace" className="text-xs font-medium text-foreground">
+                    Toleransi terlambat (0–60 menit)
+                  </label>
+                  <Input
+                    id="office-grace"
+                    type="number"
+                    min={0}
+                    max={60}
+                    value={graceMinutes}
+                    onChange={(e) => setGraceMinutes(e.target.value)}
+                  />
+                </div>
+
+                <Button type="submit" disabled={officeSaving}>
+                  {officeSaving ? 'Menyimpan…' : 'Simpan lokasi kantor'}
+                </Button>
+              </form>
+            )}
           </section>
         ) : null}
 
@@ -146,7 +406,7 @@ export function SettingsPage({ role }: SettingsPageProps) {
           <p className="text-xs text-muted-foreground">
             PeopleInsight adalah aplikasi demonstrasi akademik dengan data sintetis. Kamera dan
             lokasi hanya digunakan saat absensi mandiri dan tidak melakukan pelacakan latar
-            belakang.
+            belakang. Lokasi dan kamera browser bukan bukti anti-fraud atau verifikasi biometrik.
           </p>
         </section>
       </div>

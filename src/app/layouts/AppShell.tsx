@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { getInitials } from '@/lib/format';
-import { useAuth } from '@/features/auth/AuthContext';
+import { useAuth } from '@/features/auth/useAuth';
 import type { UserRole } from '@/types/domain';
 
 interface NavItem {
@@ -32,21 +32,21 @@ interface NavItem {
 const ADMIN_NAV_ITEMS: NavItem[] = [
   { label: 'Ringkasan', to: '/admin/dashboard', icon: LayoutDashboard, group: 'Utama', availableInG1: true },
   { label: 'Karyawan', to: '/admin/employees', icon: UsersRound, group: 'SDM', availableInG1: true },
-  { label: 'Absensi', to: '/admin/attendance', icon: Clock, group: 'SDM', availableInG1: false },
-  { label: 'Pengajuan izin', to: '/admin/leaves', icon: CalendarDays, group: 'SDM', availableInG1: false },
-  { label: 'Dokumen', to: '/admin/documents', icon: FolderLock, group: 'SDM', availableInG1: false },
-  { label: 'Payroll', to: '/admin/payroll', icon: Wallet, group: 'Keuangan', availableInG1: false },
-  { label: 'Analitik', to: '/admin/analytics', icon: ChartNoAxesCombined, group: 'Data', availableInG1: false },
-  { label: 'Manajemen data', to: '/admin/data', icon: Database, group: 'Data', availableInG1: false },
+  { label: 'Absensi', to: '/admin/attendance', icon: Clock, group: 'SDM', availableInG1: true },
+  { label: 'Pengajuan izin', to: '/admin/leaves', icon: CalendarDays, group: 'SDM', availableInG1: true },
+  { label: 'Dokumen', to: '/admin/documents', icon: FolderLock, group: 'SDM', availableInG1: true },
+  { label: 'Payroll', to: '/admin/payroll', icon: Wallet, group: 'Keuangan', availableInG1: true },
+  { label: 'Analitik', to: '/admin/analytics', icon: ChartNoAxesCombined, group: 'Data', availableInG1: true },
+  { label: 'Manajemen data', to: '/admin/data', icon: Database, group: 'Data', availableInG1: true },
   { label: 'Pengaturan', to: '/admin/settings', icon: Settings, group: 'Sistem', availableInG1: true },
 ];
 
 const EMPLOYEE_NAV_ITEMS: NavItem[] = [
   { label: 'Beranda', to: '/employee/dashboard', icon: Home, availableInG1: true },
-  { label: 'Absensi', to: '/employee/attendance', icon: Clock, availableInG1: false },
-  { label: 'Izin', to: '/employee/leaves', icon: CalendarDays, availableInG1: false },
-  { label: 'Profil', to: '/employee/profile', icon: User, availableInG1: false },
-  { label: 'Gaji & slip', to: '/employee/payroll', icon: Wallet, availableInG1: false },
+  { label: 'Absensi', to: '/employee/attendance', icon: Clock, availableInG1: true },
+  { label: 'Izin', to: '/employee/leaves', icon: CalendarDays, availableInG1: true },
+  { label: 'Profil', to: '/employee/profile', icon: User, availableInG1: true },
+  { label: 'Gaji & slip', to: '/employee/payroll', icon: Wallet, availableInG1: true },
   { label: 'Pengaturan', to: '/employee/settings', icon: Settings, availableInG1: true },
 ];
 

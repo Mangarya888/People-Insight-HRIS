@@ -1,12 +1,21 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
+import { AdminAnalyticsPage } from '@/features/analytics/AdminAnalyticsPage';
+import { AdminAttendancePage } from '@/features/attendance/AdminAttendancePage';
+import { EmployeeAttendancePage } from '@/features/attendance/EmployeeAttendancePage';
 import { ForbiddenPage } from '@/features/auth/ForbiddenPage';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { NotFoundPage } from '@/features/auth/NotFoundPage';
 import { ProtectedRoute } from '@/features/auth/ProtectedRoute';
-import { ModulePendingPage } from '@/features/common/ModulePendingPage';
 import { AdminDashboardPage } from '@/features/dashboard/AdminDashboardPage';
 import { EmployeeDashboardPage } from '@/features/dashboard/EmployeeDashboardPage';
+import { AdminDataPage } from '@/features/data-management/AdminDataPage';
+import { AdminDocumentsPage } from '@/features/documents/AdminDocumentsPage';
 import { AdminEmployeesPage } from '@/features/employees/AdminEmployeesPage';
+import { EmployeeProfilePage } from '@/features/ess/EmployeeProfilePage';
+import { AdminLeavesPage } from '@/features/leaves/AdminLeavesPage';
+import { EmployeeLeavesPage } from '@/features/leaves/EmployeeLeavesPage';
+import { AdminPayrollPage } from '@/features/payroll/AdminPayrollPage';
+import { EmployeePayrollPage } from '@/features/payroll/EmployeePayrollPage';
 import { SettingsPage } from '@/features/settings/SettingsPage';
 
 export function AppRouter() {
@@ -22,30 +31,12 @@ export function AppRouter() {
         <Route path="/admin/employees" element={<AdminEmployeesPage />} />
         <Route path="/admin/settings" element={<SettingsPage role="admin" />} />
 
-        <Route
-          path="/admin/attendance"
-          element={<ModulePendingPage role="admin" title="Absensi HR" targetGate="Gate G3" />}
-        />
-        <Route
-          path="/admin/leaves"
-          element={<ModulePendingPage role="admin" title="Pengajuan izin" targetGate="Gate G3" />}
-        />
-        <Route
-          path="/admin/documents"
-          element={<ModulePendingPage role="admin" title="Dokumen karyawan" targetGate="Gate G2" />}
-        />
-        <Route
-          path="/admin/payroll"
-          element={<ModulePendingPage role="admin" title="Payroll" targetGate="Gate G4" />}
-        />
-        <Route
-          path="/admin/analytics"
-          element={<ModulePendingPage role="admin" title="Analitik SDM" targetGate="Gate G5" />}
-        />
-        <Route
-          path="/admin/data"
-          element={<ModulePendingPage role="admin" title="Manajemen data" targetGate="Gate G5" />}
-        />
+        <Route path="/admin/attendance" element={<AdminAttendancePage />} />
+        <Route path="/admin/leaves" element={<AdminLeavesPage />} />
+        <Route path="/admin/documents" element={<AdminDocumentsPage />} />
+        <Route path="/admin/payroll" element={<AdminPayrollPage />} />
+        <Route path="/admin/analytics" element={<AdminAnalyticsPage />} />
+        <Route path="/admin/data" element={<AdminDataPage />} />
       </Route>
 
       {/* Employee Protected Routes */}
@@ -53,22 +44,10 @@ export function AppRouter() {
         <Route path="/employee/dashboard" element={<EmployeeDashboardPage />} />
         <Route path="/employee/settings" element={<SettingsPage role="employee" />} />
 
-        <Route
-          path="/employee/attendance"
-          element={<ModulePendingPage role="employee" title="Absensi" targetGate="Gate G3" />}
-        />
-        <Route
-          path="/employee/leaves"
-          element={<ModulePendingPage role="employee" title="Pengajuan izin" targetGate="Gate G3" />}
-        />
-        <Route
-          path="/employee/profile"
-          element={<ModulePendingPage role="employee" title="Profil & Dokumen" targetGate="Gate G2" />}
-        />
-        <Route
-          path="/employee/payroll"
-          element={<ModulePendingPage role="employee" title="Gaji & slip" targetGate="Gate G4" />}
-        />
+        <Route path="/employee/attendance" element={<EmployeeAttendancePage />} />
+        <Route path="/employee/leaves" element={<EmployeeLeavesPage />} />
+        <Route path="/employee/profile" element={<EmployeeProfilePage />} />
+        <Route path="/employee/payroll" element={<EmployeePayrollPage />} />
       </Route>
 
       <Route path="*" element={<NotFoundPage />} />

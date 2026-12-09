@@ -1,0 +1,7 @@
+employee_code,full_name,department_code,position,hire_date,employment_type
+PI-101,Rizky Ramadhan,ENG,QA Engineer,2026-02-02,permanent
+PI-102,Nadia Putri,OPS,Operations Specialist,2026-03-02,contract
+PI-103,,ENG,Intern,2026-04-01,intern
+PI-104,Departemen Tidak Valid,XYZ,Staff,2026-04-01,permanent
+PI-105,Duplikat Satu,FIN,Staff,2026-04-01,permanent
+PI-105,Duplikat Dua,FIN,Staff,2026-04-01,permanent

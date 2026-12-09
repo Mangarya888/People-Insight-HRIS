@@ -1,18 +1,7 @@
 import * as React from 'react';
+import { AuthContext, type AuthState } from '@/features/auth/useAuth';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
-import type { SessionContext, UserRole } from '@/types/domain';
-
-interface AuthState {
-  loading: boolean;
-  context: SessionContext | null;
-  authNotice: string | null;
-  signIn: (email: string, password: string) => Promise<{ ok: boolean; error?: string; role?: UserRole }>;
-  signOut: () => Promise<void>;
-  refreshContext: () => Promise<void>;
-  clearNotice: () => void;
-}
-
-const AuthContext = React.createContext<AuthState | undefined>(undefined);
+import type { SessionContext } from '@/types/domain';
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = React.useState(true);
@@ -137,12 +126,4 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
-}
-
-export function useAuth() {
-  const ctx = React.useContext(AuthContext);
-  if (!ctx) {
-    throw new Error('useAuth must be used inside AuthProvider');
-  }
-  return ctx;
 }

@@ -1,0 +1,11 @@
+employee_code,work_date,status,is_late,is_incomplete
+E1,2026-11-02,present,False,False
+E1,2026-11-03,present,True,False
+E1,2026-11-04,present,False,True
+E1,2026-11-05,leave,False,False
+E1,2026-11-06,absent,False,False
+E2,2026-11-02,present,False,False
+E2,2026-11-03,present,True,False
+E2,2026-11-04,present,False,False
+E2,2026-11-05,present,False,False
+E2,2026-11-06,leave,False,False

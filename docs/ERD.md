@@ -1,7 +1,7 @@
-# PeopleInsight — Conceptual ERD Draft (G0)
+# PeopleInsight — Entity-Relationship Diagram (Final MVP)
 
-> **Status:** Draft Konseptual (Gate G0) — belum ada migration SQL yang dijalankan.  
-> **Acuan:** `docs/PRD_PeopleInsight.md` §6 (12 tabel aplikasi + `auth.users` & `storage.objects`).
+> **Status:** Final MVP (Migrations `0001` s.d. `0005`)  
+> **Acuan:** `docs/PRD_PeopleInsight.md` §6 (12 tabel aplikasi + 3 bucket privat `storage.objects`).
 
 ## 1. Entity-Relationship Diagram
 
@@ -27,19 +27,12 @@ erDiagram
     PROFILES ||--o{ ETL_RUNS : triggers
 ```
 
-## 2. Ringkasan Entitas & Kunci Integritas
+## 2. Daftar Migration & Tabel Terimplementasi
 
-| Kelompok | Tabel | Kunci & Aturan Utama |
+| Migration | Tabel / Bucket | Ringkasan Keamanan |
 |---|---|---|
-| **Identitas & Master** | `profiles`, `departments`, `employees`, `office_locations` | `profiles.role` (`admin`/`employee`) immutable dari client; `employees.profile_id` nullable & unique; `employees.employee_code` unique; `departments.is_active` soft-deactivate; `office_locations` singleton aktif (WITA). |
-| **Operasional Harian** | `attendances`, `leave_requests`, `employee_documents` | `attendances` unique `(employee_id, work_date)` + path foto unik lintas kolom + snapshot kantor/jadwal; `leave_requests` state terminal (`approved`/`rejected`/`cancelled`); `employee_documents` unique `(employee_id, document_type, version)` dengan versi lama immutable. |
-| **Payroll Simulasi** | `salary_components`, `payroll_periods`, `payroll_records` | `salary_components` unique `(employee_id, effective_from)` (hari ke-1 bulan); `payroll_periods` unique `period_start` (bulan selesai WITA); `payroll_records` unique `(period_id, employee_id)`, integer IDR, snapshot lengkap, immutable setelah `finalized` kecuali `payment_status`. |
-| **Data Engineering** | `attendance_daily_facts`, `etl_runs` | `attendance_daily_facts` PK `(employee_id, work_date)` admin-only, rebuild idempotent dengan advisory lock; `etl_runs` mencatat audit import/ETL tanpa PII mentah. |
-
-## 3. Alur Pengguna Inti (User Flows G0)
-
-1. **Login & Redirect Berbasis Role:** Pengguna masuk via email/password -> sesi & role diverifikasi server -> `admin` ke `/admin/dashboard`, `employee` ke `/employee/dashboard` (atau `/403` jika akses lintas role; akun `inactive` dipaksa logout).
-2. **Manajemen Karyawan & Departemen (HR):** HR menambah/mengedit master karyawan, menautkan akun terprovision, dan mengelola departemen tanpa hard-delete.
-3. **Absensi Mandiri (Employee Mobile-First):** Beranda menampilkan status hari ini tanpa meminta izin perangkat otomatis -> pengguna membuka Absensi -> periksa lokasi (Haversine server) -> kamera depan -> preview/retake -> kirim -> konfirmasi jam server WITA.
-4. **Payroll Simulasi (HR -> Employee):** Setup komponen gaji -> pilih bulan selesai -> generate draft -> review/adjust bonus, lembur, potongan -> finalisasi & publikasi -> karyawan mengunduh slip PDF berlabel `SIMULASI`.
-5. **People Analytics & ETL (HR):** Filter rentang & departemen -> cek indikator freshness/stale -> jalankan `Refresh analytics` (Pipeline B) -> pantau KPI, grafik, tabel alternatif, dan ekspor CSV aman.
+| `0001_g1_foundation.sql` | `profiles`, `departments`, `employees`, `office_locations` | RLS aktif; helper `is_admin()`, `current_employee_id()`, `is_active_employee()`, `today_wita()`; direct write dicabut. |
+| `0002_g2_ess_documents.sql` | `employee_documents` + bucket `employee-documents` | Bucket privat (`<= 1 MB`, `JPG/PNG/PDF`); versioning append-only; signed URL `<= 60s`. |
+| `0003_g3_attendance_leave.sql` | `attendances`, `leave_requests` + buckets `attendance-photos`, `leave-evidence` | Haversine server (`6371000` m, `accuracy <= 50 m`), lock per karyawan (`pg_advisory_xact_lock`), state machine izin terminal. |
+| `0004_g4_payroll.sql` | `salary_components`, `payroll_periods`, `payroll_records` | Admin-only pada `salary_components`, own-finalized-only via `employee_has_finalized_payslip` pada slip, integer IDR & snapshot immutable. |
+| `0005_g5_etl_analytics.sql` | `attendance_daily_facts`, `etl_runs` | Admin-only; `import_employee_rows` (anti-duplikat, no overwrite) dan `refresh_attendance_facts` (idempotent, advisory lock ETL). |

@@ -1,0 +1,145 @@
+import { mapServerError } from '@/lib/errors';
+import { getTodayWitaISO } from '@/lib/geo';
+import { supabase } from '@/lib/supabase';
+import type { AttendanceRecord, OfficeLocation } from '@/types/domain';
+
+const PHOTO_BUCKET = 'attendance-photos';
+
+function requireClient() {
+  if (!supabase) throw new Error('NETWORK_ERROR');
+  return supabase;
+}
+
+export async function getActiveOffice(): Promise<OfficeLocation | null> {
+  const client = requireClient();
+  const { data, error } = await client
+    .from('office_locations')
+    .select('*')
+    .eq('is_active', true)
+    .maybeSingle();
+
+  if (error) throw new Error(mapServerError(error));
+  return (data as OfficeLocation | null) ?? null;
+}
+
+export async function adminSetOffice(input: {
+  name: string;
+  latitude: number;
+  longitude: number;
+  radius_m: number;
+  work_start: string;
+  work_end: string;
+  late_grace_minutes: number;
+}): Promise<OfficeLocation> {
+  const client = requireClient();
+  const { data, error } = await client.rpc('admin_set_office', {
+    p_name: input.name,
+    p_latitude: input.latitude,
+    p_longitude: input.longitude,
+    p_radius_m: input.radius_m,
+    p_work_start: input.work_start,
+    p_work_end: input.work_end,
+    p_late_grace_minutes: input.late_grace_minutes,
+  });
+
+  if (error) throw new Error(mapServerError(error));
+  return data as OfficeLocation;
+}
+
+export async function getMyTodayAttendance(): Promise<AttendanceRecord | null> {
+  const client = requireClient();
+  const today = getTodayWitaISO();
+  const { data, error } = await client
+    .from('attendances')
+    .select('*')
+    .eq('work_date', today)
+    .maybeSingle();
+
+  if (error) throw new Error(mapServerError(error));
+  return (data as AttendanceRecord | null) ?? null;
+}
+
+export async function listMyAttendances(): Promise<AttendanceRecord[]> {
+  const client = requireClient();
+  const { data, error } = await client
+    .from('attendances')
+    .select('*')
+    .order('work_date', { ascending: false })
+    .limit(60);
+
+  if (error) throw new Error(mapServerError(error));
+  return (data ?? []) as AttendanceRecord[];
+}
+
+export async function listAdminAttendances(workDate?: string): Promise<AttendanceRecord[]> {
+  const client = requireClient();
+  let query = client
+    .from('attendances')
+    .select(
+      'id, employee_id, work_date, office_id, department_id, check_in_at, check_out_at, in_photo_path, out_photo_path, in_accuracy_m, in_distance_m, out_accuracy_m, out_distance_m, scheduled_start, scheduled_end, grace_minutes, late_minutes, employee:employees(id, employee_code, full_name), department:departments(id, code, name)',
+    )
+    .order('work_date', { ascending: false })
+    .order('check_in_at', { ascending: false });
+
+  if (workDate) {
+    query = query.eq('work_date', workDate);
+  } else {
+    query = query.limit(100);
+  }
+
+  const { data, error } = await query;
+  if (error) throw new Error(mapServerError(error));
+  return (data ?? []) as unknown as AttendanceRecord[];
+}
+
+export async function submitAttendance(input: {
+  mode: 'check_in' | 'check_out';
+  latitude: number;
+  longitude: number;
+  accuracy: number;
+  photoBlob: Blob;
+}): Promise<AttendanceRecord> {
+  const client = requireClient();
+  const { data: userData } = await client.auth.getUser();
+  const uid = userData.user?.id;
+  if (!uid) throw new Error('AUTH_REQUIRED');
+
+  const path = `${uid}/${crypto.randomUUID()}.jpg`;
+  const { error: uploadError } = await client.storage
+    .from(PHOTO_BUCKET)
+    .upload(path, input.photoBlob, {
+      contentType: 'image/jpeg',
+      upsert: false,
+    });
+
+  if (uploadError) {
+    throw new Error(mapServerError(uploadError));
+  }
+
+  const rpcName = input.mode === 'check_in' ? 'record_check_in' : 'record_check_out';
+  const { data, error: rpcError } = await client.rpc(rpcName, {
+    p_lat: input.latitude,
+    p_lng: input.longitude,
+    p_accuracy_m: input.accuracy,
+    p_photo_path: path,
+  });
+
+  if (rpcError) {
+    await client.storage.from(PHOTO_BUCKET).remove([path]);
+    throw new Error(mapServerError(rpcError));
+  }
+
+  return data as AttendanceRecord;
+}
+
+export async function createAttendancePhotoSignedUrl(path: string): Promise<string> {
+  const client = requireClient();
+  const { data, error } = await client.storage
+    .from(PHOTO_BUCKET)
+    .createSignedUrl(path, 60);
+
+  if (error || !data?.signedUrl) {
+    throw new Error('Gagal membuat tautan pratinjau foto absensi.');
+  }
+  return data.signedUrl;
+}
