@@ -4,7 +4,7 @@
 Read `docs/PRD_PeopleInsight.md` completely before editing code. If it is not in docs yet, use `PRD_PeopleInsight.md` at the repository root. Read `docs/UI_UX.md` when available. If requirements conflict, stop the conflicting implementation, state the conflict, and propose the smallest PRD change. Do not invent missing business rules.
 
 ## Current project state
-Planning (G0). Do not implement until the user explicitly requests a development gate. The project is a non-commercial university demo with five test accounts (one admin, four employees), one office, and Rp0 infrastructure budget. UI/UX direction is approved: Concept A, Forest Green & Warm Ivory. Read UI_UX.md v1.1; high-fidelity implementation and visual testing are still pending. Do not claim that anything is deployed or tested if it is not.
+The approved HRIS 2.0 scope is recorded in `docs/PRD_PeopleInsight.md` v1.1. The current feature branch integrates migrations 0006–0007 and related UI; local lint, typecheck, unit tests, and build have passed, but SQL acceptance for the new migrations, live deployment, device UAT, and rendered visual QA remain unverified. Continue only the explicitly requested gate/scope. This remains a non-commercial university demo with five test accounts (one admin, four employees), one office, and Rp0 infrastructure budget. UI/UX direction is approved: Concept A, Forest Green & Warm Ivory. Do not claim deployment, SQL/RLS acceptance, or visual/device testing unless actually verified.
 
 ## Non-negotiable constraints
 - React + Vite + strict TypeScript, Tailwind CSS, shadcn/ui, Supabase Auth/PostgreSQL/private Storage, SQL RPC, Recharts, jsPDF; Python/Pandas local only for data tools. Vercel Hobby. No extra servers or paid APIs.

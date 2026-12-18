@@ -65,6 +65,7 @@ export function AdminEmployeesPage() {
   const [empEndDate, setEmpEndDate] = React.useState('');
   const [empType, setEmpType] = React.useState<EmploymentType>('permanent');
   const [empProfileId, setEmpProfileId] = React.useState('');
+  const [empManagerId, setEmpManagerId] = React.useState('');
 
   // Department form state
   const [deptCode, setDeptCode] = React.useState('');
@@ -116,6 +117,19 @@ export function AdminEmployeesPage() {
     );
   }, [profiles, editingEmployee]);
 
+  const availableManagers = React.useMemo(() => {
+    return employees.filter(
+      (emp) =>
+        emp.status === 'active' &&
+        Boolean(emp.profile_id) &&
+        emp.id !== editingEmployee?.id,
+    );
+  }, [employees, editingEmployee]);
+
+  const employeeById = React.useMemo(() => {
+    return new Map(employees.map((e) => [e.id, e]));
+  }, [employees]);
+
   const openCreateEmployee = () => {
     setEditingEmployee(null);
     setFormError(null);
@@ -127,6 +141,7 @@ export function AdminEmployeesPage() {
     setEmpEndDate('');
     setEmpType('permanent');
     setEmpProfileId('');
+    setEmpManagerId('');
     setEmployeeModalOpen(true);
   };
 
@@ -141,6 +156,7 @@ export function AdminEmployeesPage() {
     setEmpEndDate(emp.end_date ?? '');
     setEmpType(emp.employment_type);
     setEmpProfileId(emp.profile_id ?? '');
+    setEmpManagerId(emp.manager_id ?? '');
     setEmployeeModalOpen(true);
   };
 
@@ -157,6 +173,7 @@ export function AdminEmployeesPage() {
       end_date: empEndDate,
       employment_type: empType,
       profile_id: empProfileId,
+      manager_id: empManagerId,
     });
 
     if (!parsed.success) {
@@ -176,6 +193,7 @@ export function AdminEmployeesPage() {
         end_date: parsed.data.end_date || null,
         employment_type: parsed.data.employment_type,
         profile_id: parsed.data.profile_id || null,
+        manager_id: parsed.data.manager_id || null,
       });
       setEmployeeModalOpen(false);
       setToastMessage(
@@ -557,6 +575,14 @@ export function AdminEmployeesPage() {
                   <dd className="font-medium text-right">{selectedEmployee.department?.name ?? '—'}</dd>
                 </div>
                 <div className="flex justify-between gap-4 border-b border-border pb-2">
+                  <dt className="text-muted-foreground">Atasan langsung</dt>
+                  <dd className="font-medium text-right">
+                    {selectedEmployee.manager_id && employeeById.get(selectedEmployee.manager_id)
+                      ? `${employeeById.get(selectedEmployee.manager_id)!.employee_code} · ${employeeById.get(selectedEmployee.manager_id)!.full_name}`
+                      : 'Tidak ada'}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-4 border-b border-border pb-2">
                   <dt className="text-muted-foreground">Tanggal bergabung</dt>
                   <dd className="font-medium text-right">{formatDateID(selectedEmployee.hire_date)}</dd>
                 </div>
@@ -764,6 +790,25 @@ export function AdminEmployeesPage() {
                     {availableProfiles.map((p) => (
                       <option key={p.id} value={p.id}>
                         Profile {p.id.slice(0, 8)}… ({p.role})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label htmlFor="emp-manager" className="text-xs font-medium text-foreground">
+                    Atasan langsung (opsional)
+                  </label>
+                  <select
+                    id="emp-manager"
+                    value={empManagerId}
+                    onChange={(e) => setEmpManagerId(e.target.value)}
+                    className="min-h-[40px] w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"
+                  >
+                    <option value="">Tanpa atasan langsung (langsung ke HR)</option>
+                    {availableManagers.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.employee_code} · {m.full_name}
                       </option>
                     ))}
                   </select>

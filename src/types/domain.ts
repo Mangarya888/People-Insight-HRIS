@@ -134,18 +134,61 @@ export interface AttendanceRecord {
   } | null;
 }
 
-export type LeaveType = 'permission' | 'sick' | 'annual_leave';
+export type LeaveType = 'permission' | 'sick' | 'annual_leave' | (string & {});
 export type LeaveStatus = 'pending' | 'approved' | 'rejected' | 'cancelled';
+export type ApprovalStage = 'manager' | 'hr' | 'returned' | 'completed';
+export type LeaveApprovalAction =
+  | 'submitted'
+  | 'resubmitted'
+  | 'approved'
+  | 'rejected'
+  | 'returned'
+  | 'cancelled'
+  | 'escalated';
 
-export interface LeaveRequest {
+export interface LeaveApprovalLog {
+  id: string;
+  leave_request_id: string;
+  actor_role_label: 'employee' | 'manager' | 'hr';
+  action: LeaveApprovalAction;
+  note: string | null;
+  created_at: string;
+}
+
+export interface ManagerLeaveRequest {
   id: string;
   employee_id: string;
+  employee_code: string;
+  full_name: string;
   leave_type: LeaveType;
   start_date: string;
   end_date: string;
   reason: string;
   evidence_path: string | null;
   status: LeaveStatus;
+  approval_stage: ApprovalStage;
+  manager_note: string | null;
+  created_at: string;
+}
+
+export interface LeaveRequest {
+  id: string;
+  employee_id: string;
+  leave_type: LeaveType;
+  leave_type_id?: string | null;
+  policy_id?: string | null;
+  employee_leave_policy_id?: string | null;
+  deducted_working_days?: number | null;
+  start_date: string;
+  end_date: string;
+  reason: string;
+  evidence_path: string | null;
+  status: LeaveStatus;
+  assigned_manager_id: string | null;
+  approval_stage: ApprovalStage;
+  manager_reviewed_by: string | null;
+  manager_reviewed_at: string | null;
+  manager_note: string | null;
   reviewed_by: string | null;
   reviewed_at: string | null;
   review_note: string | null;
@@ -155,6 +198,126 @@ export interface LeaveRequest {
     employee_code: string;
     full_name: string;
   } | null;
+  assigned_manager?: {
+    id: string;
+    employee_code: string;
+    full_name: string;
+    status: EmployeeStatus;
+    profile_id: string | null;
+  } | null;
+}
+
+export type AccrualMethod = 'none' | 'upfront_annual' | 'monthly_pro_rata';
+export type RoundingMode = 'half_up_2dp' | 'half_day_floor' | 'half_day_nearest';
+export type LedgerEntryType =
+  | 'opening_balance'
+  | 'entitlement_grant'
+  | 'periodic_accrual'
+  | 'approved_deduction'
+  | 'reversal'
+  | 'hr_adjustment'
+  | 'carry_forward'
+  | 'carry_forward_out'
+  | 'expiry';
+
+export interface LeaveTypeConfig {
+  id: string;
+  code: string;
+  name: string;
+  description: string | null;
+  is_paid: boolean;
+  deducts_balance: boolean;
+  requires_evidence: boolean;
+  evidence_required_after_days: number | null;
+  max_days_per_request: number;
+  is_system: boolean;
+  is_active: boolean;
+}
+
+export interface LeavePolicyEligibility {
+  id: string;
+  policy_id: string;
+  employment_types: EmploymentType[];
+  min_tenure_months: number;
+  department_id: string | null;
+  department?: { id: string; code: string; name: string } | null;
+}
+
+export interface LeavePolicy {
+  id: string;
+  policy_code: string;
+  version: number;
+  leave_type_id: string;
+  name: string;
+  effective_from: string;
+  effective_to: string | null;
+  annual_entitlement_days: number;
+  accrual_method: AccrualMethod;
+  proration_cutoff_day: number;
+  require_full_month_end: boolean;
+  rounding_mode: RoundingMode;
+  allow_carry_forward: boolean;
+  max_carry_forward_days: number;
+  carry_forward_expiry_months: number | null;
+  allow_negative_balance: boolean;
+  is_active: boolean;
+  created_at?: string;
+  leave_type?: { id: string; code: string; name: string; deducts_balance: boolean } | null;
+  eligibilities?: LeavePolicyEligibility[];
+}
+
+export interface EmployeeLeavePolicyAssignment {
+  id: string;
+  employee_id: string;
+  leave_type_id: string;
+  policy_id: string;
+  effective_from: string;
+  effective_to: string | null;
+  created_at: string;
+  employee?: {
+    id: string;
+    employee_code: string;
+    full_name: string;
+    department_id: string;
+    status: EmployeeStatus;
+  } | null;
+  leave_type?: { id: string; code: string; name: string } | null;
+  policy?: {
+    id: string;
+    policy_code: string;
+    version: number;
+    name: string;
+    effective_from: string;
+    effective_to: string | null;
+  } | null;
+}
+
+export interface LeaveBalanceSummary {
+  leave_type_id: string;
+  leave_type_code: string;
+  leave_type_name: string;
+  deducts_balance: boolean;
+  total_credited: number;
+  total_deducted: number;
+  total_expired: number;
+  available_balance: number;
+  next_expiry_date: string | null;
+}
+
+export interface LeaveBalanceLedgerEntry {
+  id: string;
+  employee_id: string;
+  leave_type_id: string;
+  policy_id: string | null;
+  leave_request_id: string | null;
+  source_ledger_id: string | null;
+  entry_type: LedgerEntryType;
+  delta_days: number;
+  effective_date: string;
+  expires_at: string | null;
+  period_key: string | null;
+  note: string | null;
+  created_at: string;
 }
 
 export interface SessionContext {
@@ -182,6 +345,7 @@ export interface Employee {
   employee_code: string;
   full_name: string;
   department_id: string;
+  manager_id: string | null;
   department?: {
     id: string;
     code: string;

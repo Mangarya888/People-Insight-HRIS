@@ -2,14 +2,14 @@
 
 > **Integrated HRIS & People Analytics**  
 > Tagline: Manage People. Understand Data.  
-> Versi dokumen: 1.0 | 8 Desember 2026 | Status: baseline rancangan, belum diimplementasikan  
+> Versi dokumen: 1.1 | 18 Desember 2026 | Status: scope HRIS 2.0 disetujui; status validasi implementasi dicatat di `docs/PROGRESS.md` dan `docs/TEST_REPORT.md`
 > Pemilik produk: kelompok mahasiswa (5 anggota) | Penggunaan: akademik, nonkomersial
 
 Dokumen ini adalah sumber acuan utama untuk developer dan AI coding agent (Codex atau lainnya). Kata **WAJIB** berarti acceptance blocker; **OPSIONAL** berarti tidak menghalangi kelulusan MVP. Jangan menganggap fitur telah selesai sebelum acceptance test dijalankan dan hasilnya dicatat. Perubahan ruang lingkup harus diperbarui dalam PRD terlebih dahulu.
 
 ## 1. Ringkasan eksekutif
 
-PeopleInsight adalah aplikasi HRIS berbasis web untuk satu perusahaan fiktif. HR mengelola karyawan, lokasi kantor, absensi, pengajuan izin, dokumen, payroll sederhana, dan dashboard analitik. Karyawan melakukan onboarding, absensi mandiri melalui kamera serta lokasi browser, mengajukan izin, dan melihat slip gaji sendiri. Data operasional diolah menggunakan pipeline batch SQL sehingga dapat menghasilkan informasi manajerial dan laporan. Produk berfungsi sungguhan dengan autentikasi, database dan storage cloud, bukan mockup statis.
+PeopleInsight adalah aplikasi HRIS berbasis web untuk satu perusahaan fiktif. HR mengelola karyawan, lokasi kantor, absensi, pengajuan izin, dokumen, payroll sederhana, kebijakan/saldo cuti, dan dashboard analitik. Karyawan melakukan onboarding, absensi mandiri melalui kamera serta lokasi browser, mengajukan izin melalui alur persetujuan atasan/HR, dan melihat slip gaji sendiri. Data operasional diolah menggunakan pipeline batch SQL sehingga dapat menghasilkan informasi manajerial dan laporan. Produk berfungsi dengan autentikasi, database dan storage cloud; keberadaan source code bukan bukti deployment atau acceptance selesai.
 
 ### 1.1 Masalah, solusi dan nilai
 
@@ -67,11 +67,13 @@ Masalah di atas adalah hipotesis perancangan, bukan hasil survei perusahaan nyat
 | M08 | People Analytics | Wajib | G5 |
 | M09 | Data Engineering & Reports | Wajib | G5 |
 
-Tidak termasuk: rekrutmen, performance scoring, payroll bank/PPh 21/BPJS/THR/pesangon, OCR, face recognition/liveness, anti-fake GPS, notifikasi email/WhatsApp, native app, offline attendance, multi-company, multi-office, peta eksternal, approval bertingkat, cuti dengan kuota otomatis, dan AI berbayar. Fitur kosmetik opsional tidak boleh menghambat gate wajib.
+Termasuk dalam scope HRIS 2.0 yang disetujui: hierarki atasan langsung, persetujuan izin bertahap oleh atasan lalu HR, jenis cuti dan kebijakan berversi, kelayakan/penugasan kebijakan, akrual serta carry-forward/expiry, dan buku besar saldo cuti yang immutable. Fitur ini tetap untuk data sintetis dan tidak mengubah payroll simulasi.
+
+Tidak termasuk: rekrutmen, performance scoring, payroll bank/PPh 21/BPJS/THR/pesangon, OCR, face recognition/liveness, anti-fake GPS, notifikasi email/WhatsApp, native app, offline attendance, multi-company, multi-office, peta eksternal, dan AI berbayar. Fitur kosmetik opsional tidak boleh menghambat gate wajib.
 
 ## 3. Persona, role, user journey
 
-**Admin (HR):** mengelola data master, menentukan kantor, memeriksa absensi dan dokumen, menyetujui izin, memproses payroll, menjalankan ETL dan membaca laporan agregat. **Employee:** memperbarui profil sendiri, mengunggah dokumen sendiri, check-in/out, mengajukan izin, dan membaca data/gaji sendiri. Keduanya login dengan email + password. Hak akses tidak ditentukan dari query string, localStorage atau role yang dikirim client.
+**Admin (HR):** mengelola data master, menentukan kantor, memeriksa absensi dan dokumen, mengatur kebijakan cuti, menyetujui tahap HR, memproses payroll, menjalankan ETL dan membaca laporan agregat. **Employee:** memperbarui profil sendiri, mengunggah dokumen sendiri, check-in/out, mengajukan izin, dan membaca data/gaji sendiri. Employee yang memiliki bawahan juga memperoleh kemampuan **manager** yang terbatas pada permohonan izin yang ditugaskan kepadanya; ini bukan role autentikasi baru dan tidak memberi akses umum ke data bawahan. Keduanya login dengan email + password. Hak akses tidak ditentukan dari query string, localStorage atau role yang dikirim client.
 
 ### 3.1 Matriks akses
 
@@ -89,6 +91,8 @@ R = baca; W = operasi tulis yang diizinkan melalui RPC/form sesuai aturan. Tidak
 | Komponen gaji | R/W | Tidak akses tabel komponen langsung |
 | Payroll | R/W draft, finalisasi, publikasi | R payroll sendiri yang sudah final/published |
 | ETL/analytics/report | R/W admin-only | R riwayat/ringkasan pribadi dari data sendiri |
+
+Hak manager hanya mencakup antrean izin dengan `assigned_manager_id` yang cocok, keputusan pada tahap manager melalui RPC, serta bukti izin yang diizinkan. Manager tidak dapat membaca profil, absensi, dokumen HR lain, gaji, atau ledger bawahannya hanya karena relasi manager.
 
 ### 3.2 Skenario utama
 
@@ -172,8 +176,9 @@ Satu anggota menjadi pemilik deployment Vercel dan melakukan merge/deploy dari a
 | EMP-03 | Departemen | Admin dapat tambah/edit/nonaktifkan departemen; departemen yang digunakan tidak dihapus fisik. |
 | EMP-04 | Nonaktifkan | Nonaktifkan efektif saat ini; isi tanggal lokal hari aktif terakhir dan jangan menghapus absensi, payroll atau dokumen historis. Tidak dapat membuat transaksi baru. |
 | EMP-05 | Import master | Admin preview CSV; validasi kode, departemen, tanggal, enum, duplikasi; hanya baris valid di-commit setelah konfirmasi. |
+| EMP-06 | Hierarki atasan | Admin dapat menetapkan atau mengubah atasan langsung yang aktif dan tertaut ke akun; tolak atasan yang sama dengan karyawan, atasan tidak aktif/tidak tertaut, siklus, atau kedalaman hierarki di atas batas server. |
 
-Kolom HR-only: employee_code, profile_id, department_id, position, hire_date, end_date, employment_type, status. Kolom personal editable employee: full_name, phone, address, birth_date, emergency_contact, nik_demo. Email login dikelola Auth; perubahan email tidak masuk scope. Untuk menghindari sejarah analitik salah, perpindahan departemen hanya diizinkan sebelum ada transaksi untuk karyawan atau melalui pengembangan berikutnya; fakta harian dan payroll menyimpan snapshot departemen. Nonaktif berlaku segera saat admin mengonfirmasi; `end_date` adalah hari aktif terakhir (tanggal lokal hari ini pada MVP). Status inactive memblokir transaksi saat itu juga. Penjadwalan nonaktif masa depan dan reaktivasi di luar scope. Jangan backdate perubahan master setelah payroll final. Data transaksi tidak boleh hard-delete dari UI.
+Kolom HR-only: employee_code, profile_id, department_id, manager_id, position, hire_date, end_date, employment_type, status. Kolom personal editable employee: full_name, phone, address, birth_date, emergency_contact, nik_demo. Email login dikelola Auth; perubahan email tidak masuk scope. Hierarki diserialisasi dan dicek agar tidak membentuk siklus; atasan harus aktif dan tertaut ke akun. Untuk menghindari sejarah analitik salah, perpindahan departemen hanya diizinkan sebelum ada transaksi untuk karyawan atau melalui pengembangan berikutnya; fakta harian dan payroll menyimpan snapshot departemen. Nonaktif berlaku segera saat admin mengonfirmasi; `end_date` adalah hari aktif terakhir (tanggal lokal hari ini pada MVP). Status inactive memblokir transaksi saat itu juga. Penjadwalan nonaktif masa depan dan reaktivasi di luar scope. Jangan backdate perubahan master setelah payroll final. Data transaksi tidak boleh hard-delete dari UI.
 
 ### M03 — Employee Self-Service (ESS)
 
@@ -222,13 +227,20 @@ Tanggal lokal server = `(now() AT TIME ZONE 'Asia/Makassar')::date`; timestamp t
 
 | ID | Kebutuhan | Acceptance criteria |
 |---|---|---|
-| LEAVE-01 | Buat permohonan | Employee mengisi jenis `permission`, `sick`, `annual_leave`, tanggal mulai/selesai, alasan 5–500 karakter, bukti opsional <= 1 MB; default pending. |
+| LEAVE-01 | Buat permohonan | Employee memilih jenis izin aktif yang dikonfigurasi, tanggal mulai/selesai, alasan 5–500 karakter, dan bukti sesuai kebijakan jenis izin; default pending. |
 | LEAVE-02 | Validasi rentang | Mulai >= tanggal server hari ini; akhir >= mulai; maksimum 30 hari kalender dan mengandung hari kerja. Tolak rentang bentrok pending/approved milik sendiri atau absensi yang sudah ada pada hari kerja dalam rentang. |
-| LEAVE-03 | Approval | Admin approve/reject hanya status pending; alasan penolakan wajib; reviewer dan waktu server. Approval ulang mengecek overlap, absensi yang telah tercatat, dan periode payroll final. |
+| LEAVE-03 | Approval | Tanpa atasan, permohonan menuju HR; dengan atasan aktif, tahap manager harus disetujui sebelum HR. Catatan wajib saat reject/return. HR hanya memutuskan tahap HR; server revalidasi overlap, absensi, snapshot kebijakan, saldo dan periode payroll final. |
 | LEAVE-04 | Cancel | Employee dapat cancel permohonan sendiri yang masih pending; tidak dapat cancel approved atau mengubah status secara langsung. |
-| LEAVE-05 | Riwayat | Employee melihat status/alasan keputusan sendiri; HR filter status, jenis dan tanggal. |
+| LEAVE-05 | Riwayat | Employee melihat status dan linimasa keputusan sendiri; manager hanya melihat permohonan yang ditugaskan kepadanya; HR memfilter seluruh status, jenis dan tanggal. |
+| LEAVE-06 | Jenis izin | Admin membuat/mengelola jenis aktif, batas hari, kebutuhan bukti, dan apakah jenis tersebut memakai saldo; jenis yang sudah direferensikan tidak boleh mengubah semantik `deducts_balance`. |
+| LEAVE-07 | Kebijakan & kelayakan | Admin membuat versi kebijakan dengan masa berlaku, entitlement, metode akrual, pembulatan, carry-forward/expiry, jenis pekerjaan, masa kerja minimum dan departemen opsional. Versi yang sudah digunakan tidak boleh diubah secara retroaktif. |
+| LEAVE-08 | Penugasan kebijakan | Admin menugaskan satu kebijakan per karyawan/jenis pada periode efektif; rentang tidak boleh overlap dan pengajuan yang mengurangi saldo harus berada dalam batas kebijakan serta penugasan. |
+| LEAVE-09 | Akrual & carry-forward | Admin menjalankan akrual bulanan pro-rata atau entitlement tahunan sesuai aturan kebijakan, carry-forward maksimum dan expiry; retry identik idempotent, konfigurasi konflik ditolak. |
+| LEAVE-10 | Saldo dan debit | Untuk jenis yang mengurangi saldo, saldo cukup divalidasi saat request dan dikunci/debit hanya pada persetujuan akhir HR; hitung hari kerja Senin–Jumat, gunakan alokasi FEFO, dan jangan mengubah payroll. |
+| LEAVE-11 | Koreksi & audit saldo | Opening balance/penyesuaian/reversal/expiry dicatat sebagai ledger append-only dengan idempotency dan alokasi terhubung; tidak ada edit atau hard-delete transaksi saldo. |
+| LEAVE-12 | Isolasi data | Employee aktif hanya membaca saldo/ledger sendiri; employee inactive tidak membaca assignment, ledger, allocation atau reversal langsung lewat Data API. Admin mengakses semua sesuai grant; manager tidak mendapat akses ke ledger. |
 
-State machine: `pending -> approved | rejected | cancelled`. Status terminal tidak dapat diubah; tidak ada approval bertingkat atau jatah cuti otomatis. Approved leave memblokir check-in pada tanggal yang tercakup. Pending tidak memblokir check-in; approval selanjutnya harus gagal jika sudah ada absensi. Hari Sabtu/Minggu dalam rentang tidak dihitung sebagai hari izin pada analytics. Gunakan lock transaksi per employee untuk menyelaraskan approval dan attendance, bukan hanya validasi UI. Bucket `leave-evidence` privat dengan policy dan path yang sama seperti dokumen; bukti opsional dan hanya sintetis. Tidak meminta data medis asli.
+State machine: `pending/manager -> pending/hr -> approved | rejected`, atau `pending/manager -> pending/returned -> resubmitted`; tanpa atasan permohonan langsung ke HR. Keputusan manager `returned` mewajibkan catatan dan employee mengirim ulang; snapshot manager tetap sama. Admin dapat mengeskalasi antrean manager ke HR melalui RPC bila diperlukan. Status terminal (`approved`, `rejected`, `cancelled`) tidak dapat diubah. Akrual saldo adalah saldo cuti, bukan pemotongan payroll; payroll tidak berubah otomatis karena izin, saldo cuti, keterlambatan atau alpa. Approved leave memblokir check-in pada tanggal yang tercakup. Pending (termasuk `returned`) tidak memblokir check-in; approval selanjutnya harus gagal jika sudah ada absensi. Hari Sabtu/Minggu dalam rentang tidak dihitung sebagai hari izin. Gunakan lock transaksi per employee (`att_leave:{employee_id}`) dan lock periode payroll untuk menyelaraskan approval, attendance, dan payroll final. Bucket `leave-evidence` privat; manajer yang ditugaskan hanya mengakses bukti permohonan terkait. Tidak meminta data medis asli.
 
 ### M07 — Simple Payroll
 
@@ -299,22 +311,30 @@ CSV export UTF-8, header jelas, tanggal ISO dan nilai uang integer. Escape kutip
 
 ## 6. Data model dan database contract
 
-Baseline 12 tabel aplikasi (10 tabel operasional + 2 tabel ETL). Supabase `auth.users` dan `storage.objects` merupakan tabel platform, bukan tabel aplikasi. Gunakan migration SQL berurutan, UUID PK default `gen_random_uuid()` kecuali PK komposit; FK dengan `restrict` untuk data historis; `created_at`/`updated_at` timestamptz default server sesuai kebutuhan. Enum dapat dibuat sebagai PostgreSQL enum atau CHECK yang konsisten. Nama di bawah merupakan kontrak; jangan membuat tabel paralel tanpa alasan. `?` berarti nullable.
+Baseline awal 12 tabel aplikasi bertambah menjadi 20 tabel setelah HRIS 2.0: satu tabel log approval dari migration 0006 dan tujuh tabel kebijakan/saldo dari migration 0007. Supabase `auth.users` dan `storage.objects` merupakan tabel platform, bukan tabel aplikasi. Gunakan migration SQL berurutan, UUID PK default `gen_random_uuid()` kecuali PK komposit; FK dengan `restrict` untuk data historis; `created_at`/`updated_at` timestamptz default server sesuai kebutuhan. Enum dapat dibuat sebagai PostgreSQL enum atau CHECK yang konsisten. Nama di bawah merupakan kontrak; jangan membuat tabel paralel tanpa alasan. `?` berarti nullable.
 
 | Tabel | Kolom utama | Constraint / catatan |
 |---|---|---|
 | `profiles` | id UUID PK/FK auth.users, role, created_at | role admin/employee; default employee; hanya provisioning terpercaya dapat mengubah role |
 | `departments` | id, code, name, is_active | code unique, name nonempty; nonaktif bukan delete |
-| `employees` | id, profile_id?, employee_code, full_name, department_id, position, hire_date, end_date?, employment_type, status, phone?, address?, birth_date?, emergency_contact?, nik_demo? | unique profile_id dan employee_code; end_date >= hire_date; active/inactive; permanent/contract/intern |
+| `employees` | id, profile_id?, employee_code, full_name, department_id, manager_id?, position, hire_date, end_date?, employment_type, status, phone?, address?, birth_date?, emergency_contact?, nik_demo? | unique profile_id dan employee_code; end_date >= hire_date; active/inactive; permanent/contract/intern; manager aktif/tertaut, hierarki manager anti-siklus |
 | `office_locations` | id, name, latitude, longitude, radius_m, work_start, work_end, late_grace_minutes, is_active | satu row aktif/singleton; valid range; start < end, grace dalam batas; timezone fixed WITA |
 | `attendances` | id, employee_id, work_date, office_id, department_id, check_in_at, check_out_at?, in_photo_path, out_photo_path?, in_lat, in_lng, in_accuracy_m, in_distance_m, out_lat?, out_lng?, out_accuracy_m?, out_distance_m?, in_office_lat, in_office_lng, in_radius_m, out_office_lat?, out_office_lng?, out_radius_m?, scheduled_start, scheduled_end, grace_minutes, late_minutes | unique employee_id+work_date; checkout >= checkin; photo paths unique per event; snapshot jadwal; bukti immutable |
-| `leave_requests` | id, employee_id, leave_type, start_date, end_date, reason, evidence_path?, status, reviewed_by?, reviewed_at?, review_note?, created_at | pending/approved/rejected/cancelled; range valid; overlap dicek transaksi; reviewer profil admin |
+| `leave_requests` | id, employee_id, leave_type, leave_type_id?, policy_id?, employee_leave_policy_id?, deducted_working_days?, start_date, end_date, reason, evidence_path?, status, assigned_manager_id?, approval_stage, manager_reviewed_by?, manager_reviewed_at?, manager_note?, reviewed_by?, reviewed_at?, review_note?, created_at | pending (manager/hr/returned) atau terminal (approved/rejected/cancelled + completed); snapshot manager/kebijakan, rentang dan saldo divalidasi transaksi |
+| `leave_approval_logs` | id, leave_request_id, actor_profile_id, actor_role_label, action, note?, created_at | append-only audit riwayat keputusan izin; ON DELETE RESTRICT; immutable trigger |
 | `employee_documents` | id, employee_id, document_type, version, storage_path, mime_type, size_bytes, status, reviewed_by?, reviewed_at?, review_note?, created_at | unique employee_id+type+version dan storage_path; pending/verified/rejected; immutable path |
 | `salary_components` | id, employee_id, effective_from, base_salary, fixed_allowance, meal_rate | unique employee_id+effective_from; effective_from hari pertama bulan; nonnegative integer IDR |
 | `payroll_periods` | id, period_start, period_end, status, finalized_by?, finalized_at? | unique period_start; bulan kalender; draft/finalized |
 | `payroll_records` | id, period_id, employee_id, employee_code_snapshot, name_snapshot, department_id, department_name_snapshot, base_salary, fixed_allowance, meal_rate, present_days, meal_total, overtime, bonus, deduction, gross, net, payment_status, paid_at? | unique period_id+employee_id; formula dan nonnegative constraints; unpaid/paid; immutable setelah final kecuali payment status |
 | `attendance_daily_facts` | employee_id, work_date, department_id, status, leave_type?, is_late, late_minutes, is_incomplete, refreshed_at | PK employee_id+work_date; status present/leave/absent/pending; admin-only |
 | `etl_runs` | id, run_type, range_start?, range_end?, started_by, started_at, finished_at?, status, rows_read, rows_written, rows_rejected, error_summary? | import_employees/attendance_facts; success/failed; admin-only; no raw PII |
+| `leave_types` | id, code, name, description?, is_paid, deducts_balance, requires_evidence, evidence_required_after_days?, max_days_per_request, is_system, is_active | kode unik; jenis sistem tidak dapat dihapus; makna `deducts_balance` immutable setelah direferensikan |
+| `leave_policies` | id, policy_code, version, leave_type_id, name, effective_from, effective_to?, annual_entitlement_days, accrual_method, proration_cutoff_day, require_full_month_end, rounding_mode, carry-forward settings, is_active | kode+versi; tanggal berlaku dan aturan akrual konsisten; versi terpakai tidak boleh diubah retroaktif |
+| `leave_policy_eligibilities` | id, policy_id, employment_types, min_tenure_months, department_id? | Syarat kelayakan per versi kebijakan; department null berarti tidak dibatasi |
+| `employee_leave_policies` | id, employee_id, leave_type_id, policy_id, effective_from, effective_to? | Penugasan efektif; rentang untuk pasangan employee/jenis cuti tidak boleh overlap |
+| `leave_balance_ledger` | id, employee_id, leave_type_id, policy_id?, leave_request_id?, source_ledger_id?, entry_type, delta_days, effective_date, expires_at?, period_key?, idempotency_key, payload_hash, note, created_by | Immutable append-only; unique idempotency; grant, accrual, deduction, reversal, adjustment, carry-forward dan expiry |
+| `leave_balance_allocations` | id, employee_id, leave_type_id, debit_ledger_id, credit_ledger_id, allocation_effective_date, allocated_days | Immutable; debit terhubung ke lot kredit dan tidak melebihi saldo/alokasi |
+| `leave_balance_allocation_reversals` | id, employee_id, leave_type_id, reversal_ledger_id, original_allocation_id, original_debit_ledger_id, credit_ledger_id, reversed_days | Immutable; reversal hanya mengembalikan alokasi debit yang dirujuk dan tidak melebihinya |
 
 `employees.profile_id` nullable agar import bisa membuat master tanpa akun; tidak menambah jumlah Auth users. Data dummy tambahan opsional hanya jika jelas ditandai sebagai dataset simulasi dan tidak memiliki akun. Baseline demo empat employee dengan histori sintetis. Tanggal hire/end untuk fakta historis tidak mengikuti status login sekarang; `status` dan periode efektif mengatur akses saat ini. Buat unique indexes untuk kode, profile, attendance day, period, storage path; index FK, attendances(work_date, department_id), leave_requests(employee_id,start_date,end_date,status), facts(work_date,department_id), payroll_records(period_id,department_id), documents(employee_id,document_type). Cegah satu storage object direferensikan sebagai dua bukti melalui validasi transaksi (termasuk lintas kolom in/out). Gunakan lock per employee dan serialize proses terkait payroll finalization; semua operasi historis yang dapat memengaruhi periode final harus ditolak, kecuali pembayaran simulasi.
 
@@ -334,6 +354,15 @@ erDiagram
     DEPARTMENTS ||--o{ ATTENDANCES : snapshot
     DEPARTMENTS ||--o{ PAYROLL_RECORDS : snapshot
     PROFILES ||--o{ ETL_RUNS : starts
+    LEAVE_TYPES ||--o{ LEAVE_POLICIES : configures
+    LEAVE_POLICIES ||--o{ LEAVE_POLICY_ELIGIBILITIES : defines
+    EMPLOYEES ||--o{ EMPLOYEE_LEAVE_POLICIES : assigned
+    LEAVE_POLICIES ||--o{ EMPLOYEE_LEAVE_POLICIES : applied
+    LEAVE_TYPES ||--o{ EMPLOYEE_LEAVE_POLICIES : assigns
+    EMPLOYEES ||--o{ LEAVE_BALANCE_LEDGER : owns
+    LEAVE_TYPES ||--o{ LEAVE_BALANCE_LEDGER : accounts
+    LEAVE_BALANCE_LEDGER ||--o{ LEAVE_BALANCE_ALLOCATIONS : allocates
+    LEAVE_BALANCE_ALLOCATIONS ||--o{ LEAVE_BALANCE_ALLOCATION_REVERSALS : reverses
 ```
 
 ### 6.1 Backend contract (RPC & queries)
@@ -347,7 +376,14 @@ Nama fungsi indikatif, kontrak stabil setelah migration. Semua RPC mendapatkan c
 | `admin_set_office` | admin | koordinat, radius, jadwal; return config |
 | `record_check_in`, `record_check_out` | employee | lat, lng, accuracy, photo_path; return record server |
 | `create_leave_request`, `cancel_leave_request` | employee | jenis/rentang/alasan/path atau id; return request |
-| `review_leave_request` | admin | id, decision, note; return updated status |
+| `manager_review_leave_request` | manager | keputusan pada tahap manager untuk request yang ditugaskan; tervalidasi status/ownership |
+| `resubmit_leave_request` | employee | revisi dan pengiriman ulang request milik sendiri yang dikembalikan |
+| `review_leave_request`, `admin_escalate_leave_to_hr` | admin | keputusan tahap HR atau eskalasi dengan catatan; return updated status |
+| `get_manager_leave_requests`, `get_leave_approval_logs` | manager/employee/admin | antrean manager yang ditugaskan atau linimasa yang diizinkan |
+| `admin_upsert_leave_type`, `admin_upsert_leave_policy`, `admin_assign_employee_leave_policy` | admin | definisi jenis, versi kebijakan/eligibility, dan assignment efektif |
+| `admin_run_leave_accrual`, `admin_run_leave_carry_forward`, `admin_expire_leave_balances` | admin | jalankan saldo berdasar periode/tahun/kebijakan; operasi idempotent |
+| `admin_adjust_leave_balance`, `admin_reverse_leave_deduction`, `admin_attach_leave_policy_snapshot` | admin | koreksi/reversal ledger atau resolusi request legacy melalui fungsi tervalidasi |
+| `get_my_leave_balances`, `get_employee_leave_ledger` | employee/admin | ringkasan own-only untuk employee; admin dapat query karyawan untuk administrasi |
 | `register_document` | employee | type, path, mime, size; return id/version/status |
 | `review_document` | admin | id, decision, note; return status |
 | `admin_set_salary_component` | admin | employee, effective_from, amounts; return id |
@@ -365,14 +401,15 @@ Kode error minimal: `AUTH_REQUIRED`, `FORBIDDEN`, `ACCOUNT_INACTIVE`, `VALIDATIO
 ### 6.2 RLS dan Storage policy acceptance
 
 - RLS ON semua tabel aplikasi; anon tidak dapat membaca data bisnis. `profiles` hanya own atau admin; role tidak editable. Role helper membaca profil terpercaya dan tidak menimbulkan recursion. Auth user tanpa profil/employee link valid tidak dapat mengakses data bisnis.
-- Employee aktif hanya SELECT row dirinya dan record terkait; inactive tidak boleh melakukan operasi bisnis. Admin read/write via fungsi yang diizinkan. Departments/office hanya data minimal bagi employee; jangan membuka master employee lain. Employee tidak membaca salary_components, facts, etl_runs, payroll_periods global; untuk slip, own finalized records beserta metadata periode via own-safe query/RPC.
+- Employee aktif hanya SELECT row dirinya dan record terkait; inactive tidak boleh melakukan operasi bisnis atau SELECT assignment/kebijakan saldo/ledger/allocation/reversal sendiri melalui Data API. Admin read/write via fungsi yang diizinkan. Departments/office hanya data minimal bagi employee; jangan membuka master employee lain. Employee tidak membaca salary_components, facts, etl_runs, payroll_periods global; untuk slip, own finalized records beserta metadata periode via own-safe query/RPC.
+- Manager tidak menjadi role Auth baru: RLS/RPC membatasi antrean pada `assigned_manager_id` miliknya, audit terkait, dan signed URL bukti yang terkait; tidak ada akses umum ke data HR/bawahan/ledger. Ledger hanya untuk employee aktif pemiliknya dan admin.
 - Tiga private buckets: `attendance-photos` (JPEG <=300 KB), `employee-documents` (JPG/PNG/PDF <=1 MB), `leave-evidence` (JPG/PNG/PDF <=1 MB). Path UUID milik user; no public bucket/public URL; no overwrite; upload only prefix sendiri dan akun aktif. Read own or authorized admin; delete employee hanya orphan milik sendiri jika tidak dirujuk DB. Gunakan URL signed pendek setelah authorization. Test direct requests, bukan hanya UI.
 - Password ditangani Auth; tidak ada `password` column. Supabase secret/service_role hanya untuk operasi provisioning lokal, tidak di browser/Vite atau Git. `.env.local` di-ignore. Log tanpa token, password, NIK, lokasi mentah, alasan sakit atau isi dokumen.
 - Tidak ada telemetry lokasi atau PII ke pihak ketiga. Saat tugas selesai, pemilik proyek menghapus foto/dokumen test dan akun/DB proyek bila tidak diperlukan; export hanya dataset sintetis/hasil aggregate yang aman. Retensi target foto dan dokumen paling lama 30 hari setelah penilaian, dengan persetujuan anggota. Penghapusan proyek/Storage oleh admin teknis, bukan employee UI.
 
-## 7. Information architecture & handoff UI/UX (belum desain final)
+## 7. Information architecture & handoff UI/UX
 
-Tujuan UI/UX: pengguna HR mengelola tabel di desktop; employee dapat menyelesaikan absensi dari HP dengan sedikit langkah. Wireframe, design tokens, warna, tipografi, iconography, layout final dan prototipe Figma akan diputuskan pada tahap desain berikutnya. Jangan menganggap contoh visual diskusi sebagai pixel-perfect spec.
+Tujuan UI/UX: pengguna HR mengelola data di desktop; employee dapat menyelesaikan absensi dari HP dengan sedikit langkah. Gunakan `docs/UI_UX.md` v1.1 sebagai kontrak visual yang telah disetujui; tabel ini adalah arsitektur rute dan tidak mengklaim hasil inspeksi visual atau UAT.
 
 | Route | Role | Isi minimal |
 |---|---|---|
@@ -381,6 +418,7 @@ Tujuan UI/UX: pengguna HR mengelola tabel di desktop; employee dapat menyelesaik
 | `/admin/employees` | admin | list, filter, create/edit, detail, tab departments |
 | `/admin/attendance` | admin | tanggal, filter, list, evidence preview |
 | `/admin/leaves` | admin | tabs pending/history, approve/reject dialog |
+| `/admin/leave-management` | admin | jenis, kebijakan berversi, eligibility/assignment, accrual, carry-forward/expiry, adjustment/reversal, resolusi legacy |
 | `/admin/documents` | admin | list, status, preview private, review dialog |
 | `/admin/payroll` | admin | salary setup, period list, draft detail, final confirm |
 | `/admin/analytics` | admin | filters, charts, drilldown summary, export |
@@ -388,7 +426,7 @@ Tujuan UI/UX: pengguna HR mengelola tabel di desktop; employee dapat menyelesaik
 | `/admin/settings` | admin | office coordinates, radius, hours, password |
 | `/employee/dashboard` | employee | attendance card, leave status, profile progress |
 | `/employee/attendance` | employee | location, camera, preview, submit, history tab |
-| `/employee/leaves` | employee | form, history, status, cancel pending |
+| `/employee/leaves` | employee/manager | form, history, status/linimasa, cancel pending; tab Persetujuan Tim hanya untuk request yang ditugaskan |
 | `/employee/profile` | employee | personal/master read-only, documents tab |
 | `/employee/payroll` | employee | finalized payslips, details, PDF |
 | `/employee/settings` | employee | password, logout, privacy notice |
@@ -502,6 +540,13 @@ Buat test fixture reproducible dengan fixed date untuk unit/SQL tests, 4 employe
 | T28 | Mobile & desktop, direct route refresh, permission messages | layout sesuai; deep link bekerja; state jelas |
 | T29 | Build/lint/typecheck/secret scan dan deploy | semua checks lulus; tidak ada secret dalam bundle/repo |
 | T30 | Lima akun UAT dan smoke test link HTTPS | flow utama berfungsi, catat bug/perangkat/hasil aktual |
+| T31 | Hierarki atasan dan perubahan manager paralel | Tolak self-manager, manager inactive/unlinked, siklus, dan batas kedalaman; mutasi paralel tidak dapat membuat siklus |
+| T32 | Alur izin manager → HR, return/resubmit, reject, eskalasi | Hanya aktor/tahap yang ditugaskan dapat memutuskan; catatan wajib; status dan snapshot manager benar |
+| T33 | Audit approval dan bukti izin | Log append-only; employee melihat miliknya, manager hanya request assigned, HR melihat sesuai hak; signed URL tetap privat |
+| T34 | Versi kebijakan, eligibility, assignment dan batas tanggal | Versi efektif konsisten; assignment overlap, eligibility gagal, atau request lintas batas ditolak |
+| T35 | Akrual, carry-forward, expiry dan retry | Rounding/cutoff/tenure sesuai policy; saldo dan expiry benar; retry idempotent; konflik ditolak |
+| T36 | Debit, alokasi FEFO, koreksi dan reversal | Debit hanya saat HR menyetujui; hari kerja dihitung konsisten; saldo tidak negatif; reversal/ledger immutable dan seimbang |
+| T37 | Direct RLS untuk employee inactive | Akun inactive yang memiliki assignment, ledger, allocation dan reversal tidak dapat membaca tabel tersebut melalui role `authenticated`; active owner/admin tetap sesuai policy |
 
 **Fixture KPI sederhana:** 2 employee aktif selama 5 hari kerja = 10 expected employee-days. 7 check-in (termasuk 2 late, 1 incomplete), 2 approved leave, 1 absent; seluruh hari sudah berakhir. Expected presence 70%, late rate 2/7 = 28,57%, absent 10%, leave 2 hari, incomplete 1. Semua state eksklusif menjumlah 10. Gunakan fixture ini untuk verifikasi SQL dan UI.
 
@@ -510,7 +555,8 @@ Buat test fixture reproducible dengan fixed date untuk unit/SQL tests, 4 employe
 - Seluruh M01–M09 acceptance criteria WAJIB lulus dan bugs blocker ditutup; jika belum lulus, beri status incomplete dan revisi scope bersama tim, bukan menyatakan berhasil.
 - Lima akun sudah tersedia dan login; tidak ada public signup atau role escalation. Data tersimpan di Supabase, private file dan RLS diverifikasi.
 - Attendance camera/location diuji pada HP HTTPS di dalam dan luar radius; limitation GPS spoof dicatat.
-- Leave, payroll final PDF, ETL idempotent, KPI dan CSV berjalan dengan data database.
+- Leave bertahap dan saldo/policy cuti lulus SQL/RLS acceptance; payroll tetap simulasi dan tidak berubah otomatis karena leave.
+- Payroll final PDF, ETL idempotent, KPI dan CSV berjalan dengan data database.
 - `npm run build`, lint, typecheck, unit tests dan acceptance scripts lulus; hasil E2E/UAT didokumentasikan termasuk yang belum dapat dijalankan.
 - Link online, repo, migration, README setup/deploy, dataset sintetis, PPT dan laporan tersedia; biaya tambahan infrastruktur Rp0.
 
@@ -527,6 +573,15 @@ Durasi empat minggu hanya asumsi planning sebelumnya, bukan deadline dari dosen.
 | G4 — Payroll | salary, period, draft/final, PDF | T18–T22, manual reconcile |
 | G5 — Data/Analytics | CSV import, facts, SQL views, charts, report | T23–T27, data real dari DB |
 | G6 — Release | hardening, test, deploy, dokumentasi, presentasi | T28–T30 dan Definition of Done |
+
+#### Ekstensi HRIS 2.0 yang disetujui
+
+| Paket kerja | Cakupan | Exit criteria |
+|---|---|---|
+| Task 01–03 | Migration 0006, manager hierarchy, approval dua tahap, resubmit, audit, UI manager/HR | T31–T33, SQL/RLS acceptance dan regresi alur lama |
+| Task 04A–04C | Kebijakan cuti berversi, eligibility/assignment, accrual, carry-forward/expiry, immutable ledger dan UI administrasi | T34–T37, SQL acceptance dan integrasi frontend; status tiap task dicatat di `docs/PROGRESS.md` |
+
+Paket HRIS 2.0 tidak mengubah gerbang G1–G6 atau menyatakan release selesai; migration dan SQL acceptance harus diverifikasi pada database development/test terpisah sebelum dianggap siap.
 
 | Anggota | Tanggung jawab usulan |
 |---|---|
@@ -587,6 +642,6 @@ Verifikasi paket/dokumentasi pada 8 Desember 2026 (cek kembali sebelum deploy ka
 - MDN Accuracy: https://developer.mozilla.org/en-US/docs/Web/API/GeolocationCoordinates/accuracy
 - MDN Camera: https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia
 
-**Asumsi/keputusan PM yang masih dapat direvisi:** nama PeopleInsight, satu admin dan empat employee, Bahasa Indonesia, timezone WITA, weekday/jam kerja default, radius dan accuracy threshold, dua belas tabel (termasuk dua tabel ETL baru), payroll bulan selesai dan tanpa prorata, pre-provision akun (bukan signup publik), satu pemilik deployment, durasi empat minggu. Nama perusahaan fiktif, koordinat uji, deadline dosen, kemampuan anggota, identitas visual, dan desain Figma belum ditentukan. Semua ini tidak menghalangi perencanaan UI/UX dan tidak boleh diisi dengan data pribadi asli oleh AI.
+**Asumsi/keputusan PM yang masih dapat direvisi:** nama PeopleInsight, satu admin dan empat employee, Bahasa Indonesia, timezone WITA, weekday/jam kerja default, radius dan accuracy threshold, 20 tabel aplikasi setelah HRIS 2.0, payroll bulan selesai dan tanpa prorata, pre-provision akun (bukan signup publik), satu pemilik deployment, serta batas kebijakan cuti yang dikonfigurasi HR. Nama perusahaan fiktif, koordinat uji, deadline dosen, dan kemampuan anggota belum ditentukan. Jangan mengisi hal yang belum diputuskan dengan data pribadi asli.
 
-**Status saat dokumen dibuat:** PRD rancangan saja. Website, database, akun, migration, hosting, test, PPT, dan laporan final belum dibuat. ERD di sini merupakan rancangan konseptual; detail migration perlu direview saat G1. Tahap selanjutnya G0: UI/UX planning dan wireframe. Lihat AGENTS.md untuk aturan kerja coding agent.
+**Status dokumen:** PRD ini menetapkan scope dan acceptance, bukan bukti fitur/deployment/test. Migration 0006 dilaporkan telah diterapkan oleh tracker proyek; migration 0007, SQL acceptance, deploy, dan UAT hanya dianggap selesai bila bukti terbaru dicatat pada `docs/PROGRESS.md` dan `docs/TEST_REPORT.md`. Lihat `AGENTS.md` untuk batasan kerja dan `docs/UI_UX.md` untuk spesifikasi visual.

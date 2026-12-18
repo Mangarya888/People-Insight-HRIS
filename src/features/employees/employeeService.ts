@@ -30,7 +30,7 @@ export async function listEmployees(): Promise<Employee[]> {
   const { data, error } = await client
     .from('employees')
     .select(
-      'id, profile_id, employee_code, full_name, department_id, position, hire_date, end_date, employment_type, status, phone, address, birth_date, emergency_contact, nik_demo, created_at, updated_at, department:departments(id, code, name)',
+      'id, profile_id, employee_code, full_name, department_id, manager_id, position, hire_date, end_date, employment_type, status, phone, address, birth_date, emergency_contact, nik_demo, created_at, updated_at, department:departments(id, code, name)',
     )
     .order('employee_code', { ascending: true });
 
@@ -73,6 +73,7 @@ export async function upsertEmployee(input: {
   hire_date: string;
   end_date?: string | null;
   employment_type: EmploymentType;
+  manager_id?: string | null;
 }): Promise<Employee> {
   const client = requireClient();
   const { data, error } = await client.rpc('admin_upsert_employee', {
@@ -85,6 +86,7 @@ export async function upsertEmployee(input: {
     p_hire_date: input.hire_date,
     p_end_date: input.end_date || null,
     p_employment_type: input.employment_type,
+    p_manager_id: input.manager_id || null,
   });
 
   if (error) throw new Error(mapServerError(error));

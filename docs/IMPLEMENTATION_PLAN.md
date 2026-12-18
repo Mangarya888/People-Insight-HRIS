@@ -4,6 +4,8 @@
 > **Sumber Otoritatif:** `AGENTS.md`, `docs/PRD_PeopleInsight.md` (v1.0), `docs/UI_UX.md` (v1.1 — Concept A: Forest Green & Warm Ivory)  
 > **Catatan Pengecualian G0:** Atas otorisasi eksplisit pengguna, sub-tahap **G0 High-Fidelity UI Prototype** dijalankan menggunakan Vite + React + TypeScript + Tailwind CSS + Recharts + `@fontsource/inter` secara terisolasi pada `src/prototype/` dengan data contoh sintetis. **Gate G1 (Project Foundation, Supabase Auth/DB/RLS, Migrations) tetap berstatus `NOT STARTED`** dan belum ada resource Supabase atau Vercel yang dibuat.
 
+> **Catatan status (18 Desember 2026):** Bagian di bawah ini adalah rencana historis dari baseline awal dan tidak lagi menggambarkan status repository saat ini. Scope HRIS 2.0 telah disetujui dan dicatat pada PRD v1.1; gunakan `docs/PROGRESS.md`, `docs/TEST_REPORT.md`, dan `docs/DEVELOPMENT_ROADMAP.md` untuk status terbaru. Pernyataan G0/G1 pada snapshot lama bukan bukti status deployment atau migration live.
+
 ---
 
 ## 1. Status Repositori & Lingkungan Saat Ini

@@ -2,41 +2,39 @@ import * as React from 'react';
 import { ExternalLink, X } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { PageHeader } from '@/components/common/PageHeader';
-import { StatusChip, type StatusTone } from '@/components/common/StatusChip';
+import { StatusChip } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
+import { ApprovalTimeline } from '@/features/leaves/ApprovalTimeline';
 import {
+  adminEscalateLeaveToHr,
   createLeaveEvidenceSignedUrl,
+  getLeaveApprovalLogs,
+  getLeaveDisplayStatus,
+  getLeaveTypeLabel,
   listAdminLeaves,
   reviewLeaveRequest,
 } from '@/features/leaves/leaveService';
+import { listLeaveTypes } from '@/features/leaves/leaveTypeService';
 import { formatDateID } from '@/lib/format';
-import type { LeaveRequest, LeaveStatus, LeaveType } from '@/types/domain';
-
-const LEAVE_TYPE_LABEL: Record<LeaveType, string> = {
-  permission: 'Izin pribadi',
-  sick: 'Sakit',
-  annual_leave: 'Cuti tahunan',
-};
-
-const LEAVE_STATUS_MAP: Record<LeaveStatus, { label: string; tone: StatusTone }> = {
-  pending: { label: 'Menunggu', tone: 'warning' },
-  approved: { label: 'Disetujui', tone: 'success' },
-  rejected: { label: 'Ditolak', tone: 'danger' },
-  cancelled: { label: 'Dibatalkan', tone: 'neutral' },
-};
+import type { LeaveApprovalLog, LeaveRequest, LeaveTypeConfig } from '@/types/domain';
 
 export function AdminLeavesPage() {
-  const [tab, setTab] = React.useState<'pending' | 'history'>('pending');
+  const [tab, setTab] = React.useState<'pending_hr' | 'pending_manager' | 'history'>('pending_hr');
   const [loading, setLoading] = React.useState(true);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
   const [leaves, setLeaves] = React.useState<LeaveRequest[]>([]);
+  const [leaveTypes, setLeaveTypes] = React.useState<LeaveTypeConfig[]>([]);
 
   const [selected, setSelected] = React.useState<LeaveRequest | null>(null);
   const [evidenceUrl, setEvidenceUrl] = React.useState<string | null>(null);
+  const [logs, setLogs] = React.useState<LeaveApprovalLog[]>([]);
+  const [logsLoading, setLogsLoading] = React.useState(false);
+
   const [rejectNote, setRejectNote] = React.useState('');
   const [reviewError, setReviewError] = React.useState<string | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
   const [toastMsg, setToastMsg] = React.useState<string | null>(null);
+  const [confirmEscalate, setConfirmEscalate] = React.useState(false);
 
   const loadLeaves = React.useCallback(async () => {
     setLoading(true);
@@ -44,8 +42,9 @@ export function AdminLeavesPage() {
     try {
       const data = await listAdminLeaves();
       setLeaves(data);
+      setLeaveTypes(await listLeaveTypes());
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Gagal memuat pengajuan izin.');
+      setErrorMsg(err instanceof Error ? err.message : 'Gagal memuat data pengajuan izin.');
     } finally {
       setLoading(false);
     }
@@ -55,25 +54,52 @@ export function AdminLeavesPage() {
     void loadLeaves();
   }, [loadLeaves]);
 
-  const visibleLeaves = React.useMemo(() => {
-    return leaves.filter((l) =>
-      tab === 'pending' ? l.status === 'pending' : l.status !== 'pending',
-    );
-  }, [leaves, tab]);
+  const pendingHrList = React.useMemo(
+    () => leaves.filter((l) => l.status === 'pending' && l.approval_stage === 'hr'),
+    [leaves],
+  );
+  const pendingManagerList = React.useMemo(
+    () =>
+      leaves.filter(
+        (l) =>
+          l.status === 'pending' &&
+          (l.approval_stage === 'manager' || l.approval_stage === 'returned'),
+      ),
+    [leaves],
+  );
+  const historyList = React.useMemo(
+    () => leaves.filter((l) => l.status !== 'pending'),
+    [leaves],
+  );
+
+  const visibleLeaves =
+    tab === 'pending_hr'
+      ? pendingHrList
+      : tab === 'pending_manager'
+        ? pendingManagerList
+        : historyList;
 
   const openDetail = async (lv: LeaveRequest) => {
     setSelected(lv);
     setEvidenceUrl(null);
     setRejectNote('');
     setReviewError(null);
-    if (lv.evidence_path) {
-      try {
-        const url = await createLeaveEvidenceSignedUrl(lv.evidence_path);
-        setEvidenceUrl(url);
-      } catch {
-        // Ignore preview error
-      }
-    }
+    setConfirmEscalate(false);
+    setLogs([]);
+    setLogsLoading(true);
+
+    const logPromise = getLeaveApprovalLogs(lv.id)
+      .then((res) => setLogs(res))
+      .catch(() => setLogs([]))
+      .finally(() => setLogsLoading(false));
+
+    const urlPromise = lv.evidence_path
+      ? createLeaveEvidenceSignedUrl(lv.evidence_path)
+          .then((url) => setEvidenceUrl(url))
+          .catch(() => setEvidenceUrl(null))
+      : Promise.resolve();
+
+    await Promise.all([logPromise, urlPromise]);
   };
 
   const handleDecision = async (decision: 'approved' | 'rejected') => {
@@ -94,8 +120,8 @@ export function AdminLeavesPage() {
       });
       setToastMsg(
         decision === 'approved'
-          ? 'Pengajuan izin disetujui.'
-          : 'Pengajuan izin ditolak.',
+          ? 'Pengajuan izin disetujui final oleh HR.'
+          : 'Pengajuan izin ditolak oleh HR.',
       );
       setSelected(null);
       await loadLeaves();
@@ -106,12 +132,41 @@ export function AdminLeavesPage() {
     }
   };
 
+  const handleEscalate = async () => {
+    if (!selected) return;
+    setReviewError(null);
+    setSubmitting(true);
+    try {
+      await adminEscalateLeaveToHr({
+        leaveId: selected.id,
+        note: 'Dieskalasi ke HR karena atasan langsung tidak aktif.',
+      });
+      setToastMsg('Pengajuan berhasil dieskalasi ke antrean HR.');
+      setSelected(null);
+      setConfirmEscalate(false);
+      await loadLeaves();
+    } catch (err) {
+      setReviewError(err instanceof Error ? err.message : 'Gagal mengeskalasi pengajuan.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const canEscalateSelected = Boolean(
+    selected &&
+      selected.status === 'pending' &&
+      selected.approval_stage === 'manager' &&
+      (!selected.assigned_manager ||
+        selected.assigned_manager.status === 'inactive' ||
+        !selected.assigned_manager.profile_id),
+  );
+
   return (
     <AppShell role="admin" pageTitle="Pengajuan Izin">
       <div className="space-y-5">
         <PageHeader
           title="Pengajuan izin"
-          description="Tinjau permohonan izin, sakit, atau cuti karyawan."
+          description="Kelola persetujuan akhir HR serta pantau tahap persetujuan atasan langsung."
         />
 
         {toastMsg ? (
@@ -143,19 +198,32 @@ export function AdminLeavesPage() {
           </div>
         ) : null}
 
-        <div className="border-b border-border flex gap-6" role="tablist">
+        <div className="border-b border-border flex flex-wrap gap-6" role="tablist">
           <button
             type="button"
             role="tab"
-            aria-selected={tab === 'pending'}
-            onClick={() => setTab('pending')}
+            aria-selected={tab === 'pending_hr'}
+            onClick={() => setTab('pending_hr')}
             className={`border-b-2 pb-2.5 text-sm font-medium ${
-              tab === 'pending'
+              tab === 'pending_hr'
                 ? 'border-primary text-foreground'
                 : 'border-transparent text-muted-foreground hover:text-foreground'
             }`}
           >
-            Menunggu ({leaves.filter((l) => l.status === 'pending').length})
+            Menunggu HR ({pendingHrList.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'pending_manager'}
+            onClick={() => setTab('pending_manager')}
+            className={`border-b-2 pb-2.5 text-sm font-medium ${
+              tab === 'pending_manager'
+                ? 'border-primary text-foreground'
+                : 'border-transparent text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            Menunggu Atasan / Revisi ({pendingManagerList.length})
           </button>
           <button
             type="button"
@@ -168,7 +236,7 @@ export function AdminLeavesPage() {
                 : 'border-transparent text-muted-foreground hover:text-foreground'
             }`}
           >
-            Riwayat
+            Riwayat ({historyList.length})
           </button>
         </div>
 
@@ -179,26 +247,27 @@ export function AdminLeavesPage() {
         ) : (
           <div className="rounded-[10px] border border-border bg-card overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[680px] text-left text-sm">
+              <table className="w-full min-w-[740px] text-left text-sm">
                 <thead>
                   <tr className="border-b border-border bg-secondary/50 text-xs font-medium text-muted-foreground">
                     <th className="h-11 px-4">Karyawan</th>
                     <th className="h-11 px-4">Jenis</th>
                     <th className="h-11 px-4">Rentang tanggal</th>
-                    <th className="h-11 px-4">Status</th>
+                    <th className="h-11 px-4">Atasan</th>
+                    <th className="h-11 px-4">Tahap &amp; Status</th>
                     <th className="h-11 px-4 text-right">Aksi</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
                   {visibleLeaves.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="px-4 py-8 text-center text-sm text-muted-foreground">
+                      <td colSpan={6} className="px-4 py-8 text-center text-sm text-muted-foreground">
                         Tidak ada pengajuan izin pada tab ini.
                       </td>
                     </tr>
                   ) : (
                     visibleLeaves.map((lv) => {
-                      const st = LEAVE_STATUS_MAP[lv.status];
+                      const st = getLeaveDisplayStatus(lv.status, lv.approval_stage);
                       return (
                         <tr key={lv.id} className="hover:bg-secondary/40">
                           <td className="px-4 py-3 font-medium">
@@ -207,9 +276,14 @@ export function AdminLeavesPage() {
                               ({lv.employee?.employee_code ?? '—'})
                             </span>
                           </td>
-                          <td className="px-4 py-3">{LEAVE_TYPE_LABEL[lv.leave_type]}</td>
+                          <td className="px-4 py-3">{getLeaveTypeLabel(lv.leave_type, leaveTypes)}</td>
                           <td className="px-4 py-3 tabular-nums">
                             {formatDateID(lv.start_date)} – {formatDateID(lv.end_date)}
+                          </td>
+                          <td className="px-4 py-3 text-xs text-muted-foreground">
+                            {lv.assigned_manager
+                              ? `${lv.assigned_manager.employee_code} · ${lv.assigned_manager.full_name}`
+                              : 'Langsung ke HR'}
                           </td>
                           <td className="px-4 py-3">
                             <StatusChip label={st.label} tone={st.tone} />
@@ -248,7 +322,7 @@ export function AdminLeavesPage() {
                     {selected.employee?.full_name ?? 'Karyawan'}
                   </h2>
                   <p className="text-xs text-muted-foreground">
-                    {LEAVE_TYPE_LABEL[selected.leave_type]} · {formatDateID(selected.start_date)} –{' '}
+                    {getLeaveTypeLabel(selected.leave_type, leaveTypes)} · {formatDateID(selected.start_date)} –{' '}
                     {formatDateID(selected.end_date)}
                   </p>
                 </div>
@@ -262,12 +336,38 @@ export function AdminLeavesPage() {
                 </button>
               </div>
 
-              <div className="space-y-2 text-sm">
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-muted-foreground">Tahap saat ini:</span>
+                <StatusChip
+                  label={getLeaveDisplayStatus(selected.status, selected.approval_stage).label}
+                  tone={getLeaveDisplayStatus(selected.status, selected.approval_stage).tone}
+                />
+              </div>
+
+              <div className="space-y-1.5 text-sm">
                 <p className="text-xs font-medium text-muted-foreground">Alasan pengajuan</p>
                 <p className="rounded-lg border border-border bg-secondary/50 p-3 text-foreground">
                   {selected.reason}
                 </p>
               </div>
+
+              {selected.assigned_manager ? (
+                <div className="rounded-lg border border-border bg-secondary/30 p-3 text-xs space-y-1">
+                  <p className="text-muted-foreground">
+                    Atasan ditugaskan:{' '}
+                    <strong className="text-foreground">
+                      {selected.assigned_manager.employee_code} ·{' '}
+                      {selected.assigned_manager.full_name}
+                    </strong>{' '}
+                    ({selected.assigned_manager.status === 'active' ? 'Aktif' : 'Nonaktif'})
+                  </p>
+                  {selected.manager_note ? (
+                    <p className="text-muted-foreground">
+                      Catatan atasan: <span className="text-foreground">{selected.manager_note}</span>
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
 
               {selected.evidence_path && evidenceUrl ? (
                 <div>
@@ -283,8 +383,21 @@ export function AdminLeavesPage() {
                 </div>
               ) : null}
 
-              {selected.status === 'pending' ? (
+              <div className="border-t border-border pt-3 space-y-2">
+                <p className="text-xs font-semibold text-foreground">Linimasa Persetujuan</p>
+                <ApprovalTimeline logs={logs} loading={logsLoading} />
+              </div>
+
+              {selected.status === 'pending' && selected.approval_stage === 'hr' ? (
                 <div className="space-y-3 border-t border-border pt-4">
+                  {selected.leave_type === 'annual_leave' && !selected.policy_id ? (
+                    <div className="rounded-lg border border-[#FDE68A] bg-[var(--warning-bg)] p-3 text-xs text-[var(--warning-text)]">
+                      Pengajuan legacy ini belum memiliki snapshot kebijakan cuti. Kaitkan
+                      penugasan kebijakan historis melalui menu{' '}
+                      <strong className="underline">Kebijakan Cuti → Resolusi Legacy</strong>{' '}
+                      sebelum menyetujui final.
+                    </div>
+                  ) : null}
                   <p className="text-xs text-muted-foreground">
                     Menyetujui izin akan memblokir check-in absensi pada hari kerja dalam rentang
                     tanggal ini.
@@ -318,7 +431,7 @@ export function AdminLeavesPage() {
                       onClick={() => void handleDecision('approved')}
                       disabled={submitting}
                     >
-                      Setujui
+                      Setujui Final
                     </Button>
                     <Button
                       variant="destructive"
@@ -330,12 +443,64 @@ export function AdminLeavesPage() {
                     </Button>
                   </div>
                 </div>
+              ) : selected.status === 'pending' && selected.approval_stage === 'manager' ? (
+                <div className="space-y-3 border-t border-border pt-4">
+                  <p className="text-xs text-muted-foreground">
+                    Pengajuan masih menunggu persetujuan atasan langsung. Keputusan final HR tersedia
+                    setelah atasan menyetujui.
+                  </p>
+                  {reviewError ? (
+                    <div
+                      role="alert"
+                      className="rounded-lg border border-[#FECACA] bg-[var(--danger-bg)] px-3 py-2 text-xs text-[var(--danger-text)]"
+                    >
+                      {reviewError}
+                    </div>
+                  ) : null}
+                  {canEscalateSelected ? (
+                    confirmEscalate ? (
+                      <div className="rounded-lg border border-[#FDE68A] bg-[var(--warning-bg)] p-3 space-y-2 text-xs">
+                        <p className="font-medium text-[var(--warning-text)]">
+                          Konfirmasi eskalasi ke HR? Pengajuan akan dipindahkan ke antrean Menunggu HR.
+                        </p>
+                        <div className="flex gap-2">
+                          <Button
+                            size="sm"
+                            onClick={() => void handleEscalate()}
+                            disabled={submitting}
+                          >
+                            {submitting ? 'Memproses…' : 'Ya, eskalasi'}
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setConfirmEscalate(false)}
+                            disabled={submitting}
+                          >
+                            Batal
+                          </Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setConfirmEscalate(true)}
+                      >
+                        Eskalasi ke HR (atasan nonaktif)
+                      </Button>
+                    )
+                  ) : null}
+                </div>
               ) : (
                 <div className="border-t border-border pt-4 text-xs text-muted-foreground space-y-1">
                   <p>
-                    Status: <strong>{LEAVE_STATUS_MAP[selected.status].label}</strong>
+                    Status:{' '}
+                    <strong>
+                      {getLeaveDisplayStatus(selected.status, selected.approval_stage).label}
+                    </strong>
                   </p>
-                  {selected.review_note ? <p>Catatan: {selected.review_note}</p> : null}
+                  {selected.review_note ? <p>Catatan HR: {selected.review_note}</p> : null}
                 </div>
               )}
             </div>

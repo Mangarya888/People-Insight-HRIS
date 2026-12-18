@@ -12,6 +12,7 @@ import { AdminDataPage } from '@/features/data-management/AdminDataPage';
 import { AdminDocumentsPage } from '@/features/documents/AdminDocumentsPage';
 import { AdminEmployeesPage } from '@/features/employees/AdminEmployeesPage';
 import { EmployeeProfilePage } from '@/features/ess/EmployeeProfilePage';
+import { AdminLeaveManagementPage } from '@/features/leaves/AdminLeaveManagementPage';
 import { AdminLeavesPage } from '@/features/leaves/AdminLeavesPage';
 import { EmployeeLeavesPage } from '@/features/leaves/EmployeeLeavesPage';
 import { AdminPayrollPage } from '@/features/payroll/AdminPayrollPage';
@@ -33,6 +34,7 @@ export function AppRouter() {
 
         <Route path="/admin/attendance" element={<AdminAttendancePage />} />
         <Route path="/admin/leaves" element={<AdminLeavesPage />} />
+        <Route path="/admin/leave-management" element={<AdminLeaveManagementPage />} />
         <Route path="/admin/documents" element={<AdminDocumentsPage />} />
         <Route path="/admin/payroll" element={<AdminPayrollPage />} />
         <Route path="/admin/analytics" element={<AdminAnalyticsPage />} />

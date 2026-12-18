@@ -12,8 +12,9 @@
    - Nonaktifkan *Allow new users to sign up* (public registration dimatikan).
    - Tambahkan **Site URL** dan **Redirect URLs** (`http://localhost:5173/**` serta `https://<nama-project>.vercel.app/**`).
 3. **Migrations:**
-   - Pastikan urutan `0001_g1_foundation.sql` s.d. `0005_g5_etl_analytics.sql` sudah dijalankan di **SQL Editor**.
-   - Verifikasi 12 tabel aplikasi memiliki **RLS Enabled** dan 3 bucket (`employee-documents`, `attendance-photos`, `leave-evidence`) berstatus **Private** (`public = false`).
+   - Jalankan migration `0001` sampai `0007` berurutan pada project development/test yang benar; pastikan migration yang sudah diterapkan tidak dijalankan ulang secara manual.
+   - Jalankan `supabase/tests/g6_manager_leave_acceptance.sql` dan `supabase/tests/g7_leave_policy_acceptance.sql` pada database development/test terpisah. Jangan jalankan acceptance scripts yang menulis data pada production.
+   - Verifikasi seluruh 20 tabel aplikasi memiliki **RLS Enabled** dan 3 bucket (`employee-documents`, `attendance-photos`, `leave-evidence`) berstatus **Private** (`public = false`).
 4. **Provisioning 5 Akun Demo:**
    - 1 akun `admin` + 4 akun `employee` diprovision oleh pemilik proyek dan ditautkan ke `employees` melalui `/admin/employees`.
 5. **Pemantauan Paused Project:**

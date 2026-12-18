@@ -59,3 +59,33 @@
 
 - **`VQ-01`–`VQ-05`, `VQ-08` (Audit Kode Sumber & Token):** **PASS** — Seluruh halaman menggunakan token Forest Green & Warm Ivory terpusat pada `src/styles/index.css`, tanpa gradient/glassmorphism, tanpa metrik rekaan, dan tanpa dependensi berbayar.
 - **`VQ-06`, `VQ-07` & `UX-03`/`UX-10` (Inspeksi Screenshot Browser Rendered `1440/1280/768/390/360` px):** **BLOCKED** — Koneksi Chrome DevTools (`DevToolsActivePort`) tidak tersedia di mesin saat audit. Memerlukan inspeksi visual langsung oleh tim/pemilik setelah deploy HTTPS Vercel.
+
+---
+
+## 4. Validasi HRIS 2.0 — Manager Hierarchy & Multi-Level Leave Approval (Task 01–03)
+
+> **Tanggal Validasi Task 03:** 18 Desember 2026 | **Lingkungan:** Lokal (`lint`, `typecheck`, `vitest`, `vite build`, static scan `src/`) + UAT browser manual oleh pemilik pada alur utama.
+
+| Pemeriksaan | Status | Bukti / Catatan |
+|---|---|---|
+| **Lint (`npm run lint`)** | `PASS` | 0 errors, 0 warnings |
+| **Typecheck (`npm run typecheck`)** | `PASS` | `tsc --noEmit -p tsconfig.app.json` exit code `0` |
+| **Unit & Component Tests (`npm run test`)** | `PASS` | 8 test files, 35 tests passed (termasuk 6 test baru pada `tests/unit/g6-manager-hierarchy-leave.test.tsx`) |
+| **Production Build (`npm run build`)** | `PASS` | `tsc -b && vite build` exit code `0` |
+| **Static Security & Direct-Write Scan (`src/`)** | `PASS` | 0 kecocokan `SERVICE_ROLE`/`service_role` maupun mutasi langsung `.from('leave_requests'|'leave_approval_logs').insert/update/delete` |
+| **Integrasi Kontrak RPC (`0006` vs Frontend)** | `PASS` | 9 RPC (`admin_upsert_employee`, `create_leave_request`, `manager_review_leave_request`, `resubmit_leave_request`, `cancel_leave_request`, `review_leave_request`, `admin_escalate_leave_to_hr`, `get_manager_leave_requests`, `get_leave_approval_logs`) terverifikasi nama argumen, tipe kembali, dan penanganan error-nya |
+| **UAT Browser Manual Pemilik (Alur Utama)** | `PASS` | Pemilik mengonfirmasi penugasan atasan dan alur utama pengajuan hingga persetujuan izin bertingkat berjalan pada pengujian browser |
+| **SQL Security & Concurrency Suite (`supabase/tests/g6_manager_leave_acceptance.sql`)** | `BLOCKED` | Pengguna mengonfirmasi database development/test terpisah tersedia, tetapi sesi ini tidak memiliki `psql`, Supabase CLI, Docker, atau koneksi DB yang dikonfigurasi. Tidak ada uji tulis dijalankan pada production. |
+
+## 5. Validasi Lokal HRIS 2.0 Terbaru (18 Desember 2026)
+
+| Pemeriksaan | Perintah / Sumber | Hasil | Bukti / Catatan |
+|---|---|---|---|
+| Lint | `npm run lint` | `PASS` | Exit code 0. |
+| Typecheck | `npm run typecheck` | `PASS` | `tsc --noEmit -p tsconfig.app.json`, exit code 0. |
+| Unit & component tests | `npm run test` | `PASS` | 9 test files, 43 tests passed, termasuk leave admin dan manager approval. |
+| Production build | `npm run build` | `PASS` | `tsc -b && vite build`, exit code 0. Rollup memperingatkan chunk >500 kB dan menghapus anotasi komentar dependency yang tidak dapat diproses. |
+| SQL acceptance 0006/0007 | `supabase/tests/g6_manager_leave_acceptance.sql`, `supabase/tests/g7_leave_policy_acceptance.sql` | `BLOCKED` | Database development/test tersedia menurut pengguna, tetapi PostgreSQL/Supabase CLI tools dan koneksi tidak tersedia di sesi ini. Jalankan hanya pada database dev/test; belum ada hasil live SQL/RLS. |
+| Rendered UI, device UAT, deployment | Local browser canvas / device / project owner | `PARTIAL` / `BLOCKED` | Screenshot login lokal diperiksa pada viewport browser `819×944`; halaman HRIS 2.0 yang memerlukan sesi Supabase serta target `1440/1280/768/390/360` belum dapat diverifikasi karena environment Supabase tidak terkonfigurasi pada preview. Kamera/GPS HP HTTPS, deployment, dan smoke test lima akun tetap `BLOCKED`. |
+
+Hasil ini hanya memvalidasi kode aplikasi di lingkungan lokal. Keberhasilan unit test atau build tidak menggantikan SQL/RLS acceptance, UAT perangkat, inspeksi visual, maupun deployment.

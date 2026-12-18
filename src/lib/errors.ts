@@ -15,6 +15,20 @@ const ERROR_CODE_MESSAGES: Record<string, string> = {
   UPLOAD_INVALID: 'File tidak sesuai jenis atau batas ukuran yang diizinkan.',
   NETWORK_ERROR: 'Koneksi terganggu. Periksa apakah perubahan sudah tercatat sebelum mencoba lagi.',
   VALIDATION_FAILED: 'Periksa kembali data yang Anda masukkan.',
+  POLICY_IMMUTABLE: 'Aturan kebijakan yang sudah digunakan tidak dapat diubah. Buat versi kebijakan baru.',
+  LEAVE_TYPE_IMMUTABLE: 'Jenis izin sistem atau yang sudah dipakai tidak dapat diubah pada field ini.',
+  POLICY_BOUNDARY_CROSSED: 'Rentang tanggal izin melewati batas berlaku penugasan atau kebijakan.',
+  POLICY_NOT_ASSIGNED: 'Karyawan belum memiliki penugasan kebijakan cuti aktif untuk periode ini.',
+  POLICY_SNAPSHOT_REQUIRED: 'Pengajuan legacy belum memiliki snapshot kebijakan. Kaitkan kebijakan terlebih dahulu.',
+  INSUFFICIENT_LEAVE_BALANCE: 'Saldo cuti tidak mencukupi untuk jumlah hari kerja yang diajukan.',
+  ELIGIBILITY_FAILED: 'Karyawan tidak memenuhi syarat kelayakan kebijakan pada tanggal efektif.',
+  IDEMPOTENCY_CONFLICT: 'Konflik idempotensi: periode/kunci transaksi sudah pernah diproses dengan parameter berbeda.',
+  REVERSAL_EXCEEDS_ALLOCATION: 'Jumlah reversal melebihi sisa alokasi yang dapat dikembalikan.',
+  REVERSAL_EXCEEDS_LEDGER: 'Total reversal melebihi nilai transaksi debit asal.',
+  ALLOCATION_EXCEEDS_DEBIT: 'Total alokasi melebihi nilai transaksi debit.',
+  ALLOCATION_EXCEEDS_CREDIT: 'Total alokasi melebihi sisa lot kredit.',
+  CROSS_ENTITY_VIOLATION: 'Transaksi tidak boleh menghubungkan karyawan atau jenis cuti yang berbeda.',
+  LEDGER_IMMUTABLE: 'Catatan buku besar saldo bersifat permanen dan tidak dapat diubah.',
 };
 
 /**

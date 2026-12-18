@@ -1,7 +1,7 @@
 # PeopleInsight — UI/UX Design Specification
 
 > Versi 1.1 | Concept A — Forest Green & Warm Ivory | 8 Desember 2026
-> Status: arah visual dan palet dipilih pengguna; spesifikasi desain resmi untuk MVP, belum diimplementasikan atau diuji di browser.
+> Status: arah visual dan palet dipilih pengguna; spesifikasi UI HRIS 2.0 ditambahkan pada 18 Desember 2026. Inspeksi screenshot/rendered UI tetap belum diverifikasi; lihat `docs/PROGRESS.md`.
 > Pendamping `docs/PRD_PeopleInsight.md` dan `AGENTS.md`. PRD mengatur fungsionalitas, keamanan, dan aturan bisnis; dokumen ini mengatur pengalaman pengguna. Jika konflik, PRD menang dan laporkan konflik sebelum implementasi.
 
 ## 1. Design brief
@@ -138,6 +138,7 @@ Route mengikuti PRD; jangan membuat route baru hanya karena variasi wireframe. T
 | SDM | Karyawan (tab Departemen) | /admin/employees | UsersRound |
 | SDM | Absensi | /admin/attendance | Clock |
 | SDM | Pengajuan izin | /admin/leaves | CalendarDays |
+| SDM | Kebijakan & saldo cuti | /admin/leave-management | CalendarRange |
 | SDM | Dokumen | /admin/documents | FolderLock |
 | Keuangan | Payroll | /admin/payroll | Wallet |
 | Data | Analitik | /admin/analytics | ChartNoAxesCombined |
@@ -148,7 +149,7 @@ Route mengikuti PRD; jangan membuat route baru hanya karena variasi wireframe. T
 |---|---|---|
 | Beranda | /employee/dashboard | Bottom nav / sidebar |
 | Absensi | /employee/attendance | Bottom nav; tab Riwayat |
-| Izin | /employee/leaves | Bottom nav; tab Riwayat |
+| Izin | /employee/leaves | Bottom nav; tab Ajukan/Riwayat; tab Persetujuan Tim untuk manager |
 | Profil | /employee/profile | Bottom nav; tab Dokumen |
 | Gaji & slip | /employee/payroll | Beranda shortcut, Profil, desktop sidebar |
 | Pengaturan | /employee/settings | Profil/user menu |
@@ -210,13 +211,13 @@ Wireframe 1440 (schematic):
 ```
 
 ### UI-03 Karyawan (/admin/employees; EMP-01–05)
-Tab Karyawan / Departemen. Header CTA Tambah karyawan. Search nama/kode, filter departemen/status, clear. Table: kode, nama + avatar inisial, departemen, jabatan, jenis, status, menu detail/edit/nonaktifkan; detail menampilkan master dan personal dengan NIK masked default, dokumen melalui halaman khusus. Form Sheet desktop/dialog full-screen mobile: kode, nama, departemen, jabatan, tanggal bergabung, jenis, status sesuai kontrak, kaitkan akun yang telah diprovision bila tersedia. Tidak ada pembuatan akun Auth dari frontend. Departemen: nama/kode/status, create/edit/deactivate. Nonaktifkan dialog menjelaskan akses bisnis berhenti dan histori dipertahankan. No delete hard. Import CSV link ke Manajemen data. Invalid code/department/date inline. Setelah save query invalidate dan tampilkan hasil aktual.
+Tab Karyawan / Departemen. Header CTA Tambah karyawan. Search nama/kode, filter departemen/status, clear. Table: kode, nama + avatar inisial, departemen, jabatan, jenis, status, menu detail/edit/nonaktifkan; detail menampilkan master dan personal dengan NIK masked default, dokumen melalui halaman khusus. Form Sheet desktop/dialog full-screen mobile: kode, nama, departemen, jabatan, tanggal bergabung, jenis, status, akun yang telah diprovision bila tersedia, dan atasan langsung opsional yang aktif/tertaut. Tampilkan validasi server untuk self-manager/siklus; jangan izinkan client memanipulasi relasi hierarki. Tidak ada pembuatan akun Auth dari frontend. Departemen: nama/kode/status, create/edit/deactivate. Nonaktifkan dialog menjelaskan akses bisnis berhenti dan histori dipertahankan. No delete hard. Import CSV link ke Manajemen data. Invalid code/department/date inline. Setelah save query invalidate dan tampilkan hasil aktual.
 
 ### UI-04 Absensi HR (/admin/attendance; ATT-06)
 Filter tanggal/rentang dan departemen; default hari ini WITA. Ringkasan count yang berasal dari data benar. Table tanggal, karyawan, dept, masuk, pulang, status, telat menit, detail. Detail drawer menampilkan foto masuk/pulang privat jika tersedia, waktu server, jarak/akurasi dan lokasi terkait seperlunya untuk admin, snapshot aturan. Jangan tampilkan koordinat mentah di tabel/export. Status incomplete setelah jam pulang; employee belum checkout sebelum jam pulang belum incomplete. Tidak ada edit foto/waktu, manual check-in atau override GPS. CTA ekspor sesuai PRD di Manajemen data. Foto gagal load -> retry signed URL, bukan public URL.
 
-### UI-05 Pengajuan izin HR (/admin/leaves; LEAVE-03/05)
-Tabs Menunggu / Riwayat. Filter jenis/tanggal/status relevan. Table karyawan, jenis, mulai–selesai, diajukan, status, detail. Drawer alasan dan bukti privat, tombol Setujui atau Tolak hanya pending. Dialog approval konfirmasi tanggal dan konsekuensi pada absensi; rejection alasan wajib. Server conflict -> pesan spesifik dan refresh; status terminal readonly. Jangan optimistic update keputusan. Setelah berhasil, counts dan data terkait direfresh.
+### UI-05 Pengajuan izin HR (/admin/leaves; LEAVE-03/05/12)
+Pisahkan antrean Menunggu HR, Menunggu Atasan/Revisi, dan Riwayat. Filter jenis/tanggal/status relevan. Table karyawan, jenis, mulai–selesai, diajukan, status, detail. Drawer menampilkan alasan, snapshot manager/kebijakan, bukti privat, dan audit timeline. HR hanya dapat Setujui/Tolak pada tahap HR; penolakan meminta alasan. Item yang tertahan di manager dapat dieskalasi HR hanya melalui aksi yang tersedia dan konfirmasi. Server conflict/insufficient balance -> pesan spesifik dan refresh; status terminal readonly. Jangan optimistic update keputusan. Setelah berhasil, counts dan data terkait direfresh.
 
 ### UI-06 Dokumen HR (/admin/documents; DOC-02–04)
 Filter jenis, status, karyawan. Table nama, jenis dokumen, versi, tanggal upload, status, detail. Detail: preview JPG/PNG/PDF via URL authorized singkat atau unduh privat jika preview tidak tersedia; tombol Verifikasi/Tolak untuk pending sesuai PRD; alasan wajib jika ditolak. Tampilkan metadata, reviewer, timestamp. Watermark/notice SAMPLE pada demo. Jangan OCR, jangan tampilkan full NIK di list, jangan menyimpan URL signed pada cache persistent. Versi terdahulu readonly; re-upload oleh employee membuat versi baru.
@@ -286,8 +287,8 @@ Tab Absen / Riwayat. Display jam server terakhir jika tersedia (jangan menyebut 
 ```
 Angka wireframe hanya contoh desain, bukan data live. Riwayat: list tanggal, jam masuk/pulang, status dan telat; filter rentang; hanya sendiri. Jika tidak ada data, empty "Belum ada catatan absensi". Tidak ada tracking kontinu.
 
-### UI-13 Izin (/employee/leaves; LEAVE-01–05)
-Tabs Ajukan / Riwayat. Form jenis Izin pribadi/Sakit/Cuti tahunan, tanggal mulai–selesai, alasan 5–500 char + counter, bukti opsional JPG/PNG/PDF <=1MB. Tampilkan jumlah hari kalender dan hari kerja estimasi, server tetap memvalidasi. Min tanggal hari ini WITA, max rentang 30 hari kalender, wajib ada weekday, overlap/attendance conflict ditangani server. CTA "Ajukan izin"; success status Menunggu dan riwayat. Riwayat cards: jenis, tanggal, status, alasan keputusan bila ditolak, Batal hanya pending dengan konfirmasi. Tidak ada saldo cuti otomatis, tidak meminta dokumen kesehatan nyata.
+### UI-13 Izin (/employee/leaves; LEAVE-01–05/10/12)
+Tabs Ajukan / Riwayat; tampilkan Persetujuan Tim untuk employee yang memiliki antrean manager. Form jenis menampilkan jenis izin aktif yang dikonfigurasi HR, tanggal mulai–selesai, alasan 5–500 char + counter, dan bukti JPG/PNG/PDF <=1MB sesuai syarat jenis. Tampilkan jumlah hari kalender/hari kerja sebagai estimasi, server tetap memvalidasi. Min tanggal hari ini WITA, max rentang 30 hari kalender, wajib ada weekday, overlap/attendance/policy/balance conflict ditangani server. CTA "Ajukan izin"; status sukses menjelaskan apakah menunggu atasan atau HR. Riwayat menampilkan status/timeline, alasan keputusan, tombol Batal untuk status pending dan Revisi/Kirim Ulang saat dikembalikan, dengan konfirmasi bila perlu. Manager hanya melihat assigned queue dan dapat approve, return dengan catatan, atau reject dengan catatan; keputusan menunggu server dan tidak optimistic. Jangan meminta dokumen kesehatan nyata. Saldo cuti tidak memicu potongan payroll.
 
 ### UI-14 Profil (/employee/profile; ESS-01–04, DOC-01–04)
 Header avatar inisial, nama, kode, departemen, status. Tabs Data diri / Dokumen. Progress 6 field profil, label "4 dari 6 data lengkap" bukan persentase buatan. Data pribadi editable sesuai whitelist PRD: nama, phone, alamat, tanggal lahir, kontak darurat, NIK demo; NIK optional dan hanya 16 digit sintetis. Master departemen/jabatan/kode/status/hire date readonly dengan helper "Dikelola HR". Simpan disabled saat invalid/no changes/submitting; warn unsaved changes saat pindah route. Dokumen jenis KTP SAMPLE, CV, ijazah, NPWP SAMPLE; status, versi, upload/re-upload, view sendiri via private signed link. JPG/PNG/PDF max1MB, alasan penolakan terlihat. Notice "Jangan unggah dokumen asli" sebelum file input. Menu Gaji & slip dan Pengaturan mudah ditemukan. Tidak ada data bank.
@@ -297,6 +298,9 @@ List bulan final milik sendiri; status dibayar/belum dibayar simulasi, take-home
 
 ### UI-16 Pengaturan (/employee/settings; AUTH-03, NFR-08)
 Ubah password sendiri sesuai Auth, tampilkan validasi/mismatch dan error server; logout; notice penggunaan data dan kamera/GPS hanya saat absensi. Tidak ada role editor atau setting kantor. Setelah logout bersihkan query cache, signed URL, stream, state upload. Jika akun inactive, hentikan akses dan logout sesuai PRD.
+
+### UI-17 Manajemen kebijakan cuti (/admin/leave-management; LEAVE-06–12)
+Halaman operasional berisi tab Ringkasan, Jenis Cuti, Kebijakan Cuti, Penugasan Karyawan, Accrual, Carry-Forward & Expiry, Penyesuaian & Reversal, dan Resolusi Legacy. Gunakan tabel/section operasional, bukan dashboard berisi grafik dekoratif. Tampilkan versi dan tanggal efektif kebijakan, eligibility, assignment, hasil RPC, ledger, alasan dan error. Konfirmasi eksplisit sebelum menjalankan accrual/carry-forward/expiry atau menulis penyesuaian/reversal; tampilkan jumlah aktual dari server dan refresh data setelah commit. Ledger hanya append-only; tidak ada edit/delete. Tampilkan notice bahwa saldo cuti tidak memengaruhi payroll simulasi. Empty/loading/error state harus jelas, dan jangan tampilkan saldo mock.
 
 ## 9. User flows & state transitions
 
@@ -348,7 +352,7 @@ Tidak memunculkan stack trace, SQL error mentah, token, path storage, lokasi men
 
 ## 12. Design deliverables & handoff
 
-Dokumen ini merupakan wireframe tekstual dan design contract; bukan file Figma/high-fidelity, bukan website. Bila tim membuat Figma Free, gunakan pages: 00 Cover, 01 Foundations, 02 Components, 03 Admin Desktop 1440, 04 Employee Mobile 390, 05 Flows & States. Frame wajib: login, admin ringkasan, karyawan, absensi HR, approval, dokumen, payroll draft/final, analitik, ETL, settings, employee dashboard, attendance normal/denied/outside/capture/preview/success, izin, profil/dokumen, slip. Gunakan auto-layout, component variants dan token names yang sama. Tidak memerlukan plugin berbayar atau screenshot eksternal. Prioritas review: login + dua dashboard + absensi, lalu modul sisanya. Desain tablet/mobile admin disesuaikan berdasarkan aturan responsive, tidak perlu menggambar semua duplikat.
+Dokumen ini merupakan wireframe tekstual dan design contract; bukan file Figma/high-fidelity, bukan bukti browser UAT. Bila tim membuat Figma Free, gunakan pages: 00 Cover, 01 Foundations, 02 Components, 03 Admin Desktop 1440, 04 Employee Mobile 390, 05 Flows & States. Frame wajib: login, admin ringkasan, karyawan/manager, absensi HR, approval, kebijakan/saldo cuti, dokumen, payroll draft/final, analitik, ETL, settings, employee dashboard, attendance normal/denied/outside/capture/preview/success, izin, profil/dokumen, slip. Gunakan auto-layout, component variants dan token names yang sama. Tidak memerlukan plugin berbayar atau screenshot eksternal. Prioritas review: login + dua dashboard + absensi dan alur approval/cuti, lalu modul sisanya. Desain tablet/mobile admin disesuaikan berdasarkan aturan responsive, tidak perlu menggambar semua duplikat.
 
 ## 13. Acceptance checklist desain
 
@@ -366,16 +370,17 @@ Dokumen ini merupakan wireframe tekstual dan design contract; bukan file Figma/h
 | UX-10 | Keyboard, contrast, labels, reduced motion, zoom | Manual + accessibility tooling where available |
 | UX-11 | Success only committed, error retry, no misleading mock | Network failure and reload tests |
 | UX-12 | No PII exposed in list, export, logs, screenshots | T02–03/T07–08/T21/T27/T29 |
+| UX-13 | Hierarki atasan, tahap approval, policy/ledger admin states | T31–T37; UI render dan akses direct API diverifikasi terpisah |
 
 Record PASS/FAIL/BLOCKED, screenshot (synthetic only), viewport, browser, actual test result. G0 design review is not acceptance of implementation. Do not claim UAT, deployment, or accessibility compliance before testing.
 
 ## 14. Coding agent handoff
 
-Read `AGENTS.md`, `docs/PRD_PeopleInsight.md` and `docs/UI_UX.md` fully. Before coding, map UI-01–16 to PRD M01–09 and gates G1–G6, note conflicts and prerequisites, propose files and components. Do not build all screens at once. G1 creates design tokens, shared shell/auth/admin master; G2 adds profile/documents; G3 attendance/leave; G4 payroll; G5 analytics/ETL; G6 accessibility/QA/deploy/documentation. Only implement gate explicitly approved. Mockups may use clearly labeled synthetic fixtures for design only; production path must query real database. All costs Rp0; no paid fonts, assets, design plugins, maps, AI APIs or extra server. Run lint/typecheck/build/test per AGENTS and report actual results. If a requirement is missing, propose minimal clarification instead of inventing a business rule.
+Read `AGENTS.md`, `docs/PRD_PeopleInsight.md` and `docs/UI_UX.md` fully. Before coding, map UI-01–17 to PRD M01–09 and gates G1–G6 plus HRIS 2.0 tasks, note conflicts and prerequisites, and plan files/components. Do not build all screens at once. G1 creates design tokens, shared shell/auth/admin master; G2 adds profile/documents; G3 attendance/leave; G4 payroll; G5 analytics/ETL; G6 accessibility/QA/deploy/documentation. HRIS 2.0 additions require migrations 0006/0007 and SQL/RLS acceptance in a development/test database. Only implement an explicitly approved gate. Mockups may use clearly labeled synthetic fixtures for design only; production path must query real database. All costs Rp0; no paid fonts, assets, design plugins, maps, AI APIs or extra server. Run lint/typecheck/build/test per AGENTS and report actual results. If a requirement is missing, propose minimal clarification instead of inventing a business rule.
 
 ## 15. Anti-AI-slop design contract (wajib untuk coding agent)
 
-Tujuan: aplikasi operasional HR yang terlihat dirancang untuk tugas tertentu, bukan template dashboard AI yang diganti logo. Desain dinilai dari hierarki, keterbacaan, konsistensi, kegunaan, dan data aktual; bukan banyaknya ornamen. Ketentuan bagian ini mengikat seluruh screen UI-01–16 dan mengutamakan pola di bawah jika contoh wireframe lama berbeda dalam detail visual. Tidak mengubah business rules PRD.
+Tujuan: aplikasi operasional HR yang terlihat dirancang untuk tugas tertentu, bukan template dashboard AI yang diganti logo. Desain dinilai dari hierarki, keterbacaan, konsistensi, kegunaan, dan data aktual; bukan banyaknya ornamen. Ketentuan bagian ini mengikat seluruh screen UI-01–17 dan mengutamakan pola di bawah jika contoh wireframe lama berbeda dalam detail visual. Tidak mengubah business rules PRD.
 
 ### 15.1 Visual grammar dan layout
 
@@ -404,6 +409,7 @@ Tujuan: aplikasi operasional HR yang terlihat dirancang untuk tugas tertentu, bu
 | Karyawan | Judul + CTA, filter toolbar, tabel dominan, detail sheet | Card per karyawan di desktop, filter ganda, avatar acak |
 | Absensi HR | Tanggal/range, filter, tabel dan drawer bukti privat | Peta dummy, foto di setiap row, koordinat mentah di list |
 | Pengajuan/dokumen HR | Work queue dengan status jelas dan review drawer | Approval di banyak tempat tanpa konteks, preview publik |
+| Kebijakan cuti HR | Tabel dan operasi ledger dengan konfirmasi, tanggal efektif dan audit | Grafik saldo dekoratif, mutasi tanpa bukti/konfirmasi |
 | Payroll HR | Periode & status, total, tabel, breakdown dan dialog finalisasi | Salary chart dekoratif di flow kalkulasi, CTA transfer palsu |
 | Analitik | Filter global, freshness, KPI, chart terpilih, tabel alternatif | Semua chart berwarna berbeda, mini sparkline palsu, AI insights |
 | Manajemen data | Tab import/ETL/laporan; preview, error row, log, output | Grafik pipeline palsu, progress acak, drag drop ornamental |
@@ -443,4 +449,4 @@ Setiap gate yang menyentuh UI harus melaporkan VQ yang relevan PASS/FAIL/BLOCKED
 
 ## 16. Decisions and assumptions to review
 
-User selected Concept A dan Forest Green & Warm Ivory. PM menetapkan sidebar forest gelap, canvas ivory, surface putih, primary moss, warna muted yang lebih gelap untuk kontras, Inter, light-only, sidebar 248px, navigation grouping, mobile bottom nav dan detail wireframe. These are design baselines, not irreversible requirements. PRD's five provisioned accounts, one office, WITA, no actual payroll and privacy restrictions unchanged. No new functional modules or external services. Final Figma/high-fidelity layouts, logo artwork and usability results not yet produced. Versi 1.1 menggantikan versi 1.0 untuk desain visual; tidak mengubah aturan bisnis atau acceptance criteria fungsional PRD. Any conflict discovered during implementation must be resolved with PRD owner before coding the conflicting feature.
+User selected Concept A dan Forest Green & Warm Ivory. PM menetapkan sidebar forest gelap, canvas ivory, surface putih, primary moss, warna muted yang lebih gelap untuk kontras, Inter, light-only, sidebar 248px, navigation grouping, mobile bottom nav dan detail wireframe. HRIS 2.0 (hierarki atasan, approval izin bertahap, kebijakan dan saldo cuti) telah disetujui dan ditambahkan sebagai perluasan fungsional; stack, Rp0, privasi, lima akun, satu kantor, WITA dan payroll simulasi tidak berubah. Tidak ada layanan eksternal/berbayar baru. Final Figma/high-fidelity layouts dan hasil usability/screenshot belum diproduksi atau diverifikasi. Versi visual 1.1 tetap berlaku untuk token dan art direction; aturan bisnis mengikuti PRD v1.1. Any conflict discovered during implementation must be resolved with PRD owner before coding the conflicting feature.
