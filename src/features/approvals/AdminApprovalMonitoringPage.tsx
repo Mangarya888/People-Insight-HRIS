@@ -203,7 +203,7 @@ export function AdminApprovalMonitoringPage() {
         {errorMsg ? (
           <div
             role="alert"
-            className="rounded-lg border border-[#FECACA] bg-[var(--danger-bg)] px-4 py-3 text-xs text-[var(--danger-text)]"
+            className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-4 py-3 text-xs text-[var(--danger-text)]"
           >
             {errorMsg}
           </div>
@@ -212,7 +212,7 @@ export function AdminApprovalMonitoringPage() {
         {toastMsg ? (
           <div
             role="status"
-            className="rounded-lg border border-[#BBF7D0] bg-[var(--success-bg)] px-4 py-2.5 text-xs text-[var(--success-text)]"
+            className="rounded-lg border border-[var(--success-border)] bg-[var(--success-bg)] px-4 py-2.5 text-xs text-[var(--success-text)]"
           >
             {toastMsg}
           </div>
@@ -625,7 +625,7 @@ export function AdminApprovalMonitoringPage() {
               {decisionError ? (
                 <div
                   role="alert"
-                  className="rounded-lg border border-[#FECACA] bg-[var(--danger-bg)] px-3 py-2 text-xs text-[var(--danger-text)]"
+                  className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3 py-2 text-xs text-[var(--danger-text)]"
                 >
                   {decisionError}
                 </div>

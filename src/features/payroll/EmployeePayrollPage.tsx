@@ -1,10 +1,11 @@
 import * as React from 'react';
 import { Link } from 'react-router-dom';
-import { Calculator, Download, Eye, ShieldCheck, UserX, Wallet, X } from 'lucide-react';
+import { Calculator, Download, Eye, ShieldCheck, UserX, Wallet } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { PageHeader } from '@/components/common/PageHeader';
 import { StatusChip } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
+import { Modal } from '@/components/ui/modal';
 import { useAuth } from '@/features/auth/useAuth';
 import * as payrollService from '@/features/payroll/payrollService';
 import {
@@ -379,41 +380,34 @@ export function EmployeePayrollPage() {
           </div>
         )}
 
-        {previewUrl && selected ? (
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Pratinjau slip gaji PDF"
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-          >
-            <div className="flex h-[85vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-border bg-card shadow-lg">
-              <div className="flex items-center justify-between border-b border-border px-4 py-3">
-                <h2 className="text-sm font-semibold text-foreground">
-                  Pratinjau Slip Gaji · {selected.period_start.slice(0, 7)} ({activeCurrency})
-                </h2>
-                <div className="flex items-center gap-2">
-                  <Button size="sm" onClick={handleDownload}>
-                    <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                    Unduh PDF
-                  </Button>
-                  <button
-                    type="button"
-                    aria-label="Tutup pratinjau PDF"
-                    onClick={handleClosePreview}
-                    className="rounded-md p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground"
-                  >
-                    <X className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                </div>
-              </div>
-              <iframe
-                title="Pratinjau Slip Gaji PDF"
-                src={previewUrl}
-                className="h-full w-full flex-1 bg-white"
-              />
-            </div>
-          </div>
-        ) : null}
+        <Modal
+          open={Boolean(previewUrl && selected)}
+          onClose={handleClosePreview}
+          title={
+            selected
+              ? `Pratinjau Slip Gaji · ${selected.period_start.slice(0, 7)} (${activeCurrency})`
+              : 'Pratinjau Slip Gaji'
+          }
+          size="3xl"
+          closeButtonLabel="Tutup pratinjau PDF"
+          headerActions={
+            <Button size="sm" onClick={handleDownload}>
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              Unduh PDF
+            </Button>
+          }
+          panelClassName="flex h-[85vh] flex-col overflow-hidden p-0 sm:p-0"
+          headerClassName="px-4 py-3"
+          bodyClassName="mt-0 flex-1 overflow-hidden"
+        >
+          {previewUrl ? (
+            <iframe
+              title="Pratinjau Slip Gaji PDF"
+              src={previewUrl}
+              className="h-full w-full bg-card"
+            />
+          ) : null}
+        </Modal>
       </div>
     </AppShell>
   );

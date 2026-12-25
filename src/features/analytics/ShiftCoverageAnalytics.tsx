@@ -103,12 +103,12 @@ export function ShiftCoverageAnalytics({
           ) : (
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={departments}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E0E3D8" />
-                <XAxis dataKey="department_name" tick={{ fontSize: 11, fill: '#59675D' }} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#59675D' }} />
-                <Tooltip />
-                <Bar dataKey="scheduled_shifts" name="Shift terjadwal" fill="#A3B881" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="filled_shifts" name="Shift terisi" fill="#426B4D" radius={[4, 4, 0, 0]} />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                <XAxis dataKey="department_name" tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
+                <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
+                <Tooltip contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px', fontSize: '12px' }} />
+                <Bar dataKey="scheduled_shifts" name="Shift terjadwal" fill="var(--chart-6)" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="filled_shifts" name="Shift terisi" fill="var(--chart-1)" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           )}
@@ -151,12 +151,12 @@ export function ShiftCoverageAnalytics({
           ) : (
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={deptChartRows}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E0E3D8" />
-                <XAxis dataKey="department_name" tick={{ fontSize: 11, fill: '#59675D' }} />
-                <YAxis tick={{ fontSize: 11, fill: '#59675D' }} />
-                <Tooltip />
-                <Bar dataKey="scheduled_hours_num" name="Jam terjadwal" fill="#A3B881" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="actual_hours_num" name="Jam aktual" fill="#1C3829" radius={[4, 4, 0, 0]} />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                <XAxis dataKey="department_name" tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
+                <YAxis tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
+                <Tooltip contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px', fontSize: '12px' }} />
+                <Bar dataKey="scheduled_hours_num" name="Jam terjadwal" fill="var(--chart-6)" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="actual_hours_num" name="Jam aktual" fill="var(--chart-2)" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           )}

@@ -48,8 +48,8 @@ import type { AttendanceRecord, LeaveRequest } from '@/types/domain';
 
 const STATUS_CHART_META: Record<string, { label: string; color: string }> = {
   present: { label: 'Hadir', color: 'var(--chart-1)' },
-  leave: { label: 'Izin / Cuti', color: 'var(--chart-3)' },
-  absent: { label: 'Alpa', color: 'var(--chart-2)' },
+  leave: { label: 'Izin / Cuti', color: 'var(--chart-4)' },
+  absent: { label: 'Alpa', color: 'var(--destructive)' },
   pending: { label: 'Belum selesai', color: 'var(--chart-5)' },
 };
 

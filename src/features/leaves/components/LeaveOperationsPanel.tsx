@@ -260,7 +260,7 @@ export function LeaveOperationsPanel({
       {errorMsg ? (
         <div
           role="alert"
-          className="rounded-lg border border-[#FECACA] bg-[var(--danger-bg)] px-4 py-2.5 text-sm text-[var(--danger-text)]"
+          className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-4 py-2.5 text-sm text-[var(--danger-text)]"
         >
           {errorMsg}
         </div>
@@ -269,7 +269,7 @@ export function LeaveOperationsPanel({
       {successMsg ? (
         <div
           role="status"
-          className="rounded-lg border border-[#BBF7D0] bg-[var(--success-bg)] px-4 py-2.5 text-sm text-[var(--success-text)]"
+          className="rounded-lg border border-[var(--success-border)] bg-[var(--success-bg)] px-4 py-2.5 text-sm text-[var(--success-text)]"
         >
           {successMsg}
         </div>
@@ -319,7 +319,7 @@ export function LeaveOperationsPanel({
           </div>
 
           {confirmAccrual ? (
-            <div className="rounded-lg border border-[#FDE68A] bg-[var(--warning-bg)] p-3 space-y-2 text-xs">
+            <div className="rounded-lg border border-[var(--warning-border)] bg-[var(--warning-bg)] p-3 space-y-2 text-xs">
               <p className="font-medium text-[var(--warning-text)]">
                 Konfirmasi eksekusi accrual untuk periode {accrualMonth}?
               </p>
@@ -408,7 +408,7 @@ export function LeaveOperationsPanel({
               </div>
             </div>
             {confirmCf ? (
-              <div className="rounded-lg border border-[#FDE68A] bg-[var(--warning-bg)] p-3 space-y-2 text-xs">
+              <div className="rounded-lg border border-[var(--warning-border)] bg-[var(--warning-bg)] p-3 space-y-2 text-xs">
                 <p className="font-medium text-[var(--warning-text)]">
                   Konfirmasi carry-forward dari tahun {fromYear} ke {Number(fromYear) + 1}?
                 </p>
@@ -474,7 +474,7 @@ export function LeaveOperationsPanel({
               />
             </div>
             {confirmExpiry ? (
-              <div className="rounded-lg border border-[#FDE68A] bg-[var(--warning-bg)] p-3 space-y-2 text-xs">
+              <div className="rounded-lg border border-[var(--warning-border)] bg-[var(--warning-bg)] p-3 space-y-2 text-xs">
                 <p className="font-medium text-[var(--warning-text)]">
                   Konfirmasi proses kedaluwarsa saldo per {formatDateID(expiryAsOf)}?
                 </p>

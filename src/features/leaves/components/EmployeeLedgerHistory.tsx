@@ -126,7 +126,7 @@ export function EmployeeLedgerHistory({
       {errorMsg ? (
         <div
           role="alert"
-          className="rounded-lg border border-[#FECACA] bg-[var(--danger-bg)] px-4 py-3 text-sm text-[var(--danger-text)]"
+          className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-4 py-3 text-sm text-[var(--danger-text)]"
         >
           {errorMsg}
         </div>

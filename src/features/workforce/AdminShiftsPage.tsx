@@ -124,7 +124,7 @@ export function AdminShiftsPage({
         {policyError ? (
           <div
             role="alert"
-            className="rounded-lg border border-[#FECACA] bg-[var(--danger-bg)] px-3 py-2 text-xs text-[var(--danger-text)]"
+            className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3 py-2 text-xs text-[var(--danger-text)]"
           >
             {policyError}
           </div>
@@ -132,7 +132,7 @@ export function AdminShiftsPage({
         {policyMsg ? (
           <div
             role="status"
-            className="rounded-lg border border-[#BBF7D0] bg-[var(--success-bg)] px-3 py-2 text-xs text-[var(--success-text)]"
+            className="rounded-lg border border-[var(--success-border)] bg-[var(--success-bg)] px-3 py-2 text-xs text-[var(--success-text)]"
           >
             {policyMsg}
           </div>

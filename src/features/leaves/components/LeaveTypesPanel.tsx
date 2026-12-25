@@ -160,7 +160,7 @@ export function LeaveTypesPanel({ leaveTypes, loading, onRefresh }: LeaveTypesPa
       {toastMsg ? (
         <div
           role="status"
-          className="rounded-lg border border-[#BBF7D0] bg-[var(--success-bg)] px-4 py-2.5 text-sm text-[var(--success-text)]"
+          className="rounded-lg border border-[var(--success-border)] bg-[var(--success-bg)] px-4 py-2.5 text-sm text-[var(--success-text)]"
         >
           {toastMsg}
         </div>
@@ -259,7 +259,7 @@ export function LeaveTypesPanel({ leaveTypes, loading, onRefresh }: LeaveTypesPa
             </div>
 
             {editing?.is_system ? (
-              <div className="flex items-start gap-2 rounded-lg border border-[#FDE68A] bg-[var(--warning-bg)] p-3 text-xs text-[var(--warning-text)]">
+              <div className="flex items-start gap-2 rounded-lg border border-[var(--warning-border)] bg-[var(--warning-bg)] p-3 text-xs text-[var(--warning-text)]">
                 <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>
                   Jenis izin sistem tidak dapat dihapus atau diubah kodenya. Perubahan `is_paid` atau
@@ -271,7 +271,7 @@ export function LeaveTypesPanel({ leaveTypes, loading, onRefresh }: LeaveTypesPa
             {formError ? (
               <div
                 role="alert"
-                className="rounded-lg border border-[#FECACA] bg-[var(--danger-bg)] px-3 py-2 text-xs text-[var(--danger-text)]"
+                className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3 py-2 text-xs text-[var(--danger-text)]"
               >
                 {formError}
               </div>

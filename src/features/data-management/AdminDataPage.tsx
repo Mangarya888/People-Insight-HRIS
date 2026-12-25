@@ -609,7 +609,7 @@ export function AdminDataPage() {
         {errorMsg ? (
           <div
             role="alert"
-            className="rounded-lg border border-[#FECACA] bg-[var(--danger-bg)] px-4 py-3 text-xs text-[var(--danger-text)]"
+            className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-4 py-3 text-xs text-[var(--danger-text)]"
           >
             {errorMsg}
           </div>
@@ -618,7 +618,7 @@ export function AdminDataPage() {
         {toastMsg ? (
           <div
             role="status"
-            className="rounded-lg border border-[#BBF7D0] bg-[var(--success-bg)] px-4 py-2.5 text-xs text-[var(--success-text)]"
+            className="rounded-lg border border-[var(--success-border)] bg-[var(--success-bg)] px-4 py-2.5 text-xs text-[var(--success-text)]"
           >
             {toastMsg}
           </div>
@@ -700,7 +700,7 @@ export function AdminDataPage() {
               />
 
               {headerError ? (
-                <div className="rounded-lg border border-[#FECACA] bg-[var(--danger-bg)] p-3 text-xs text-[var(--danger-text)]">
+                <div className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] p-3 text-xs text-[var(--danger-text)]">
                   {headerError}
                 </div>
               ) : null}

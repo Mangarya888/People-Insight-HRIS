@@ -518,6 +518,13 @@ export function AppShell({ role, pageTitle, children }: AppShellProps) {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2.5 focus:text-sm focus:font-medium focus:text-primary-foreground focus:shadow-lg"
+      >
+        Lewati ke konten utama
+      </a>
+
       {/* Desktop Sidebar */}
       <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:block lg:w-[248px]">
         {renderSidebarContent()}
@@ -601,9 +608,11 @@ export function AppShell({ role, pageTitle, children }: AppShellProps) {
         </header>
 
         <main
+          id="main-content"
+          tabIndex={-1}
           key={companySwitchNonce ?? 0}
           className={cn(
-            'mx-auto w-full max-w-[1440px] flex-1 px-4 py-5 md:px-6 md:py-6 xl:px-8 xl:py-7',
+            'mx-auto w-full max-w-[1440px] flex-1 px-4 py-5 md:px-6 md:py-6 xl:px-8 xl:py-7 focus:outline-none',
             role === 'employee' ? 'pb-24 lg:pb-8' : 'pb-8',
           )}
         >

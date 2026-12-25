@@ -1,11 +1,11 @@
 import * as React from 'react';
-import { X } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { PageHeader } from '@/components/common/PageHeader';
 import { StatusChip } from '@/components/common/StatusChip';
 import { TimePicker24h } from '@/components/common/TimePicker24h';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Modal } from '@/components/ui/modal';
 import { useAuth } from '@/features/auth/useAuth';
 import { getLeaveDisplayStatus } from '@/features/leaves/leaveService';
 import { OvertimeHistory } from '@/features/overtime/OvertimeHistory';
@@ -249,7 +249,7 @@ export function EmployeeOvertimePage() {
         {errorMsg ? (
           <div
             role="alert"
-            className="rounded-lg border border-[#FECACA] bg-[var(--danger-bg)] px-4 py-2.5 text-xs text-[var(--danger-text)]"
+            className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-4 py-2.5 text-xs text-[var(--danger-text)]"
           >
             {errorMsg}
           </div>
@@ -257,7 +257,7 @@ export function EmployeeOvertimePage() {
         {successMsg ? (
           <div
             role="status"
-            className="rounded-lg border border-[#BBF7D0] bg-[var(--success-bg)] px-4 py-2.5 text-xs text-[var(--success-text)]"
+            className="rounded-lg border border-[var(--success-border)] bg-[var(--success-bg)] px-4 py-2.5 text-xs text-[var(--success-text)]"
           >
             {successMsg}
           </div>
@@ -457,133 +457,103 @@ export function EmployeeOvertimePage() {
           </div>
         )}
 
-        {timelineId ? (
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Linimasa persetujuan lembur"
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-          >
-            <div className="w-full max-w-md rounded-xl border border-border bg-card p-6 shadow-lg space-y-3">
-              <div className="flex items-center justify-between border-b border-border pb-2">
-                <h2 className="text-base font-semibold text-foreground">Linimasa Lembur</h2>
-                <button
-                  type="button"
-                  onClick={() => setTimelineId(null)}
-                  className="rounded-lg p-1 text-muted-foreground hover:bg-secondary"
-                  aria-label="Tutup linimasa"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-              {timelineLogs.length === 0 ? (
-                <p className="text-xs text-muted-foreground">Belum ada catatan.</p>
-              ) : (
-                <ul className="space-y-2 text-xs">
-                  {timelineLogs.map((l) => (
-                    <li key={l.id} className="rounded border border-border p-2">
-                      <span className="font-semibold uppercase">{l.actor_role_label}</span> ·{' '}
-                      {l.action}
-                      {l.note ? <p className="text-muted-foreground">{l.note}</p> : null}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </div>
-        ) : null}
+        <Modal
+          open={Boolean(timelineId)}
+          onClose={() => setTimelineId(null)}
+          title="Linimasa Lembur"
+          size="md"
+          closeButtonLabel="Tutup linimasa"
+        >
+          {timelineLogs.length === 0 ? (
+            <p className="text-xs text-muted-foreground">Belum ada catatan.</p>
+          ) : (
+            <ul className="space-y-2 text-xs">
+              {timelineLogs.map((l) => (
+                <li key={l.id} className="rounded border border-border p-2">
+                  <span className="font-semibold uppercase">{l.actor_role_label}</span> ·{' '}
+                  {l.action}
+                  {l.note ? <p className="text-muted-foreground">{l.note}</p> : null}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Modal>
 
-        {resubmitting ? (
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Revisi pengajuan lembur"
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-          >
-            <div className="w-full max-w-md rounded-xl border border-border bg-card p-6 shadow-lg space-y-3">
-              <div className="flex items-center justify-between border-b border-border pb-2">
-                <h2 className="text-base font-semibold text-foreground">Revisi &amp; Kirim Ulang</h2>
-                <button
-                  type="button"
-                  onClick={() => setResubmitting(null)}
-                  className="rounded-lg p-1 text-muted-foreground hover:bg-secondary"
-                  aria-label="Tutup modal revisi"
-                >
-                  <X className="h-4 w-4" />
-                </button>
+        <Modal
+          open={Boolean(resubmitting)}
+          onClose={() => setResubmitting(null)}
+          title="Revisi & Kirim Ulang"
+          size="md"
+          closeButtonLabel="Tutup modal revisi"
+        >
+          <div className="space-y-3">
+            {revError ? (
+              <div
+                role="alert"
+                className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] p-2 text-xs text-[var(--danger-text)]"
+              >
+                {revError}
               </div>
-              {revError ? (
-                <div
-                  role="alert"
-                  className="rounded-lg border border-[#FECACA] bg-[var(--danger-bg)] p-2 text-xs text-[var(--danger-text)]"
-                >
-                  {revError}
-                </div>
-              ) : null}
-              <form onSubmit={handleResubmit} className="space-y-3">
-                <Input type="date" value={revDate} onChange={(e) => setRevDate(e.target.value)} />
-                <div className="grid grid-cols-2 gap-2">
-                  <TimePicker24h id="ot-rev-s" label="Jam Mulai" value={revStart} onChange={setRevStart} />
-                  <TimePicker24h id="ot-rev-e" label="Jam Selesai" value={revEnd} onChange={setRevEnd} />
-                </div>
-                <textarea
-                  rows={3}
-                  value={revReason}
-                  onChange={(e) => setRevReason(e.target.value)}
-                  className="w-full rounded-lg border border-input bg-card p-2 text-sm text-foreground"
-                />
-                <div className="flex justify-end gap-2">
-                  <Button type="button" variant="outline" onClick={() => setResubmitting(null)}>
-                    Batal
-                  </Button>
-                  <Button type="submit" disabled={submitting}>
-                    Kirim Ulang
-                  </Button>
-                </div>
-              </form>
-            </div>
+            ) : null}
+            <form onSubmit={handleResubmit} className="space-y-3">
+              <Input type="date" value={revDate} onChange={(e) => setRevDate(e.target.value)} />
+              <div className="grid grid-cols-2 gap-2">
+                <TimePicker24h id="ot-rev-s" label="Jam Mulai" value={revStart} onChange={setRevStart} />
+                <TimePicker24h id="ot-rev-e" label="Jam Selesai" value={revEnd} onChange={setRevEnd} />
+              </div>
+              <textarea
+                rows={3}
+                value={revReason}
+                onChange={(e) => setRevReason(e.target.value)}
+                className="w-full rounded-lg border border-input bg-card p-2 text-sm text-foreground"
+              />
+              <div className="flex justify-end gap-2">
+                <Button type="button" variant="outline" onClick={() => setResubmitting(null)}>
+                  Batal
+                </Button>
+                <Button type="submit" disabled={submitting}>
+                  Kirim Ulang
+                </Button>
+              </div>
+            </form>
           </div>
-        ) : null}
+        </Modal>
 
-        {reviewTarget ? (
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Keputusan atasan lembur"
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-          >
-            <div className="w-full max-w-md rounded-xl border border-border bg-card p-6 shadow-lg space-y-3">
-              <h2 className="text-base font-semibold text-foreground">
-                Konfirmasi Keputusan ({reviewDecision})
-              </h2>
-              {reviewError ? (
-                <div
-                  role="alert"
-                  className="rounded-lg border border-[#FECACA] bg-[var(--danger-bg)] p-2 text-xs text-[var(--danger-text)]"
-                >
-                  {reviewError}
-                </div>
-              ) : null}
-              <form onSubmit={handleManagerSubmit} className="space-y-3">
-                <textarea
-                  rows={3}
-                  value={reviewNote}
-                  onChange={(e) => setReviewNote(e.target.value)}
-                  placeholder="Catatan atasan…"
-                  className="w-full rounded-lg border border-input bg-card p-2 text-sm text-foreground"
-                />
-                <div className="flex justify-end gap-2">
-                  <Button type="button" variant="outline" onClick={() => setReviewTarget(null)}>
-                    Batal
-                  </Button>
-                  <Button type="submit" disabled={submitting}>
-                    Konfirmasi
-                  </Button>
-                </div>
-              </form>
-            </div>
+        <Modal
+          open={Boolean(reviewTarget)}
+          onClose={() => setReviewTarget(null)}
+          title={`Konfirmasi Keputusan (${reviewDecision})`}
+          size="md"
+          closeButtonLabel="Tutup konfirmasi keputusan"
+        >
+          <div className="space-y-3">
+            {reviewError ? (
+              <div
+                role="alert"
+                className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] p-2 text-xs text-[var(--danger-text)]"
+              >
+                {reviewError}
+              </div>
+            ) : null}
+            <form onSubmit={handleManagerSubmit} className="space-y-3">
+              <textarea
+                rows={3}
+                value={reviewNote}
+                onChange={(e) => setReviewNote(e.target.value)}
+                placeholder="Catatan atasan…"
+                className="w-full rounded-lg border border-input bg-card p-2 text-sm text-foreground"
+              />
+              <div className="flex justify-end gap-2">
+                <Button type="button" variant="outline" onClick={() => setReviewTarget(null)}>
+                  Batal
+                </Button>
+                <Button type="submit" disabled={submitting}>
+                  Konfirmasi
+                </Button>
+              </div>
+            </form>
           </div>
-        ) : null}
+        </Modal>
       </div>
     </AppShell>
   );

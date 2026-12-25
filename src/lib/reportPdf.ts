@@ -54,21 +54,21 @@ export function buildReportPdfDoc(opts: PdfReportOptions): jsPDF {
   const drawHeader = (pageNum: number) => {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(13);
-    doc.setTextColor(28, 56, 41); // Forest Green #1C3829
+    doc.setTextColor(19, 34, 46); // Prussian Deep (#13222E)
     doc.text(`PeopleInsight — ${opts.title}`, marginX, 14);
 
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8.5);
-    doc.setTextColor(89, 103, 93);
+    doc.setTextColor(78, 100, 112); // Muted Slate (#4E6470)
     doc.text(`${opts.companyLabel} · ${opts.subtitle}`, marginX, 19.5);
     doc.text(`Halaman ${pageNum}`, pageW - marginX, 14, { align: 'right' });
 
-    doc.setDrawColor(216, 222, 211);
+    doc.setDrawColor(220, 228, 226); // Border (#DCE4E2)
     doc.line(marginX, 22, pageW - marginX, 22);
 
     // Table header bar
     const yHead = 26;
-    doc.setFillColor(28, 56, 41);
+    doc.setFillColor(19, 34, 46); // Prussian Deep (#13222E)
     doc.rect(marginX, yHead, usableW, 7.5, 'F');
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(7.5);

@@ -303,7 +303,7 @@ export function DelegatedApprovalsPage() {
         {errorMsg ? (
           <div
             role="alert"
-            className="rounded-lg border border-[#FECACA] bg-[var(--danger-bg)] px-4 py-2.5 text-xs text-[var(--danger-text)]"
+            className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-4 py-2.5 text-xs text-[var(--danger-text)]"
           >
             {errorMsg}
           </div>
@@ -312,7 +312,7 @@ export function DelegatedApprovalsPage() {
         {successMsg ? (
           <div
             role="status"
-            className="rounded-lg border border-[#BBF7D0] bg-[var(--success-bg)] px-4 py-2.5 text-xs text-[var(--success-text)]"
+            className="rounded-lg border border-[var(--success-border)] bg-[var(--success-bg)] px-4 py-2.5 text-xs text-[var(--success-text)]"
           >
             {successMsg}
           </div>
@@ -487,7 +487,7 @@ export function DelegatedApprovalsPage() {
                   onClick={() => setInboxFilter(f.id)}
                   className={`rounded-lg px-3 py-1.5 text-xs font-medium ${
                     inboxFilter === f.id
-                      ? 'bg-[#1C3829] text-white'
+                      ? 'bg-primary text-white'
                       : 'border border-border bg-card text-muted-foreground hover:text-foreground'
                   }`}
                 >
@@ -947,7 +947,7 @@ export function DelegatedApprovalsPage() {
               {reviewError ? (
                 <div
                   role="alert"
-                  className="rounded-lg border border-[#FECACA] bg-[var(--danger-bg)] p-2 text-xs text-[var(--danger-text)]"
+                  className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] p-2 text-xs text-[var(--danger-text)]"
                 >
                   {reviewError}
                 </div>

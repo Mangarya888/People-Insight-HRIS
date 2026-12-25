@@ -86,14 +86,14 @@ export function AttendanceAnalytics({
           ) : (
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={trends}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E0E3D8" />
-                <XAxis dataKey="week" tick={{ fontSize: 11, fill: '#59675D' }} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#59675D' }} />
-                <Tooltip />
-                <Line type="monotone" dataKey="present" name="Hadir" stroke="#426B4D" strokeWidth={2} />
-                <Line type="monotone" dataKey="late" name="Terlambat" stroke="#B45309" strokeWidth={2} />
-                <Line type="monotone" dataKey="absent" name="Alpa" stroke="#B91C1C" strokeWidth={2} />
-                <Line type="monotone" dataKey="leave" name="Izin" stroke="#56758C" strokeWidth={2} />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                <XAxis dataKey="week" tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
+                <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
+                <Tooltip contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px', fontSize: '12px' }} />
+                <Line type="monotone" dataKey="present" name="Hadir" stroke="var(--chart-1)" strokeWidth={2} />
+                <Line type="monotone" dataKey="late" name="Terlambat" stroke="var(--chart-5)" strokeWidth={2} />
+                <Line type="monotone" dataKey="absent" name="Alpa" stroke="var(--destructive)" strokeWidth={2} />
+                <Line type="monotone" dataKey="leave" name="Izin" stroke="var(--chart-4)" strokeWidth={2} />
               </LineChart>
             </ResponsiveContainer>
           )}
@@ -146,13 +146,13 @@ export function AttendanceAnalytics({
           ) : (
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={departments}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E0E3D8" />
-                <XAxis dataKey="department_name" tick={{ fontSize: 11, fill: '#59675D' }} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#59675D' }} />
-                <Tooltip />
-                <Bar dataKey="present_days" name="Hadir" fill="#426B4D" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="late_days" name="Terlambat" fill="#B45309" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="absent_days" name="Alpa" fill="#B91C1C" radius={[4, 4, 0, 0]} />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                <XAxis dataKey="department_name" tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
+                <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
+                <Tooltip contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px', fontSize: '12px' }} />
+                <Bar dataKey="present_days" name="Hadir" fill="var(--chart-1)" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="late_days" name="Terlambat" fill="var(--chart-5)" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="absent_days" name="Alpa" fill="var(--destructive)" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           )}

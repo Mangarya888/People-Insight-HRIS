@@ -180,8 +180,8 @@ export function RbacMatrixPanels({
               }}
               className={`w-full rounded-[8px] border p-3 text-left transition-colors ${
                 !creatingCustom && selectedRoleCode === r.code
-                  ? 'border-[#1C3829] bg-[#E5EDDA]/60'
-                  : 'border-border bg-white hover:bg-[#F7F6F0]'
+                  ? 'border-primary bg-accent/60'
+                  : 'border-border bg-white hover:bg-secondary/60'
               }`}
             >
               <div className="flex items-center justify-between gap-2">
@@ -228,7 +228,7 @@ export function RbacMatrixPanels({
         </div>
 
         {creatingCustom && (
-          <div className="grid grid-cols-1 gap-3 rounded-[8px] border border-border bg-[#F7F6F0]/60 p-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 rounded-[8px] border border-border bg-secondary/50 p-3 sm:grid-cols-2">
             <div>
               <label htmlFor="rbac-new-role-code" className="mb-1 block text-xs font-medium">
                 Kode Role *

@@ -46,10 +46,10 @@ import type { Department } from '@/types/domain';
 type AnalyticsTab = 'overview' | 'workforce' | 'leave_overtime' | 'payroll';
 
 const STATUS_META: Record<string, { label: string; color: string }> = {
-  present: { label: 'Hadir', color: '#426B4D' },
-  leave: { label: 'Izin disetujui', color: '#56758C' },
-  absent: { label: 'Alpa', color: '#B91C1C' },
-  pending: { label: 'Belum selesai', color: '#B45309' },
+  present: { label: 'Hadir', color: 'var(--chart-1)' },
+  leave: { label: 'Izin disetujui', color: 'var(--chart-4)' },
+  absent: { label: 'Alpa', color: 'var(--destructive)' },
+  pending: { label: 'Belum selesai', color: 'var(--chart-5)' },
 };
 
 const SUMMARY_COLUMNS = [
@@ -188,7 +188,7 @@ export function AdminAnalyticsPage() {
   const statusChartData = (analytics?.status_distribution ?? []).map((item) => ({
     name: STATUS_META[item.status]?.label ?? item.status,
     value: item.total,
-    color: STATUS_META[item.status]?.color ?? '#748375',
+    color: STATUS_META[item.status]?.color ?? 'var(--muted-foreground)',
   }));
 
   const weeklyChartData = (analytics?.weekly_trend ?? []).map((w) => ({
@@ -445,11 +445,11 @@ export function AdminAnalyticsPage() {
                   <div className="h-[260px] md:h-[300px] w-full">
                     <ResponsiveContainer width="100%" height="100%">
                       <LineChart data={weeklyChartData} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
-                        <CartesianGrid stroke="#E0E3D8" strokeDasharray="3 3" vertical={false} />
-                        <XAxis dataKey="minggu" tick={{ fill: '#59675D', fontSize: 12 }} axisLine={{ stroke: '#E0E3D8' }} tickLine={false} />
-                        <YAxis domain={[0, 100]} tick={{ fill: '#59675D', fontSize: 12 }} axisLine={false} tickLine={false} unit="%" />
-                        <Tooltip contentStyle={{ backgroundColor: '#FFFFFF', borderColor: '#E0E3D8', borderRadius: '8px', fontSize: '12px' }} />
-                        <Line type="monotone" dataKey="hadirPct" name="Presence (%)" stroke="#426B4D" strokeWidth={2.5} dot={{ r: 4, fill: '#426B4D' }} />
+                        <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
+                        <XAxis dataKey="minggu" tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} axisLine={{ stroke: 'var(--border)' }} tickLine={false} />
+                        <YAxis domain={[0, 100]} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} axisLine={false} tickLine={false} unit="%" />
+                        <Tooltip contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px', fontSize: '12px' }} />
+                        <Line type="monotone" dataKey="hadirPct" name="Presence (%)" stroke="var(--chart-1)" strokeWidth={2.5} dot={{ r: 4, fill: 'var(--chart-1)' }} />
                       </LineChart>
                     </ResponsiveContainer>
                   </div>
@@ -481,7 +481,7 @@ export function AdminAnalyticsPage() {
                             <Cell key={entry.name} fill={entry.color} />
                           ))}
                         </Pie>
-                        <Tooltip contentStyle={{ backgroundColor: '#FFFFFF', borderColor: '#E0E3D8', borderRadius: '8px', fontSize: '12px' }} />
+                        <Tooltip contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px', fontSize: '12px' }} />
                       </PieChart>
                     </ResponsiveContainer>
                   </div>
@@ -496,11 +496,11 @@ export function AdminAnalyticsPage() {
                 <div className="h-[240px] w-full">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={analytics.headcount_by_department} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
-                      <CartesianGrid stroke="#E0E3D8" strokeDasharray="3 3" vertical={false} />
-                      <XAxis dataKey="departemen" tick={{ fill: '#59675D', fontSize: 11 }} axisLine={{ stroke: '#E0E3D8' }} tickLine={false} />
-                      <YAxis allowDecimals={false} tick={{ fill: '#59675D', fontSize: 12 }} axisLine={false} tickLine={false} />
-                      <Tooltip contentStyle={{ backgroundColor: '#FFFFFF', borderColor: '#E0E3D8', borderRadius: '8px', fontSize: '12px' }} />
-                      <Bar dataKey="aktif" name="Karyawan aktif" fill="#426B4D" radius={[4, 4, 0, 0]} />
+                      <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
+                      <XAxis dataKey="departemen" tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }} axisLine={{ stroke: 'var(--border)' }} tickLine={false} />
+                      <YAxis allowDecimals={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} axisLine={false} tickLine={false} />
+                      <Tooltip contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px', fontSize: '12px' }} />
+                      <Bar dataKey="aktif" name="Karyawan aktif" fill="var(--chart-1)" radius={[4, 4, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -514,11 +514,11 @@ export function AdminAnalyticsPage() {
                 <div className="h-[240px] w-full">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={analytics.late_by_department} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
-                      <CartesianGrid stroke="#E0E3D8" strokeDasharray="3 3" vertical={false} />
-                      <XAxis dataKey="departemen" tick={{ fill: '#59675D', fontSize: 11 }} axisLine={{ stroke: '#E0E3D8' }} tickLine={false} />
-                      <YAxis allowDecimals={false} tick={{ fill: '#59675D', fontSize: 12 }} axisLine={false} tickLine={false} />
-                      <Tooltip contentStyle={{ backgroundColor: '#FFFFFF', borderColor: '#E0E3D8', borderRadius: '8px', fontSize: '12px' }} />
-                      <Bar dataKey="telat" name="Terlambat" fill="#B45309" radius={[4, 4, 0, 0]} />
+                      <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
+                      <XAxis dataKey="departemen" tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }} axisLine={{ stroke: 'var(--border)' }} tickLine={false} />
+                      <YAxis allowDecimals={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} axisLine={false} tickLine={false} />
+                      <Tooltip contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px', fontSize: '12px' }} />
+                      <Bar dataKey="telat" name="Terlambat" fill="var(--chart-5)" radius={[4, 4, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -537,19 +537,19 @@ export function AdminAnalyticsPage() {
                   <div className="h-[240px] w-full">
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart data={analytics.monthly_payroll} margin={{ top: 8, right: 12, left: 4, bottom: 0 }}>
-                        <CartesianGrid stroke="#E0E3D8" strokeDasharray="3 3" vertical={false} />
-                        <XAxis dataKey="bulan" tick={{ fill: '#59675D', fontSize: 11 }} axisLine={{ stroke: '#E0E3D8' }} tickLine={false} />
+                        <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
+                        <XAxis dataKey="bulan" tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }} axisLine={{ stroke: 'var(--border)' }} tickLine={false} />
                         <YAxis
                           tickFormatter={(val: number) => formatCurrencyCompact(val, activeCurrency)}
-                          tick={{ fill: '#59675D', fontSize: 11 }}
+                          tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }}
                           axisLine={false}
                           tickLine={false}
                         />
                         <Tooltip
                           formatter={(val: number) => formatCurrency(val, activeCurrency)}
-                          contentStyle={{ backgroundColor: '#FFFFFF', borderColor: '#E0E3D8', borderRadius: '8px', fontSize: '12px' }}
+                          contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px', fontSize: '12px' }}
                         />
-                        <Bar dataKey="gross" name="Gross payroll" fill="#426B4D" radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="gross" name="Gross payroll" fill="var(--chart-1)" radius={[4, 4, 0, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
@@ -588,11 +588,11 @@ export function AdminAnalyticsPage() {
                 <div className="h-[240px] w-full">
                   <ResponsiveContainer width="100%" height="100%">
                     <LineChart data={empAna.monthly_growth} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
-                      <CartesianGrid stroke="#E0E3D8" strokeDasharray="3 3" vertical={false} />
-                      <XAxis dataKey="month" tick={{ fill: '#59675D', fontSize: 11 }} />
-                      <YAxis allowDecimals={false} tick={{ fill: '#59675D', fontSize: 11 }} />
-                      <Tooltip />
-                      <Line type="monotone" dataKey="headcount" name="Headcount" stroke="#1C3829" strokeWidth={2.5} />
+                      <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
+                      <XAxis dataKey="month" tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }} />
+                      <YAxis allowDecimals={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }} />
+                      <Tooltip contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px', fontSize: '12px' }} />
+                      <Line type="monotone" dataKey="headcount" name="Headcount" stroke="var(--chart-2)" strokeWidth={2.5} />
                     </LineChart>
                   </ResponsiveContainer>
                 </div>

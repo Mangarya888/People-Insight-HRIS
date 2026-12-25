@@ -99,12 +99,12 @@ export function OvertimeAnalytics({
           ) : (
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={trends}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E0E3D8" />
-                <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#59675D' }} />
-                <YAxis tick={{ fontSize: 11, fill: '#59675D' }} />
-                <Tooltip />
-                <Bar dataKey="weekday_hours" name="Hari kerja (jam)" stackId="ot" fill="#426B4D" />
-                <Bar dataKey="holiday_hours" name="Hari libur (jam)" stackId="ot" fill="#A3B881" radius={[4, 4, 0, 0]} />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                <XAxis dataKey="month" tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
+                <YAxis tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
+                <Tooltip contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px', fontSize: '12px' }} />
+                <Bar dataKey="weekday_hours" name="Hari kerja (jam)" stackId="ot" fill="var(--chart-1)" />
+                <Bar dataKey="holiday_hours" name="Hari libur (jam)" stackId="ot" fill="var(--chart-6)" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           )}
@@ -147,11 +147,11 @@ export function OvertimeAnalytics({
           ) : (
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={departments}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E0E3D8" />
-                <XAxis dataKey="department_name" tick={{ fontSize: 11, fill: '#59675D' }} />
-                <YAxis tick={{ fontSize: 11, fill: '#59675D' }} />
-                <Tooltip />
-                <Bar dataKey="overtime_hours" name="Jam lembur" fill="#1C3829" radius={[4, 4, 0, 0]} />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                <XAxis dataKey="department_name" tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
+                <YAxis tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
+                <Tooltip contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px', fontSize: '12px' }} />
+                <Bar dataKey="overtime_hours" name="Jam lembur" fill="var(--chart-2)" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           )}

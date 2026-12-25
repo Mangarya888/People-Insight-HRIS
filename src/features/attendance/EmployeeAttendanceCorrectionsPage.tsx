@@ -1,9 +1,10 @@
 import * as React from 'react';
-import { ExternalLink, History, RotateCcw, X } from 'lucide-react';
+import { ExternalLink, History, RotateCcw } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { PageHeader } from '@/components/common/PageHeader';
 import { StatusChip } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
+import { Modal } from '@/components/ui/modal';
 import { AttendanceCorrectionForm } from '@/features/attendance/AttendanceCorrectionForm';
 import { AttendanceCorrectionTimeline } from '@/features/attendance/AttendanceCorrectionTimeline';
 import {
@@ -219,7 +220,7 @@ export function EmployeeAttendanceCorrectionsPage() {
         {errorMsg ? (
           <div
             role="alert"
-            className="rounded-lg border border-[#FECACA] bg-[var(--danger-bg)] px-4 py-2.5 text-xs text-[var(--danger-text)]"
+            className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-4 py-2.5 text-xs text-[var(--danger-text)]"
           >
             {errorMsg}
           </div>
@@ -227,7 +228,7 @@ export function EmployeeAttendanceCorrectionsPage() {
         {successMsg ? (
           <div
             role="status"
-            className="rounded-lg border border-[#BBF7D0] bg-[var(--success-bg)] px-4 py-2.5 text-xs text-[var(--success-text)]"
+            className="rounded-lg border border-[var(--success-border)] bg-[var(--success-bg)] px-4 py-2.5 text-xs text-[var(--success-text)]"
           >
             {successMsg}
           </div>
@@ -409,111 +410,81 @@ export function EmployeeAttendanceCorrectionsPage() {
           </div>
         )}
 
-        {timelineId ? (
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Linimasa koreksi absensi"
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-          >
-            <div className="max-h-[85vh] w-full max-w-md overflow-y-auto rounded-xl border border-border bg-card p-6 shadow-lg space-y-4">
-              <div className="flex items-center justify-between border-b border-border pb-2">
-                <h2 className="text-base font-semibold text-foreground">Linimasa Koreksi</h2>
-                <button
-                  type="button"
-                  onClick={() => setTimelineId(null)}
-                  className="rounded-lg p-1 text-muted-foreground hover:bg-secondary"
-                  aria-label="Tutup linimasa"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-              <AttendanceCorrectionTimeline logs={timelineLogs} loading={timelineLoading} />
-            </div>
-          </div>
-        ) : null}
+        <Modal
+          open={Boolean(timelineId)}
+          onClose={() => setTimelineId(null)}
+          title="Linimasa Koreksi"
+          size="md"
+          closeButtonLabel="Tutup linimasa"
+        >
+          <AttendanceCorrectionTimeline logs={timelineLogs} loading={timelineLoading} />
+        </Modal>
 
-        {resubmitting ? (
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Revisi koreksi absensi"
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-          >
-            <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl border border-border bg-card p-6 shadow-lg space-y-4">
-              <div className="flex items-center justify-between border-b border-border pb-2">
-                <h2 className="text-base font-semibold text-foreground">Revisi &amp; Kirim Ulang</h2>
-                <button
-                  type="button"
-                  onClick={() => setResubmitting(null)}
-                  className="rounded-lg p-1 text-muted-foreground hover:bg-secondary"
-                  aria-label="Tutup revisi"
-                >
-                  <X className="h-4 w-4" />
-                </button>
+        <Modal
+          open={Boolean(resubmitting)}
+          onClose={() => setResubmitting(null)}
+          title="Revisi & Kirim Ulang"
+          size="lg"
+          closeButtonLabel="Tutup revisi"
+        >
+          {resubmitting ? (
+            <AttendanceCorrectionForm
+              initialWorkDate={resubmitting.work_date}
+              initialType={resubmitting.correction_type}
+              initialReason={resubmitting.reason}
+              submitLabel="Kirim Ulang Koreksi"
+              submitting={submitting}
+              onSubmit={handleResubmit}
+            />
+          ) : null}
+        </Modal>
+
+        <Modal
+          open={Boolean(reviewTarget)}
+          onClose={() => setReviewTarget(null)}
+          title={`Keputusan Atasan (${reviewDecision})`}
+          size="md"
+          closeButtonLabel="Tutup keputusan atasan"
+        >
+          <div className="space-y-3">
+            {reviewEvidenceUrl ? (
+              <a
+                href={reviewEvidenceUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline"
+              >
+                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                Lihat bukti koreksi (60 detik)
+              </a>
+            ) : null}
+            {reviewError ? (
+              <div
+                role="alert"
+                className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] p-2 text-xs text-[var(--danger-text)]"
+              >
+                {reviewError}
               </div>
-              <AttendanceCorrectionForm
-                initialWorkDate={resubmitting.work_date}
-                initialType={resubmitting.correction_type}
-                initialReason={resubmitting.reason}
-                submitLabel="Kirim Ulang Koreksi"
-                submitting={submitting}
-                onSubmit={handleResubmit}
+            ) : null}
+            <form onSubmit={handleManagerSubmit} className="space-y-3">
+              <textarea
+                rows={3}
+                value={reviewNote}
+                onChange={(e) => setReviewNote(e.target.value)}
+                placeholder="Catatan atasan…"
+                className="w-full rounded-lg border border-input bg-card p-2 text-sm text-foreground"
               />
-            </div>
+              <div className="flex justify-end gap-2">
+                <Button type="button" variant="outline" onClick={() => setReviewTarget(null)}>
+                  Batal
+                </Button>
+                <Button type="submit" disabled={submitting}>
+                  Konfirmasi
+                </Button>
+              </div>
+            </form>
           </div>
-        ) : null}
-
-        {reviewTarget ? (
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Keputusan atasan koreksi absensi"
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-          >
-            <div className="w-full max-w-md rounded-xl border border-border bg-card p-6 shadow-lg space-y-3">
-              <h2 className="text-base font-semibold text-foreground">
-                Keputusan Atasan ({reviewDecision})
-              </h2>
-              {reviewEvidenceUrl ? (
-                <a
-                  href={reviewEvidenceUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline"
-                >
-                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                  Lihat bukti koreksi (60 detik)
-                </a>
-              ) : null}
-              {reviewError ? (
-                <div
-                  role="alert"
-                  className="rounded-lg border border-[#FECACA] bg-[var(--danger-bg)] p-2 text-xs text-[var(--danger-text)]"
-                >
-                  {reviewError}
-                </div>
-              ) : null}
-              <form onSubmit={handleManagerSubmit} className="space-y-3">
-                <textarea
-                  rows={3}
-                  value={reviewNote}
-                  onChange={(e) => setReviewNote(e.target.value)}
-                  placeholder="Catatan atasan…"
-                  className="w-full rounded-lg border border-input bg-card p-2 text-sm text-foreground"
-                />
-                <div className="flex justify-end gap-2">
-                  <Button type="button" variant="outline" onClick={() => setReviewTarget(null)}>
-                    Batal
-                  </Button>
-                  <Button type="submit" disabled={submitting}>
-                    Konfirmasi
-                  </Button>
-                </div>
-              </form>
-            </div>
-          </div>
-        ) : null}
+        </Modal>
       </div>
     </AppShell>
   );

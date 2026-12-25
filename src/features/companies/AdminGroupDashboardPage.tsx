@@ -23,7 +23,7 @@ import {
 } from '@/features/companies/companyService';
 import { usePermission } from '@/features/rbac/usePermission';
 import { buildSafeCsv, triggerCsvDownload } from '@/lib/csv';
-import { formatCurrency } from '@/lib/format';
+import { formatCurrency, formatDateID, formatPercent } from '@/lib/format';
 import { getTodayWitaISO } from '@/lib/geo';
 import { triggerReportPdfDownload } from '@/lib/reportPdf';
 import { buildSafeXlsxBytes, triggerXlsxDownload } from '@/lib/xlsx';
@@ -42,9 +42,29 @@ const GROUP_EXPORT_COLUMNS = [
   { key: 'finalized_payroll_net', label: 'Payroll Final', isCurrency: true, align: 'right' as const },
 ];
 
+function countWorkdaysInclusive(startIso?: string, endIso?: string): number {
+  if (!startIso || !endIso) return 22;
+  const start = new Date(`${startIso}T00:00:00Z`);
+  const end = new Date(`${endIso}T00:00:00Z`);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end < start) return 22;
+  let count = 0;
+  const cursor = new Date(start.getTime());
+  while (cursor <= end) {
+    const day = cursor.getUTCDay();
+    if (day !== 0 && day !== 6) count += 1;
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+  }
+  return Math.max(1, count);
+}
+
 export function AdminGroupDashboardPage() {
   const canExport = usePermission('reports.export', 'any').allowed;
   const todayWita = getTodayWitaISO();
+  const currentYear = new Date().getFullYear();
+  const dynamicYearOptions = React.useMemo(
+    () => [currentYear, currentYear - 1, currentYear - 2].map(String),
+    [currentYear],
+  );
 
   const [loading, setLoading] = React.useState(true);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
@@ -166,7 +186,7 @@ export function AdminGroupDashboardPage() {
         rows,
         [
           'PeopleInsight — Laporan Konsolidasi Grup Perusahaan',
-          `Rentang: ${dashboard.date_range?.start_date ?? '30 hari terakhir'} s.d. ${dashboard.date_range?.end_date ?? todayWita} (WITA) · Mata uang dipisahkan per ISO`,
+          `Rentang: ${dashboard.date_range?.start_date ?? '30 hari terakhir'} s.d. ${dashboard.date_range?.end_date ?? todayWita} · Mata uang dipisahkan per ISO`,
         ],
       );
       triggerXlsxDownload(`${baseName}.xlsx`, bytes);
@@ -205,6 +225,49 @@ export function AdminGroupDashboardPage() {
   const buOptions = (dashboard?.filter_options?.business_units ?? []).filter(
     (u) => !companyFilter || u.company_id === companyFilter,
   );
+
+  const hasCustomDateRange = Boolean(startDate || endDate || monthPreset);
+
+  const activePeriodLabel = React.useMemo(() => {
+    const drStart = dashboard?.date_range?.start_date ?? startDate;
+    const drEnd = dashboard?.date_range?.end_date ?? endDate;
+    if (yearPreset) {
+      return drStart && drEnd
+        ? `Tahun ${yearPreset} (${formatDateID(drStart)} – ${formatDateID(drEnd)})`
+        : `Tahun ${yearPreset}`;
+    }
+    if (monthPreset) {
+      return drStart && drEnd
+        ? `Bulan ${monthPreset} (${formatDateID(drStart)} – ${formatDateID(drEnd)})`
+        : `Bulan ${monthPreset}`;
+    }
+    if (startDate || endDate) {
+      return `${startDate ? formatDateID(startDate) : 'Awal'} – ${endDate ? formatDateID(endDate) : 'Sekarang'}`;
+    }
+    if (drStart && drEnd) {
+      return `30 hari terakhir (${formatDateID(drStart)} – ${formatDateID(drEnd)})`;
+    }
+    return '30 hari terakhir';
+  }, [dashboard?.date_range, startDate, endDate, monthPreset, yearPreset]);
+
+  const avgExpectedPerEmployee = React.useMemo(() => {
+    const exp = dashboard?.attendance_summary?.expected_days ?? 0;
+    const active = dashboard?.total_active_employees ?? 0;
+    if (exp > 0 && active > 0) {
+      return exp / active;
+    }
+    return countWorkdaysInclusive(
+      dashboard?.date_range?.start_date ?? startDate,
+      dashboard?.date_range?.end_date ?? endDate,
+    );
+  }, [
+    dashboard?.attendance_summary?.expected_days,
+    dashboard?.total_active_employees,
+    dashboard?.date_range?.start_date,
+    dashboard?.date_range?.end_date,
+    startDate,
+    endDate,
+  ]);
 
   return (
     <AppShell role="admin" pageTitle="Dashboard Konsolidasi Grup">
@@ -247,7 +310,7 @@ export function AdminGroupDashboardPage() {
         {errorMsg ? (
           <div
             role="alert"
-            className="rounded-lg border border-[#FECACA] bg-[var(--danger-bg)] px-4 py-3 text-xs text-[var(--danger-text)]"
+            className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-4 py-3 text-xs text-[var(--danger-text)]"
           >
             {errorMsg}
           </div>
@@ -399,9 +462,14 @@ export function AdminGroupDashboardPage() {
                 onChange={(e) => handleYearPreset(e.target.value)}
                 className="h-9 rounded-lg border border-input bg-card px-2.5 text-xs text-foreground"
               >
-                <option value="">30 hari terakhir</option>
-                <option value="2026">Tahun 2026</option>
-                <option value="2025">Tahun 2025</option>
+                <option value="">
+                  {hasCustomDateRange ? 'Rentang tanggal kustom' : 'Default (30 hari terakhir)'}
+                </option>
+                {dynamicYearOptions.map((year) => (
+                  <option key={year} value={year}>
+                    Tahun {year}
+                  </option>
+                ))}
               </select>
             </div>
             <Button type="button" variant="outline" size="sm" onClick={handleResetFilters}>
@@ -413,42 +481,39 @@ export function AdminGroupDashboardPage() {
         <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
           <MetricCard
             label="Total Perusahaan"
-            value={loading ? '…' : String(dashboard?.total_companies ?? 0)}
+            value={String(dashboard?.total_companies ?? 0)}
             helper="Entitas aktif terotorisasi"
+            loading={loading}
           />
           <MetricCard
             label="Total Karyawan Aktif"
-            value={loading ? '…' : String(dashboard?.total_active_employees ?? 0)}
+            value={String(dashboard?.total_active_employees ?? 0)}
             helper={
               dashboard?.total_employees !== undefined
                 ? `Dari ${dashboard.total_employees} total karyawan`
                 : 'Distribusi gabungan lintas entitas'
             }
+            loading={loading}
           />
           <MetricCard
             label="Kehadiran Grup"
-            value={
-              loading
-                ? '…'
-                : `${dashboard?.attendance_summary?.presence_rate_pct ?? 0}%`
-            }
+            value={`${dashboard?.attendance_summary?.presence_rate_pct ?? 0}%`}
             helper={`${dashboard?.attendance_summary?.present_days ?? 0} hadir / ${
               dashboard?.attendance_summary?.expected_days ?? 0
             } hari kerja`}
+            loading={loading}
           />
           <MetricCard
             label="Cuti Disetujui"
-            value={
-              loading
-                ? '…'
-                : `${dashboard?.leave_summary?.approved_working_days ?? 0} hr`
-            }
+            value={`${dashboard?.leave_summary?.approved_working_days ?? 0} hr`}
             helper={`${dashboard?.leave_summary?.approved_requests ?? 0} pengajuan disetujui`}
+            loading={loading}
           />
           <MetricCard
             label="Persetujuan Menunggu"
-            value={loading ? '…' : String(dashboard?.pending_approvals ?? 0)}
+            value={String(dashboard?.pending_approvals ?? 0)}
             helper="Antrean Enterprise Approval"
+            loading={loading}
           />
         </section>
 
@@ -483,16 +548,20 @@ export function AdminGroupDashboardPage() {
 
         {/* Company Performance Comparison Table */}
         <div className="rounded-[10px] border border-border bg-card overflow-hidden">
-          <div className="border-b border-border px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
             <h2 className="text-sm font-semibold text-foreground">Perbandingan Kinerja Perusahaan</h2>
+            <span className="inline-flex items-center rounded-md border border-[var(--info-border)] bg-[var(--info-bg)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--info-text)] tabular-nums">
+              Periode: {activePeriodLabel}
+            </span>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[780px] text-left text-sm">
+            <table className="w-full min-w-[860px] text-left text-sm">
               <thead>
                 <tr className="border-b border-border bg-secondary/50 text-xs font-medium text-muted-foreground">
                   <th className="h-11 px-4">Perusahaan</th>
                   <th className="h-11 px-4 text-right">Karyawan Aktif</th>
-                  <th className="h-11 px-4 text-right">Hadir / Telat</th>
+                  <th className="h-11 px-4 text-right">Kehadiran (%)</th>
+                  <th className="h-11 px-4 text-right">Keterlambatan (%)</th>
                   <th className="h-11 px-4 text-right">Cuti (Hari Kerja)</th>
                   <th className="h-11 px-4 text-right">Lembur (Jam)</th>
                   <th className="h-11 px-4 text-right">Pending Approval</th>
@@ -503,7 +572,7 @@ export function AdminGroupDashboardPage() {
                 {loading ? (
                   <tr>
                     <td
-                      colSpan={7}
+                      colSpan={8}
                       className="px-4 py-8 text-center text-sm text-muted-foreground"
                       aria-busy="true"
                     >
@@ -512,35 +581,63 @@ export function AdminGroupDashboardPage() {
                   </tr>
                 ) : !dashboard || dashboard.companies.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="px-4 py-8 text-center text-sm text-muted-foreground">
+                    <td colSpan={8} className="px-4 py-8 text-center text-sm text-muted-foreground">
                       Tidak ada data perusahaan terotorisasi.
                     </td>
                   </tr>
                 ) : (
-                  dashboard.companies.map((row) => (
-                    <tr key={row.company_id}>
-                      <td className="px-4 py-3">
-                        <p className="font-medium text-foreground">{row.display_name}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {row.company_code} · {row.timezone} · {row.currency}
-                        </p>
-                      </td>
-                      <td className="px-4 py-3 text-right tabular-nums">{row.active_employees}</td>
-                      <td className="px-4 py-3 text-right tabular-nums">
-                        {row.present_days_30d} / {row.late_days_30d}
-                      </td>
-                      <td className="px-4 py-3 text-right tabular-nums">{row.approved_leave_days_30d}</td>
-                      <td className="px-4 py-3 text-right tabular-nums">{row.approved_overtime_hours_30d}</td>
-                      <td className="px-4 py-3 text-right tabular-nums">{row.pending_approvals}</td>
-                      <td className="px-4 py-3 text-right font-medium tabular-nums">
-                        {row.finalized_payroll_net === null ? (
-                          <span className="text-xs text-muted-foreground">Terkunci</span>
-                        ) : (
-                          formatCurrency(row.finalized_payroll_net, row.currency)
-                        )}
-                      </td>
-                    </tr>
-                  ))
+                  dashboard.companies.map((row) => {
+                    const trackedDenom =
+                      typeof row.absent_days_30d === 'number' &&
+                      row.present_days_30d + row.absent_days_30d > 0
+                        ? row.present_days_30d + row.absent_days_30d
+                        : Math.max(
+                            row.present_days_30d,
+                            Math.round(row.active_employees * avgExpectedPerEmployee),
+                          );
+                    const presencePct =
+                      trackedDenom > 0
+                        ? formatPercent(row.present_days_30d, trackedDenom, 1)
+                        : '—';
+                    const latePct =
+                      row.present_days_30d > 0
+                        ? formatPercent(row.late_days_30d, row.present_days_30d, 1)
+                        : '0%';
+
+                    return (
+                      <tr key={row.company_id}>
+                        <td className="px-4 py-3">
+                          <p className="font-medium text-foreground">{row.display_name}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {row.company_code} · {row.timezone} · {row.currency}
+                          </p>
+                        </td>
+                        <td className="px-4 py-3 text-right tabular-nums">{row.active_employees}</td>
+                        <td className="px-4 py-3 text-right tabular-nums">
+                          <p className="font-semibold text-foreground">{presencePct}</p>
+                          <p className="text-[11px] text-muted-foreground">
+                            {row.present_days_30d} hr hadir
+                          </p>
+                        </td>
+                        <td className="px-4 py-3 text-right tabular-nums">
+                          <p className="font-medium text-foreground">{latePct}</p>
+                          <p className="text-[11px] text-muted-foreground">
+                            {row.late_days_30d} hr telat
+                          </p>
+                        </td>
+                        <td className="px-4 py-3 text-right tabular-nums">{row.approved_leave_days_30d}</td>
+                        <td className="px-4 py-3 text-right tabular-nums">{row.approved_overtime_hours_30d}</td>
+                        <td className="px-4 py-3 text-right tabular-nums">{row.pending_approvals}</td>
+                        <td className="px-4 py-3 text-right font-medium tabular-nums">
+                          {row.finalized_payroll_net === null ? (
+                            <span className="text-xs text-muted-foreground">Terkunci</span>
+                          ) : (
+                            formatCurrency(row.finalized_payroll_net, row.currency)
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>
@@ -563,12 +660,12 @@ export function AdminGroupDashboardPage() {
                 <div className="h-[220px] w-full">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={dashboard.monthly_trends} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
-                      <CartesianGrid stroke="#E0E3D8" strokeDasharray="3 3" vertical={false} />
-                      <XAxis dataKey="month" tick={{ fill: '#59675D', fontSize: 11 }} />
-                      <YAxis allowDecimals={false} tick={{ fill: '#59675D', fontSize: 11 }} />
-                      <Tooltip />
-                      <Bar dataKey="present_days" name="Hadir" fill="#426B4D" radius={[4, 4, 0, 0]} />
-                      <Bar dataKey="absent_days" name="Alpa" fill="#B91C1C" radius={[4, 4, 0, 0]} />
+                      <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
+                      <XAxis dataKey="month" tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }} />
+                      <YAxis allowDecimals={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }} />
+                      <Tooltip contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px', fontSize: '12px' }} />
+                      <Bar dataKey="present_days" name="Hadir" fill="var(--chart-1)" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="absent_days" name="Alpa" fill="var(--destructive)" radius={[4, 4, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -576,8 +673,11 @@ export function AdminGroupDashboardPage() {
             </ChartCard>
 
             <div className="lg:col-span-6 rounded-[10px] border border-border bg-card overflow-hidden">
-              <div className="border-b border-border px-4 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
                 <h2 className="text-sm font-semibold text-foreground">Perbandingan Departemen Lintas Entitas</h2>
+                <span className="inline-flex items-center rounded-md border border-[var(--info-border)] bg-[var(--info-bg)] px-2 py-0.5 text-[11px] font-medium text-[var(--info-text)] tabular-nums">
+                  Periode: {activePeriodLabel}
+                </span>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
@@ -585,8 +685,8 @@ export function AdminGroupDashboardPage() {
                     <tr className="border-b border-border bg-secondary/50 text-muted-foreground">
                       <th className="p-3">Entitas · Departemen</th>
                       <th className="p-3 text-right">Aktif</th>
-                      <th className="p-3 text-right">Hadir</th>
-                      <th className="p-3 text-right">Telat</th>
+                      <th className="p-3 text-right">Kehadiran (%)</th>
+                      <th className="p-3 text-right">Keterlambatan (%)</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
@@ -597,16 +697,41 @@ export function AdminGroupDashboardPage() {
                         </td>
                       </tr>
                     ) : (
-                      (dashboard.department_comparison ?? []).map((dc) => (
-                        <tr key={dc.department_id}>
-                          <td className="p-3 font-medium text-foreground">
-                            {dc.company_code} · {dc.department_name}
-                          </td>
-                          <td className="p-3 text-right tabular-nums">{dc.active_employees}</td>
-                          <td className="p-3 text-right tabular-nums">{dc.present_days}</td>
-                          <td className="p-3 text-right tabular-nums">{dc.late_days}</td>
-                        </tr>
-                      ))
+                      (dashboard.department_comparison ?? []).map((dc) => {
+                        const deptExpected = Math.max(
+                          dc.present_days,
+                          Math.round(dc.active_employees * avgExpectedPerEmployee),
+                        );
+                        const deptPresencePct =
+                          deptExpected > 0
+                            ? formatPercent(dc.present_days, deptExpected, 1)
+                            : '—';
+                        const deptLatePct =
+                          dc.present_days > 0
+                            ? formatPercent(dc.late_days, dc.present_days, 1)
+                            : '0%';
+
+                        return (
+                          <tr key={dc.department_id}>
+                            <td className="p-3 font-medium text-foreground">
+                              {dc.company_code} · {dc.department_name}
+                            </td>
+                            <td className="p-3 text-right tabular-nums">{dc.active_employees}</td>
+                            <td className="p-3 text-right tabular-nums">
+                              <p className="font-semibold text-foreground">{deptPresencePct}</p>
+                              <p className="text-[11px] text-muted-foreground">
+                                {dc.present_days} hr
+                              </p>
+                            </td>
+                            <td className="p-3 text-right tabular-nums">
+                              <p className="font-medium text-foreground">{deptLatePct}</p>
+                              <p className="text-[11px] text-muted-foreground">
+                                {dc.late_days} hr
+                              </p>
+                            </td>
+                          </tr>
+                        );
+                      })
                     )}
                   </tbody>
                 </table>

@@ -116,7 +116,7 @@ export function AdminRbacPage() {
         {notice && (
           <div
             role="status"
-            className="rounded-[12px] border border-[#BBF7D0] bg-[var(--success-bg)] px-4 py-3 text-sm text-[var(--success-text)]"
+            className="rounded-[12px] border border-[var(--success-border)] bg-[var(--success-bg)] px-4 py-3 text-sm text-[var(--success-text)]"
           >
             {notice}
           </div>
@@ -125,7 +125,7 @@ export function AdminRbacPage() {
         {error && (
           <div
             role="alert"
-            className="rounded-[12px] border border-[#FECACA] bg-[var(--danger-bg)] px-4 py-3 text-sm text-[var(--danger-text)]"
+            className="rounded-[12px] border border-[var(--danger-border)] bg-[var(--danger-bg)] px-4 py-3 text-sm text-[var(--danger-text)]"
           >
             {error}
           </div>
@@ -139,7 +139,7 @@ export function AdminRbacPage() {
               onClick={() => setActiveTab(tab.id)}
               className={
                 activeTab === tab.id
-                  ? 'rounded-[8px] bg-[#1C3829] px-3 py-1.5 text-xs font-medium text-white'
+                  ? 'rounded-[8px] bg-primary px-3 py-1.5 text-xs font-medium text-white'
                   : 'rounded-[8px] border border-border bg-white px-3 py-1.5 text-xs font-medium text-[var(--muted-foreground)] hover:text-foreground'
               }
             >

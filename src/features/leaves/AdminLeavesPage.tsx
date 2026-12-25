@@ -260,7 +260,7 @@ export function AdminLeavesPage() {
         {errorMsg ? (
           <div
             role="alert"
-            className="flex items-center justify-between rounded-lg border border-[#FECACA] bg-[var(--danger-bg)] px-4 py-3 text-sm text-[var(--danger-text)]"
+            className="flex items-center justify-between rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-4 py-3 text-sm text-[var(--danger-text)]"
           >
             <span>{errorMsg}</span>
             <Button variant="outline" size="sm" onClick={() => void loadLeaves()}>
@@ -493,7 +493,7 @@ export function AdminLeavesPage() {
               {selected.status === 'pending' && selected.approval_stage === 'hr' ? (
                 <div className="space-y-3 border-t border-border pt-4">
                   {selected.leave_type === 'annual_leave' && !selected.policy_id ? (
-                    <div className="rounded-lg border border-[#FDE68A] bg-[var(--warning-bg)] p-3 text-xs text-[var(--warning-text)]">
+                    <div className="rounded-lg border border-[var(--warning-border)] bg-[var(--warning-bg)] p-3 text-xs text-[var(--warning-text)]">
                       Pengajuan legacy ini belum memiliki snapshot kebijakan cuti. Kaitkan
                       penugasan kebijakan historis melalui menu{' '}
                       <strong className="underline">Kebijakan Cuti → Resolusi Legacy</strong>{' '}
@@ -508,7 +508,7 @@ export function AdminLeavesPage() {
                   {reviewError ? (
                     <div
                       role="alert"
-                      className="rounded-lg border border-[#FECACA] bg-[var(--danger-bg)] px-3 py-2 text-xs text-[var(--danger-text)]"
+                      className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3 py-2 text-xs text-[var(--danger-text)]"
                     >
                       {reviewError}
                     </div>
@@ -560,14 +560,14 @@ export function AdminLeavesPage() {
                   {reviewError ? (
                     <div
                       role="alert"
-                      className="rounded-lg border border-[#FECACA] bg-[var(--danger-bg)] px-3 py-2 text-xs text-[var(--danger-text)]"
+                      className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3 py-2 text-xs text-[var(--danger-text)]"
                     >
                       {reviewError}
                     </div>
                   ) : null}
                   {canManageLeave && canEscalateSelected ? (
                     confirmEscalate ? (
-                      <div className="rounded-lg border border-[#FDE68A] bg-[var(--warning-bg)] p-3 space-y-2 text-xs">
+                      <div className="rounded-lg border border-[var(--warning-border)] bg-[var(--warning-bg)] p-3 space-y-2 text-xs">
                         <p className="font-medium text-[var(--warning-text)]">
                           Konfirmasi eskalasi ke HR? Pengajuan akan dipindahkan ke antrean Menunggu HR.
                         </p>

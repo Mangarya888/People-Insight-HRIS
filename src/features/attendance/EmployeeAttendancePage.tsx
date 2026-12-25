@@ -299,7 +299,7 @@ export function EmployeeAttendancePage() {
                 kantor di Pengaturan.
               </div>
             ) : !todayRecord && todaySchedule?.is_day_off ? (
-              <div className="rounded-[10px] border border-[#CBD5E1] bg-[var(--info-bg)] p-5 space-y-2 text-sm text-[var(--info-text)]">
+              <div className="rounded-[10px] border border-[var(--info-border)] bg-[var(--info-bg)] p-5 space-y-2 text-sm text-[var(--info-text)]">
                 <p className="font-semibold">Hari ini merupakan jadwal libur (Day Off)</p>
                 <p className="text-xs">
                   Sesuai jadwal shift tanggal <strong>{formatDateID(todayIso)}</strong>, Anda sedang
@@ -307,7 +307,7 @@ export function EmployeeAttendancePage() {
                 </p>
               </div>
             ) : !todayRecord && todayApprovedLeave ? (
-              <div className="rounded-[10px] border border-[#CBD5E1] bg-[var(--info-bg)] p-5 space-y-2 text-sm text-[var(--info-text)]">
+              <div className="rounded-[10px] border border-[var(--info-border)] bg-[var(--info-bg)] p-5 space-y-2 text-sm text-[var(--info-text)]">
                 <p className="font-semibold">Absensi tidak tersedia hari ini</p>
                 <p className="text-xs">
                   Anda memiliki pengajuan izin yang sudah disetujui untuk tanggal{' '}
@@ -319,7 +319,7 @@ export function EmployeeAttendancePage() {
               </div>
             ) : attendanceMode === 'completed' || phase === 'done' ? (
               <section className="rounded-[10px] border border-border bg-card p-5 space-y-4">
-                <div className="flex items-start gap-2.5 rounded-lg border border-[#BBF7D0] bg-[var(--success-bg)] p-4 text-[var(--success-text)]">
+                <div className="flex items-start gap-2.5 rounded-lg border border-[var(--success-border)] bg-[var(--success-bg)] p-4 text-[var(--success-text)]">
                   <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
                   <div>
                     <p className="text-sm font-semibold">
@@ -368,7 +368,7 @@ export function EmployeeAttendancePage() {
                 {errorMsg ? (
                   <div
                     role="alert"
-                    className="flex items-start gap-2 rounded-lg border border-[#FECACA] bg-[var(--danger-bg)] p-3 text-xs text-[var(--danger-text)]"
+                    className="flex items-start gap-2 rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] p-3 text-xs text-[var(--danger-text)]"
                   >
                     <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                     <span>{errorMsg}</span>
@@ -389,7 +389,7 @@ export function EmployeeAttendancePage() {
 
                 {phase === 'location_ready' && position && distanceM !== null ? (
                   <div className="space-y-3">
-                    <div className="rounded-lg border border-[#BBF7D0] bg-[var(--success-bg)] p-3.5 text-xs text-[var(--success-text)]">
+                    <div className="rounded-lg border border-[var(--success-border)] bg-[var(--success-bg)] p-3.5 text-xs text-[var(--success-text)]">
                       <p className="font-medium">Lokasi memenuhi syarat absensi</p>
                       <p className="mt-1 tabular-nums">
                         Estimasi jarak: {Math.round(distanceM)} m / {office.radius_m} m · Akurasi

@@ -6,6 +6,7 @@ import { PageHeader } from '@/components/common/PageHeader';
 import { StatusChip, type StatusTone } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Modal } from '@/components/ui/modal';
 import { useAuth } from '@/features/auth/useAuth';
 import {
   departmentSchema,
@@ -684,34 +685,21 @@ export function AdminEmployeesPage() {
         )}
 
         {/* Detail Drawer */}
-        {selectedEmployee ? (
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={`Detail ${selectedEmployee.full_name}`}
-            className="fixed inset-0 z-50 flex justify-end bg-black/40"
-          >
-            <div className="h-full w-full max-w-md overflow-y-auto bg-card p-6 shadow-lg">
-              <div className="flex items-start justify-between border-b border-border pb-4">
-                <div>
-                  <h2 className="text-lg font-semibold text-foreground">
-                    {selectedEmployee.full_name}
-                  </h2>
-                  <p className="text-xs text-muted-foreground">
-                    {selectedEmployee.employee_code} · {selectedEmployee.position}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setSelectedEmployee(null)}
-                  className="rounded-lg p-2 text-muted-foreground hover:bg-secondary"
-                  aria-label="Tutup detail karyawan"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-
-              <dl className="mt-5 space-y-3 text-sm">
+        <Modal
+          open={Boolean(selectedEmployee)}
+          onClose={() => setSelectedEmployee(null)}
+          variant="drawer"
+          title={selectedEmployee?.full_name ?? 'Detail karyawan'}
+          subtitle={
+            selectedEmployee
+              ? `${selectedEmployee.employee_code} · ${selectedEmployee.position}`
+              : undefined
+          }
+          closeButtonLabel="Tutup detail karyawan"
+        >
+          {selectedEmployee ? (
+            <div>
+              <dl className="space-y-3 text-sm">
                 <div className="flex justify-between gap-4 border-b border-border pb-2">
                   <dt className="text-muted-foreground">Departemen</dt>
                   <dd className="font-medium text-right">{selectedEmployee.department?.name ?? '—'}</dd>
@@ -920,318 +908,286 @@ export function AdminEmployeesPage() {
                 </div>
               ) : null}
             </div>
-          </div>
-        ) : null}
+          ) : null}
+        </Modal>
 
         {/* Create/Edit Employee Modal */}
-        {employeeModalOpen ? (
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={editingEmployee ? 'Edit karyawan' : 'Tambah karyawan'}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-          >
-            <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl border border-border bg-card p-6 shadow-lg">
-              <div className="flex items-center justify-between border-b border-border pb-3">
-                <h2 className="text-lg font-semibold text-foreground">
-                  {editingEmployee ? 'Edit karyawan' : 'Tambah karyawan'}
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => setEmployeeModalOpen(false)}
-                  className="rounded-lg p-1.5 text-muted-foreground hover:bg-secondary"
-                  aria-label="Tutup form karyawan"
-                >
-                  <X className="h-4 w-4" />
-                </button>
+        <Modal
+          open={employeeModalOpen}
+          onClose={() => setEmployeeModalOpen(false)}
+          title={editingEmployee ? 'Edit karyawan' : 'Tambah karyawan'}
+          size="lg"
+          closeButtonLabel="Tutup form karyawan"
+        >
+          <form onSubmit={handleSaveEmployee} className="space-y-4">
+            {formError ? (
+              <div
+                role="alert"
+                className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3 py-2 text-xs text-[var(--danger-text)]"
+              >
+                {formError}
               </div>
+            ) : null}
 
-              <form onSubmit={handleSaveEmployee} className="mt-4 space-y-4">
-                {formError ? (
-                  <div
-                    role="alert"
-                    className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3 py-2 text-xs text-[var(--danger-text)]"
-                  >
-                    {formError}
-                  </div>
-                ) : null}
-
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div className="space-y-1">
-                    <label htmlFor="emp-code" className="text-xs font-medium text-foreground">
-                      Kode karyawan *
-                    </label>
-                    <Input
-                      id="emp-code"
-                      value={empCode}
-                      onChange={(e) => setEmpCode(e.target.value)}
-                      placeholder="PI-001"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label htmlFor="emp-type" className="text-xs font-medium text-foreground">
-                      Jenis kepegawaian *
-                    </label>
-                    <select
-                      id="emp-type"
-                      value={empType}
-                      onChange={(e) => setEmpType(e.target.value as EmploymentType)}
-                      className="min-h-[40px] w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"
-                    >
-                      <option value="permanent">Tetap</option>
-                      <option value="contract">Kontrak</option>
-                      <option value="intern">Magang</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div className="space-y-1">
-                  <label htmlFor="emp-name" className="text-xs font-medium text-foreground">
-                    Nama lengkap *
-                  </label>
-                  <Input
-                    id="emp-name"
-                    value={empName}
-                    onChange={(e) => setEmpName(e.target.value)}
-                    placeholder="Nama sintetis karyawan"
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div className="space-y-1">
-                    <label htmlFor="emp-dept" className="text-xs font-medium text-foreground">
-                      Departemen *
-                    </label>
-                    <select
-                      id="emp-dept"
-                      value={empDeptId}
-                      onChange={(e) => setEmpDeptId(e.target.value)}
-                      className="min-h-[40px] w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"
-                    >
-                      <option value="">Pilih departemen</option>
-                      {departments.map((d) => (
-                        <option key={d.id} value={d.id} disabled={!d.is_active && d.id !== empDeptId}>
-                          {d.name} {!d.is_active ? '(Nonaktif)' : ''}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="space-y-1">
-                    <label htmlFor="emp-pos" className="text-xs font-medium text-foreground">
-                      Jabatan *
-                    </label>
-                    <Input
-                      id="emp-pos"
-                      value={empPos}
-                      onChange={(e) => setEmpPos(e.target.value)}
-                      placeholder="Software Engineer"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div className="space-y-1">
-                    <label htmlFor="emp-hire" className="text-xs font-medium text-foreground">
-                      Tanggal bergabung *
-                    </label>
-                    <Input
-                      id="emp-hire"
-                      type="date"
-                      value={empHireDate}
-                      onChange={(e) => setEmpHireDate(e.target.value)}
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label htmlFor="emp-end" className="text-xs font-medium text-foreground">
-                      Tanggal selesai (opsional)
-                    </label>
-                    <Input
-                      id="emp-end"
-                      type="date"
-                      value={empEndDate}
-                      onChange={(e) => setEmpEndDate(e.target.value)}
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-1">
-                  <label htmlFor="emp-profile" className="text-xs font-medium text-foreground">
-                    Tautkan akun Auth terprovision (opsional)
-                  </label>
-                  <select
-                    id="emp-profile"
-                    value={empProfileId}
-                    onChange={(e) => setEmpProfileId(e.target.value)}
-                    className="min-h-[40px] w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"
-                  >
-                    <option value="">Belum ditautkan</option>
-                    {availableProfiles.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        Profile {p.id.slice(0, 8)}… ({p.role})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="space-y-1">
-                  <label htmlFor="emp-manager" className="text-xs font-medium text-foreground">
-                    Atasan langsung (opsional)
-                  </label>
-                  <select
-                    id="emp-manager"
-                    value={empManagerId}
-                    onChange={(e) => setEmpManagerId(e.target.value)}
-                    className="min-h-[40px] w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"
-                  >
-                    <option value="">Tanpa atasan langsung (langsung ke HR)</option>
-                    {availableManagers.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.employee_code} · {m.full_name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="flex justify-end gap-2 border-t border-border pt-4">
-                  <Button
-                    variant="outline"
-                    onClick={() => setEmployeeModalOpen(false)}
-                    disabled={submitting}
-                  >
-                    Batal
-                  </Button>
-                  <Button type="submit" disabled={submitting}>
-                    {submitting ? 'Menyimpan…' : 'Simpan'}
-                  </Button>
-                </div>
-              </form>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <label htmlFor="emp-code" className="text-xs font-medium text-foreground">
+                  Kode karyawan *
+                </label>
+                <Input
+                  id="emp-code"
+                  value={empCode}
+                  onChange={(e) => setEmpCode(e.target.value)}
+                  placeholder="PI-001"
+                />
+              </div>
+              <div className="space-y-1">
+                <label htmlFor="emp-type" className="text-xs font-medium text-foreground">
+                  Jenis kepegawaian *
+                </label>
+                <select
+                  id="emp-type"
+                  value={empType}
+                  onChange={(e) => setEmpType(e.target.value as EmploymentType)}
+                  className="min-h-[40px] w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"
+                >
+                  <option value="permanent">Tetap</option>
+                  <option value="contract">Kontrak</option>
+                  <option value="intern">Magang</option>
+                </select>
+              </div>
             </div>
-          </div>
-        ) : null}
+
+            <div className="space-y-1">
+              <label htmlFor="emp-name" className="text-xs font-medium text-foreground">
+                Nama lengkap *
+              </label>
+              <Input
+                id="emp-name"
+                value={empName}
+                onChange={(e) => setEmpName(e.target.value)}
+                placeholder="Nama sintetis karyawan"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <label htmlFor="emp-dept" className="text-xs font-medium text-foreground">
+                  Departemen *
+                </label>
+                <select
+                  id="emp-dept"
+                  value={empDeptId}
+                  onChange={(e) => setEmpDeptId(e.target.value)}
+                  className="min-h-[40px] w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"
+                >
+                  <option value="">Pilih departemen</option>
+                  {departments.map((d) => (
+                    <option key={d.id} value={d.id} disabled={!d.is_active && d.id !== empDeptId}>
+                      {d.name} {!d.is_active ? '(Nonaktif)' : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-1">
+                <label htmlFor="emp-pos" className="text-xs font-medium text-foreground">
+                  Jabatan *
+                </label>
+                <Input
+                  id="emp-pos"
+                  value={empPos}
+                  onChange={(e) => setEmpPos(e.target.value)}
+                  placeholder="Software Engineer"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <label htmlFor="emp-hire" className="text-xs font-medium text-foreground">
+                  Tanggal bergabung *
+                </label>
+                <Input
+                  id="emp-hire"
+                  type="date"
+                  value={empHireDate}
+                  onChange={(e) => setEmpHireDate(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1">
+                <label htmlFor="emp-end" className="text-xs font-medium text-foreground">
+                  Tanggal selesai (opsional)
+                </label>
+                <Input
+                  id="emp-end"
+                  type="date"
+                  value={empEndDate}
+                  onChange={(e) => setEmpEndDate(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <label htmlFor="emp-profile" className="text-xs font-medium text-foreground">
+                Tautkan akun Auth terprovision (opsional)
+              </label>
+              <select
+                id="emp-profile"
+                value={empProfileId}
+                onChange={(e) => setEmpProfileId(e.target.value)}
+                className="min-h-[40px] w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"
+              >
+                <option value="">Belum ditautkan</option>
+                {availableProfiles.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    Profile {p.id.slice(0, 8)}… ({p.role})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-1">
+              <label htmlFor="emp-manager" className="text-xs font-medium text-foreground">
+                Atasan langsung (opsional)
+              </label>
+              <select
+                id="emp-manager"
+                value={empManagerId}
+                onChange={(e) => setEmpManagerId(e.target.value)}
+                className="min-h-[40px] w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"
+              >
+                <option value="">Tanpa atasan langsung (langsung ke HR)</option>
+                {availableManagers.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.employee_code} · {m.full_name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex justify-end gap-2 border-t border-border pt-4">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setEmployeeModalOpen(false)}
+                disabled={submitting}
+              >
+                Batal
+              </Button>
+              <Button type="submit" disabled={submitting}>
+                {submitting ? 'Menyimpan…' : 'Simpan'}
+              </Button>
+            </div>
+          </form>
+        </Modal>
 
         {/* Deactivate Employee Confirm Dialog */}
-        {deactivatingEmployee ? (
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Konfirmasi nonaktifkan karyawan"
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-          >
-            <div className="w-full max-w-md rounded-xl border border-border bg-card p-6 shadow-lg">
-              <h2 className="text-lg font-semibold text-foreground">
-                Nonaktifkan {deactivatingEmployee.full_name}?
-              </h2>
-              <p className="mt-2 text-sm text-muted-foreground">
-                Akses bisnis karyawan akan langsung dihentikan dan tanggal selesai diisi tanggal hari
-                ini ({activeTimezone}). Catatan absensi, izin, dokumen, dan payroll historis tetap
-                dipertahankan.
-              </p>
-              {formError ? (
-                <p className="mt-2 text-xs text-[var(--danger-text)]">{formError}</p>
-              ) : null}
-              <div className="mt-5 flex justify-end gap-2">
-                <Button
-                  variant="outline"
-                  onClick={() => setDeactivatingEmployee(null)}
-                  disabled={submitting}
-                >
-                  Batal
-                </Button>
-                <Button
-                  variant="destructive"
-                  onClick={() => void handleConfirmDeactivate()}
-                  disabled={submitting}
-                >
-                  {submitting ? 'Memproses…' : 'Ya, nonaktifkan'}
-                </Button>
-              </div>
-            </div>
+        <Modal
+          open={Boolean(deactivatingEmployee)}
+          onClose={() => setDeactivatingEmployee(null)}
+          title={
+            deactivatingEmployee
+              ? `Nonaktifkan ${deactivatingEmployee.full_name}?`
+              : 'Nonaktifkan karyawan'
+          }
+          size="md"
+          closeButtonLabel="Tutup konfirmasi nonaktifkan karyawan"
+        >
+          <p className="text-sm text-muted-foreground">
+            Akses bisnis karyawan akan langsung dihentikan dan tanggal selesai diisi tanggal hari
+            ini ({activeTimezone}). Catatan absensi, izin, dokumen, dan payroll historis tetap
+            dipertahankan.
+          </p>
+          {formError ? (
+            <p className="mt-2 text-xs text-[var(--danger-text)]">{formError}</p>
+          ) : null}
+          <div className="mt-5 flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setDeactivatingEmployee(null)}
+              disabled={submitting}
+            >
+              Batal
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={() => void handleConfirmDeactivate()}
+              disabled={submitting}
+            >
+              {submitting ? 'Memproses…' : 'Ya, nonaktifkan'}
+            </Button>
           </div>
-        ) : null}
+        </Modal>
 
         {/* Create/Edit Department Modal */}
-        {deptModalOpen ? (
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={editingDepartment ? 'Edit departemen' : 'Tambah departemen'}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-          >
-            <div className="w-full max-w-md rounded-xl border border-border bg-card p-6 shadow-lg">
-              <div className="flex items-center justify-between border-b border-border pb-3">
-                <h2 className="text-lg font-semibold text-foreground">
-                  {editingDepartment ? 'Edit departemen' : 'Tambah departemen'}
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => setDeptModalOpen(false)}
-                  className="rounded-lg p-1.5 text-muted-foreground hover:bg-secondary"
-                  aria-label="Tutup form departemen"
-                >
-                  <X className="h-4 w-4" />
-                </button>
+        <Modal
+          open={deptModalOpen}
+          onClose={() => setDeptModalOpen(false)}
+          title={editingDepartment ? 'Edit departemen' : 'Tambah departemen'}
+          size="md"
+          closeButtonLabel="Tutup form departemen"
+        >
+          <form onSubmit={handleSaveDepartment} className="space-y-4">
+            {formError ? (
+              <div
+                role="alert"
+                className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3 py-2 text-xs text-[var(--danger-text)]"
+              >
+                {formError}
               </div>
+            ) : null}
 
-              <form onSubmit={handleSaveDepartment} className="mt-4 space-y-4">
-                {formError ? (
-                  <div
-                    role="alert"
-                    className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3 py-2 text-xs text-[var(--danger-text)]"
-                  >
-                    {formError}
-                  </div>
-                ) : null}
-
-                <div className="space-y-1">
-                  <label htmlFor="dept-code" className="text-xs font-medium text-foreground">
-                    Kode departemen *
-                  </label>
-                  <Input
-                    id="dept-code"
-                    value={deptCode}
-                    onChange={(e) => setDeptCode(e.target.value)}
-                    placeholder="ENG"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <label htmlFor="dept-name" className="text-xs font-medium text-foreground">
-                    Nama departemen *
-                  </label>
-                  <Input
-                    id="dept-name"
-                    value={deptName}
-                    onChange={(e) => setDeptName(e.target.value)}
-                    placeholder="Teknologi Informasi"
-                  />
-                </div>
-
-                <label className="flex items-center gap-2 text-sm text-foreground">
-                  <input
-                    type="checkbox"
-                    checked={deptActive}
-                    onChange={(e) => setDeptActive(e.target.checked)}
-                    className="h-4 w-4 rounded border-input"
-                  />
-                  <span>Departemen aktif</span>
-                </label>
-
-                <div className="flex justify-end gap-2 border-t border-border pt-4">
-                  <Button
-                    variant="outline"
-                    onClick={() => setDeptModalOpen(false)}
-                    disabled={submitting}
-                  >
-                    Batal
-                  </Button>
-                  <Button type="submit" disabled={submitting}>
-                    {submitting ? 'Menyimpan…' : 'Simpan'}
-                  </Button>
-                </div>
-              </form>
+            <div className="space-y-1">
+              <label htmlFor="dept-code" className="text-xs font-medium text-foreground">
+                Kode departemen *
+              </label>
+              <Input
+                id="dept-code"
+                value={deptCode}
+                onChange={(e) => setDeptCode(e.target.value)}
+                placeholder="ENG"
+              />
             </div>
-          </div>
-        ) : null}
+
+            <div className="space-y-1">
+              <label htmlFor="dept-name" className="text-xs font-medium text-foreground">
+                Nama departemen *
+              </label>
+              <Input
+                id="dept-name"
+                value={deptName}
+                onChange={(e) => setDeptName(e.target.value)}
+                placeholder="Teknologi Informasi"
+              />
+            </div>
+
+            <label className="flex items-center gap-2 text-sm text-foreground">
+              <input
+                type="checkbox"
+                checked={deptActive}
+                onChange={(e) => setDeptActive(e.target.checked)}
+                className="h-4 w-4 rounded border-input"
+              />
+              <span>Departemen aktif</span>
+            </label>
+
+            <div className="flex justify-end gap-2 border-t border-border pt-4">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setDeptModalOpen(false)}
+                disabled={submitting}
+              >
+                Batal
+              </Button>
+              <Button type="submit" disabled={submitting}>
+                {submitting ? 'Menyimpan…' : 'Simpan'}
+              </Button>
+            </div>
+          </form>
+        </Modal>
       </div>
     </AppShell>
   );

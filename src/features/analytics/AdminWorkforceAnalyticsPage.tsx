@@ -197,7 +197,7 @@ export function AdminWorkforceAnalyticsPage() {
         {error && (
           <div
             role="alert"
-            className="rounded-[12px] border border-[#FECACA] bg-[var(--danger-bg)] px-4 py-3 text-sm text-[var(--danger-text)]"
+            className="rounded-[12px] border border-[var(--danger-border)] bg-[var(--danger-bg)] px-4 py-3 text-sm text-[var(--danger-text)]"
           >
             {error}
           </div>
@@ -227,8 +227,8 @@ export function AdminWorkforceAnalyticsPage() {
                   onClick={() => setActiveTab(tab.id)}
                   className={
                     activeTab === tab.id
-                      ? 'rounded-[8px] bg-[#1C3829] px-3 py-1.5 text-xs font-medium text-white'
-                      : 'rounded-[8px] border border-border bg-white px-3 py-1.5 text-xs font-medium text-[var(--muted-foreground)] hover:text-foreground'
+                      ? 'rounded-[8px] bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground'
+                      : 'rounded-[8px] border border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground'
                   }
                 >
                   {tab.label}

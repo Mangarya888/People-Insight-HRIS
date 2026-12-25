@@ -47,7 +47,7 @@ function DepartmentTreeNodes({
         nextVisited.add(dept.id);
 
         return (
-          <li key={dept.id} className="rounded-[8px] border border-border bg-[#F7F6F0]/60 p-3">
+          <li key={dept.id} className="rounded-[8px] border border-border bg-secondary/50 p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <span className="font-mono text-xs text-[var(--muted-foreground)]">
