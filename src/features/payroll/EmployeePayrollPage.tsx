@@ -1,5 +1,6 @@
 import * as React from 'react';
-import { Calculator, Download, Eye, ShieldCheck, X } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Calculator, Download, Eye, ShieldCheck, UserX, Wallet, X } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { PageHeader } from '@/components/common/PageHeader';
 import { StatusChip } from '@/components/common/StatusChip';
@@ -10,11 +11,13 @@ import {
   createPayslipPdfPreviewUrl,
   downloadPayslipPdf,
 } from '@/features/payroll/payslipPdf';
+import { mapFriendlyError } from '@/lib/friendlyErrors';
 import { formatCurrency, formatDateID } from '@/lib/format';
 import type { EmployeePayslip, PayrollStatutoryBreakdown } from '@/types/domain';
 
 export function EmployeePayrollPage() {
-  const { companies, activeCompanyId } = useAuth();
+  const { context, companies, activeCompanyId } = useAuth();
+  const isUnlinkedEmployee = Boolean(context && !context.employee_id);
   const activeCompany = (companies ?? []).find((c) => c.id === activeCompanyId) ?? null;
   const activeCurrency = activeCompany?.currency ?? 'IDR';
   const activeTimezone = activeCompany?.timezone ?? 'Asia/Makassar';
@@ -31,6 +34,14 @@ export function EmployeePayrollPage() {
     async function load() {
       setLoading(true);
       setErrorMsg(null);
+      if (isUnlinkedEmployee) {
+        if (active) {
+          setSlips([]);
+          setSelected(null);
+          setLoading(false);
+        }
+        return;
+      }
       try {
         const data = await payrollService.getMyPayslips();
         if (active) {
@@ -39,7 +50,7 @@ export function EmployeePayrollPage() {
         }
       } catch (err) {
         if (active) {
-          setErrorMsg(err instanceof Error ? err.message : 'Gagal memuat slip gaji.');
+          setErrorMsg(mapFriendlyError(err, 'Gagal memuat slip gaji.'));
         }
       } finally {
         if (active) setLoading(false);
@@ -49,7 +60,7 @@ export function EmployeePayrollPage() {
     return () => {
       active = false;
     };
-  }, [activeCompanyId]);
+  }, [activeCompanyId, isUnlinkedEmployee]);
 
   React.useEffect(() => {
     let active = true;
@@ -149,10 +160,43 @@ export function EmployeePayrollPage() {
           >
             Memuat daftar slip gaji…
           </div>
+        ) : isUnlinkedEmployee ? (
+          <section className="rounded-[10px] border border-border bg-card p-8 text-center space-y-3">
+            <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-accent text-primary">
+              <UserX className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <div className="space-y-1 max-w-md mx-auto">
+              <h2 className="text-base font-semibold text-foreground">
+                Akun Anda belum tertaut ke data master karyawan. Hubungi HR.
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                Slip gaji akan muncul di halaman ini setelah akun Anda ditautkan ke profil karyawan
+                aktif dan HR memfinalisasi periode payroll bulanan.
+              </p>
+            </div>
+            <div>
+              <Link to="/employee/dashboard">
+                <Button variant="outline" size="sm">
+                  Kembali ke Beranda
+                </Button>
+              </Link>
+            </div>
+          </section>
         ) : slips.length === 0 ? (
-          <div className="rounded-[10px] border border-border bg-card p-8 text-center text-sm text-muted-foreground">
-            Slip gaji belum tersedia. Slip akan muncul setelah HR memfinalisasi periode payroll.
-          </div>
+          <section className="rounded-[10px] border border-border bg-card p-8 text-center space-y-3">
+            <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-accent text-primary">
+              <Wallet className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <div className="space-y-1 max-w-md mx-auto">
+              <h2 className="text-base font-semibold text-foreground">
+                Slip gaji belum tersedia
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                Slip akan otomatis muncul di sini setelah tim HR memfinalisasi periode payroll untuk
+                entitas aktif Anda.
+              </p>
+            </div>
+          </section>
         ) : (
           <div className="space-y-4">
             <div className="flex flex-wrap gap-2">

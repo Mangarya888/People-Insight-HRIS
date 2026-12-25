@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Calculator, Download, Eye, Lock, Search, Send, X } from 'lucide-react';
+import { Calculator, CheckCircle2, Download, Eye, Info, Lock, Search, Send, Wallet, X } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { MetricCard } from '@/components/common/MetricCard';
 import { PageHeader } from '@/components/common/PageHeader';
@@ -23,6 +23,7 @@ import {
   downloadPayslipPdf,
 } from '@/features/payroll/payslipPdf';
 import { usePermission } from '@/features/rbac/usePermission';
+import { mapFriendlyError } from '@/lib/friendlyErrors';
 import { formatCurrency, formatDateID } from '@/lib/format';
 import type {
   ApprovalStepDecisionRow,
@@ -276,7 +277,7 @@ export function AdminPayrollPage() {
         setErrorMsg(errors[0]);
       }
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Gagal memuat data payroll.');
+      setErrorMsg(mapFriendlyError(err, 'Gagal memuat data payroll.'));
     } finally {
       setLoading(false);
     }
@@ -311,7 +312,7 @@ export function AdminPayrollPage() {
       setToastMsg(`Draft payroll periode ${monthInput} berhasil di-generate.`);
       await loadAll(per.id);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Gagal generate payroll.');
+      setErrorMsg(mapFriendlyError(err, 'Gagal generate payroll.'));
     } finally {
       setGenerating(false);
     }
@@ -348,7 +349,7 @@ export function AdminPayrollPage() {
       );
       await loadAll();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Gagal mengajukan persetujuan payroll.');
+      setErrorMsg(mapFriendlyError(err, 'Gagal mengajukan persetujuan payroll.'));
     } finally {
       setSubmittingApproval(false);
     }
@@ -400,7 +401,7 @@ export function AdminPayrollPage() {
       setToastMsg(`Draft ${updated.name_snapshot} berhasil diperbarui.`);
       await loadPeriodRecords(selectedPeriod);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Gagal menyimpan penyesuaian draft.');
+      setErrorMsg(mapFriendlyError(err, 'Gagal menyimpan penyesuaian draft.'));
     } finally {
       setSavingDraft(false);
     }
@@ -418,7 +419,7 @@ export function AdminPayrollPage() {
       await loadAll(finalized.id);
     } catch (err) {
       setShowFinalizeConfirm(false);
-      setErrorMsg(err instanceof Error ? err.message : 'Gagal memfinalisasi payroll.');
+      setErrorMsg(mapFriendlyError(err, 'Gagal memfinalisasi payroll.'));
     } finally {
       setFinalizing(false);
     }
@@ -431,7 +432,7 @@ export function AdminPayrollPage() {
       setToastMsg(`Status pembayaran simulasi ${rec.name_snapshot} ditandai Dibayar.`);
       await loadPeriodRecords(selectedPeriod);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Gagal memperbarui status pembayaran.');
+      setErrorMsg(mapFriendlyError(err, 'Gagal memperbarui status pembayaran.'));
     }
   };
 
@@ -464,7 +465,7 @@ export function AdminPayrollPage() {
       setToastMsg('Komponen gaji berhasil disimpan.');
       await loadAll();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Gagal menyimpan komponen gaji.');
+      setErrorMsg(mapFriendlyError(err, 'Gagal menyimpan komponen gaji.'));
     } finally {
       setSavingComp(false);
     }
@@ -507,7 +508,7 @@ export function AdminPayrollPage() {
       );
       await loadPeriodRecords(selectedPeriod);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Gagal menghitung prorata & statutory.');
+      setErrorMsg(mapFriendlyError(err, 'Gagal menghitung prorata & statutory.'));
     } finally {
       setComputingStatutory(false);
     }
@@ -613,6 +614,65 @@ export function AdminPayrollPage() {
           </div>
         ) : null}
 
+        {/* 4-Step Beginner-Friendly Payroll Workflow Bar */}
+        <ol
+          aria-label="Alur 4 langkah proses payroll"
+          className="grid grid-cols-1 gap-2 rounded-[10px] border border-border bg-card p-3 sm:grid-cols-2 xl:grid-cols-4"
+        >
+          {[
+            {
+              step: 1,
+              title: 'Komponen & Pajak',
+              done: components.length > 0,
+              desc: 'Isi gaji pokok & profil PTKP',
+            },
+            {
+              step: 2,
+              title: 'Generate Draft',
+              done: Boolean(selectedPeriod),
+              desc: 'Rekap hadir & lembur bulan selesai',
+            },
+            {
+              step: 3,
+              title: 'Hitung PPh 21 TER & BPJS',
+              done: breakdowns.length > 0,
+              desc: 'Kalkulasi prorata & potongan resmi',
+            },
+            {
+              step: 4,
+              title: 'Finalisasi & Slip PDF',
+              done: selectedPeriod?.status === 'finalized',
+              desc: 'Kunci angka & terbitkan slip gaji',
+            },
+          ].map((wf) => (
+            <li
+              key={wf.step}
+              className={`flex items-start gap-2.5 rounded-lg border px-3 py-2 text-xs ${
+                wf.done
+                  ? 'border-[var(--success-border)] bg-[var(--success-bg)]/45'
+                  : 'border-border bg-secondary/35'
+              }`}
+            >
+              {wf.done ? (
+                <CheckCircle2
+                  className="mt-0.5 h-4 w-4 shrink-0 text-[var(--success-text)]"
+                  aria-hidden="true"
+                />
+              ) : (
+                <span className="mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground tabular-nums">
+                  {wf.step}
+                </span>
+              )}
+              <div className="min-w-0">
+                <p className="font-semibold text-foreground">
+                  {wf.step}. {wf.title}
+                </p>
+                <p className="text-[11px] text-muted-foreground">{wf.desc}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+
         <div
           className="border-b border-border flex gap-5 overflow-x-auto whitespace-nowrap"
           role="tablist"
@@ -695,6 +755,14 @@ export function AdminPayrollPage() {
           </div>
         ) : tab === 'periods' ? (
           <div className="space-y-5">
+            <div className="flex items-start gap-2.5 rounded-lg border border-[var(--info-border)] bg-[var(--info-bg)]/55 px-4 py-2.5 text-xs text-[var(--info-text)]">
+              <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <p>
+                Setelah draft dibuat, klik <strong>Hitung Prorata &amp; Statutory</strong> untuk
+                menghitung otomatis PPh 21 TER &amp; BPJS (atau SG Statutory Sim) sesuai masa aktif
+                kontrak karyawan sebelum mengajukan persetujuan finalisasi.
+              </p>
+            </div>
             {/* Generate, Statutory Compute, Approval Submit & Finalize Toolbar */}
             {canManagePayroll || (canApprovePayroll && selectedPeriod?.status === 'draft') ? (
               <div className="flex flex-wrap items-end gap-3 rounded-[10px] border border-border bg-card p-4">
@@ -1284,13 +1352,45 @@ export function AdminPayrollPage() {
                 </div>
               </>
             ) : (
-              <div className="rounded-[10px] border border-border bg-card p-8 text-center text-sm text-muted-foreground">
-                Belum ada periode payroll. Pilih bulan selesai lalu klik Generate draft payroll.
+              <div className="rounded-[10px] border border-border bg-card p-8 text-center space-y-3">
+                <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-accent text-primary">
+                  <Wallet className="h-5 w-5" aria-hidden="true" />
+                </div>
+                <div className="space-y-1 max-w-md mx-auto">
+                  <h2 className="text-base font-semibold text-foreground">
+                    Belum ada periode payroll
+                  </h2>
+                  <p className="text-xs text-muted-foreground">
+                    Pastikan komponen gaji karyawan aktif sudah diatur, lalu pilih bulan kalender
+                    selesai dan klik Generate draft payroll untuk memulai perhitungan.
+                  </p>
+                </div>
+                {canManagePayroll ? (
+                  <div className="flex justify-center gap-2 pt-1">
+                    {components.length === 0 ? (
+                      <Button variant="outline" size="sm" onClick={() => setTab('components')}>
+                        Atur komponen gaji
+                      </Button>
+                    ) : (
+                      <Button size="sm" onClick={handleGenerateClick} disabled={generating}>
+                        Generate draft payroll
+                      </Button>
+                    )}
+                  </div>
+                ) : null}
               </div>
             )}
           </div>
         ) : tab === 'components' ? (
           <div className="space-y-6">
+          <div className="flex items-start gap-2.5 rounded-lg border border-[var(--info-border)] bg-[var(--info-bg)]/55 px-4 py-2.5 text-xs text-[var(--info-text)]">
+            <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <p>
+              Tetapkan gaji pokok, tunjangan tetap, dan uang makan per kehadiran di sini; tarif PPh
+              21 TER / BPJS (atau SG Statutory Sim) otomatis mengikuti profil pajak masing-masing
+              karyawan.
+            </p>
+          </div>
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
             <form
               onSubmit={handleSaveSalaryComponent}

@@ -1,5 +1,6 @@
 import * as React from 'react';
-import { ExternalLink, X } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ExternalLink, FolderLock, X } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { PageHeader } from '@/components/common/PageHeader';
 import { StatusChip, type StatusTone } from '@/components/common/StatusChip';
@@ -10,6 +11,7 @@ import {
   reviewDocument,
 } from '@/features/documents/documentService';
 import { usePermission } from '@/features/rbac/usePermission';
+import { mapFriendlyError } from '@/lib/friendlyErrors';
 import { formatDateID } from '@/lib/format';
 import type { DocumentStatus, DocumentType, EmployeeDocument } from '@/types/domain';
 
@@ -51,7 +53,7 @@ export function AdminDocumentsPage() {
       const data = await listAllDocuments();
       setDocuments(data);
     } catch (err) {
-      setLoadError(err instanceof Error ? err.message : 'Gagal memuat dokumen.');
+      setLoadError(mapFriendlyError(err, 'Gagal memuat dokumen.'));
     } finally {
       setLoading(false);
     }
@@ -115,7 +117,7 @@ export function AdminDocumentsPage() {
       closeDrawer();
       await loadDocs();
     } catch (err) {
-      setReviewError(err instanceof Error ? err.message : 'Gagal memproses verifikasi.');
+      setReviewError(mapFriendlyError(err, 'Gagal memproses verifikasi.'));
     } finally {
       setSubmitting(false);
     }
@@ -207,8 +209,39 @@ export function AdminDocumentsPage() {
                 <tbody className="divide-y divide-border">
                   {filteredDocs.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="px-4 py-8 text-center text-sm text-muted-foreground">
-                        Belum ada dokumen yang sesuai filter.
+                      <td colSpan={6} className="px-4 py-10 text-center">
+                        <div className="mx-auto max-w-md space-y-2.5">
+                          <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-accent text-primary">
+                            <FolderLock className="h-5 w-5" aria-hidden="true" />
+                          </div>
+                          <p className="text-sm font-medium text-foreground">
+                            Belum ada dokumen yang sesuai filter.
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            Dokumen wajib dan pendukung (SAMPLE) yang diunggah mandiri oleh karyawan
+                            akan muncul di sini untuk diverifikasi HR.
+                          </p>
+                          <div className="flex flex-wrap justify-center gap-2 pt-1">
+                            {typeFilter !== 'all' || statusFilter !== 'all' ? (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => {
+                                  setTypeFilter('all');
+                                  setStatusFilter('all');
+                                }}
+                              >
+                                Reset filter
+                              </Button>
+                            ) : canManageDocuments ? (
+                              <Link to="/admin/employees">
+                                <Button variant="outline" size="sm">
+                                  Kelola karyawan
+                                </Button>
+                              </Link>
+                            ) : null}
+                          </div>
+                        </div>
                       </td>
                     </tr>
                   ) : (

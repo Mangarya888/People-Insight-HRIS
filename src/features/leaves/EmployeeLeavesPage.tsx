@@ -28,6 +28,7 @@ import {
   resubmitLeaveRequest,
 } from '@/features/leaves/leaveService';
 import { listLeaveTypes } from '@/features/leaves/leaveTypeService';
+import { mapFriendlyError } from '@/lib/friendlyErrors';
 import { formatDateID } from '@/lib/format';
 import { getTodayWitaISO } from '@/lib/geo';
 import type {
@@ -91,6 +92,8 @@ const FALLBACK_LEAVE_TYPES: LeaveTypeConfig[] = [
 
 export function EmployeeLeavesPage() {
   const { companies, activeCompanyId } = useAuth();
+  const activeCompany = (companies ?? []).find((c) => c.id === activeCompanyId) ?? null;
+  const activeTimezone = activeCompany?.timezone ?? 'Asia/Makassar';
   const [tab, setTab] = React.useState<'apply' | 'balance' | 'ledger' | 'history' | 'team'>('apply');
   const [leaves, setLeaves] = React.useState<LeaveRequest[]>([]);
   const [teamLeaves, setTeamLeaves] = React.useState<ManagerLeaveRequest[]>([]);
@@ -242,7 +245,7 @@ export function EmployeeLeavesPage() {
     setSuccessMsg(null);
 
     if (!startDate || !endDate || startDate < todayWita || endDate < startDate) {
-      setErrorMsg('Rentang tanggal tidak valid (minimal hari ini WITA).');
+      setErrorMsg(`Rentang tanggal tidak valid (minimal hari ini · ${activeTimezone}).`);
       return;
     }
     if (selectedTypeConfig && requestedCalendarDays > selectedTypeConfig.max_days_per_request) {
@@ -294,7 +297,7 @@ export function EmployeeLeavesPage() {
       setTab('history');
       await loadLeaves();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Gagal mengajukan izin.');
+      setErrorMsg(mapFriendlyError(err, 'Gagal mengajukan izin.'));
     } finally {
       setSubmitting(false);
     }
@@ -316,7 +319,7 @@ export function EmployeeLeavesPage() {
     setRevError(null);
 
     if (!revStart || !revEnd || revStart < todayWita || revEnd < revStart) {
-      setRevError('Rentang tanggal tidak valid (minimal hari ini WITA).');
+      setRevError(`Rentang tanggal tidak valid (minimal hari ini · ${activeTimezone}).`);
       return;
     }
     if (revReason.trim().length < 5 || revReason.trim().length > 500) {
@@ -343,7 +346,7 @@ export function EmployeeLeavesPage() {
         void openTimeline(updatedId);
       }
     } catch (err) {
-      setRevError(err instanceof Error ? err.message : 'Gagal mengirim ulang revisi.');
+      setRevError(mapFriendlyError(err, 'Gagal mengirim ulang revisi.'));
     } finally {
       setSubmitting(false);
     }

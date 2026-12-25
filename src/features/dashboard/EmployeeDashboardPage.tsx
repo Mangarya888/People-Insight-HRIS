@@ -1,16 +1,19 @@
 import * as React from 'react';
 import { Link } from 'react-router-dom';
+import { CalendarDays, Clock, User, Wallet } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { StatusChip } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
 import { getMyTodayAttendance } from '@/features/attendance/attendanceService';
 import { useAuth } from '@/features/auth/useAuth';
 import { getMySummary } from '@/features/ess/essService';
-import { formatTimeWita } from '@/lib/geo';
+import { formatTimeInTimezone } from '@/lib/geo';
 import type { AttendanceRecord, EmployeeSummary } from '@/types/domain';
 
 export function EmployeeDashboardPage() {
-  const { context } = useAuth();
+  const { context, companies, activeCompanyId } = useAuth();
+  const activeCompany = (companies ?? []).find((c) => c.id === activeCompanyId) ?? null;
+  const activeTimezone = activeCompany?.timezone ?? 'Asia/Makassar';
   const firstName = context?.full_name?.split(' ')[0] ?? 'Karyawan';
   const [summary, setSummary] = React.useState<EmployeeSummary | null>(null);
   const [todayAtt, setTodayAtt] = React.useState<AttendanceRecord | null>(null);
@@ -44,6 +47,37 @@ export function EmployeeDashboardPage() {
     };
   }, [context?.employee_id]);
 
+  const quickActions = [
+    {
+      label: 'Absen Hari Ini',
+      helper: !todayAtt
+        ? 'Check-in GPS & kamera'
+        : !todayAtt.check_out_at
+          ? 'Lanjut check-out'
+          : 'Lihat riwayat absen',
+      to: '/employee/attendance',
+      icon: Clock,
+    },
+    {
+      label: 'Ajukan Izin/Cuti',
+      helper: 'Izin, sakit, atau cuti',
+      to: '/employee/leaves',
+      icon: CalendarDays,
+    },
+    {
+      label: 'Lihat Slip Gaji',
+      helper: 'Rincian & unduh PDF',
+      to: '/employee/payroll',
+      icon: Wallet,
+    },
+    {
+      label: 'Profil & Dokumen',
+      helper: 'Biodata & berkas wajib',
+      to: '/employee/profile',
+      icon: User,
+    },
+  ];
+
   return (
     <AppShell role="employee" pageTitle="Beranda">
       <div className="space-y-5">
@@ -57,6 +91,31 @@ export function EmployeeDashboardPage() {
               : 'Akun Anda belum tertaut ke data master karyawan. Hubungi HR.'}
           </p>
         </div>
+
+        {/* Mobile-friendly 1-click Quick Actions */}
+        <section aria-label="Aksi Cepat" className="space-y-2.5">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            Aksi Cepat
+          </h2>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {quickActions.map((act) => {
+              const Icon = act.icon;
+              return (
+                <Link
+                  key={act.to}
+                  to={act.to}
+                  className="group flex min-h-[72px] flex-col justify-between rounded-[10px] border border-border bg-card p-3.5 transition-colors hover:border-primary hover:bg-accent/40 focus-visible:outline-2 focus-visible:outline-ring"
+                >
+                  <div className="flex items-center gap-2 text-sm font-semibold text-foreground group-hover:text-primary">
+                    <Icon className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                    <span className="truncate">{act.label}</span>
+                  </div>
+                  <p className="mt-1 text-xs text-muted-foreground">{act.helper}</p>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
 
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
           {/* Today Attendance Card (never requests GPS/camera on load) */}
@@ -76,15 +135,15 @@ export function EmployeeDashboardPage() {
 
             <div className="grid grid-cols-2 gap-3 rounded-lg bg-secondary/70 p-3">
               <div>
-                <p className="text-xs text-muted-foreground">Jam masuk</p>
+                <p className="text-xs text-muted-foreground">Jam masuk ({activeTimezone})</p>
                 <p className="mt-0.5 text-sm font-semibold tabular-nums">
-                  {formatTimeWita(todayAtt?.check_in_at)}
+                  {formatTimeInTimezone(todayAtt?.check_in_at, activeTimezone)}
                 </p>
               </div>
               <div>
-                <p className="text-xs text-muted-foreground">Jam pulang</p>
+                <p className="text-xs text-muted-foreground">Jam pulang ({activeTimezone})</p>
                 <p className="mt-0.5 text-sm font-semibold tabular-nums">
-                  {formatTimeWita(todayAtt?.check_out_at)}
+                  {formatTimeInTimezone(todayAtt?.check_out_at, activeTimezone)}
                 </p>
               </div>
             </div>

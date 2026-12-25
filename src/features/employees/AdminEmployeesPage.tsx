@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { CalendarRange, FileSignature, MailCheck, Pencil, Plus, Search, UserX, X } from 'lucide-react';
+import { CalendarRange, FileSignature, MailCheck, Pencil, Plus, Search, UsersRound, UserX, X } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { PageHeader } from '@/components/common/PageHeader';
 import { StatusChip, type StatusTone } from '@/components/common/StatusChip';
@@ -21,6 +21,7 @@ import {
   upsertEmployee,
 } from '@/features/employees/employeeService';
 import { usePermission } from '@/features/rbac/usePermission';
+import { mapFriendlyError } from '@/lib/friendlyErrors';
 import { formatDateID, getInitials, maskNikDemo } from '@/lib/format';
 import type {
   Department,
@@ -52,7 +53,9 @@ const INVITATION_STATUS_META: Record<string, { label: string; tone: StatusTone }
 };
 
 export function AdminEmployeesPage() {
-  const { activeCompanyId } = useAuth();
+  const { activeCompanyId, companies } = useAuth();
+  const activeCompany = (companies ?? []).find((c) => c.id === activeCompanyId) ?? null;
+  const activeTimezone = activeCompany?.timezone ?? 'Asia/Makassar';
   const canCreateEmployee = usePermission('employee.create', 'any').allowed;
   const canManageEmployee = usePermission('employee.manage', 'any').allowed;
   const canUpdateEmployee =
@@ -116,7 +119,7 @@ export function AdminEmployeesPage() {
       setDepartments(deptData);
       setProfiles(profData);
     } catch (err) {
-      setLoadError(err instanceof Error ? err.message : 'Gagal memuat data karyawan.');
+      setLoadError(mapFriendlyError(err, 'Gagal memuat data karyawan.'));
     } finally {
       setLoading(false);
     }
@@ -275,7 +278,7 @@ export function AdminEmployeesPage() {
       setToastMessage(`Karyawan ${deactivatingEmployee.full_name} berhasil dinonaktifkan.`);
       await loadData();
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : 'Gagal menonaktifkan karyawan.');
+      setFormError(mapFriendlyError(err, 'Gagal menonaktifkan karyawan.'));
     } finally {
       setSubmitting(false);
     }
@@ -324,7 +327,7 @@ export function AdminEmployeesPage() {
       );
       await loadData();
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : 'Gagal menyimpan departemen.');
+      setFormError(mapFriendlyError(err, 'Gagal menyimpan departemen.'));
     } finally {
       setSubmitting(false);
     }
@@ -493,8 +496,46 @@ export function AdminEmployeesPage() {
                   <tbody className="divide-y divide-border">
                     {filteredEmployees.length === 0 ? (
                       <tr>
-                        <td colSpan={8} className="px-4 py-8 text-center text-sm text-muted-foreground">
-                          Belum ada data karyawan yang sesuai filter.
+                        <td colSpan={8} className="px-4 py-10 text-center">
+                          <div className="mx-auto max-w-md space-y-2.5">
+                            <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-accent text-primary">
+                              <UsersRound className="h-5 w-5" aria-hidden="true" />
+                            </div>
+                            <p className="text-sm font-medium text-foreground">
+                              Belum ada data karyawan yang sesuai filter.
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              {employees.length === 0
+                                ? 'Mulai dengan menambahkan data karyawan pertama dan menautkannya ke akun pengguna.'
+                                : 'Coba sesuaikan kata kunci pencarian atau reset filter departemen & status.'}
+                            </p>
+                            <div className="flex justify-center gap-2 pt-1">
+                              {employees.length === 0 && canCreateEmployee ? (
+                                <Button
+                                  size="sm"
+                                  onClick={() => {
+                                    setEditingEmployee(null);
+                                    setEmployeeModalOpen(true);
+                                  }}
+                                >
+                                  <Plus className="h-4 w-4" aria-hidden="true" />
+                                  Tambah karyawan
+                                </Button>
+                              ) : search || departmentFilter !== 'all' || statusFilter !== 'all' ? (
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => {
+                                    setSearch('');
+                                    setDepartmentFilter('all');
+                                    setStatusFilter('all');
+                                  }}
+                                >
+                                  Reset filter
+                                </Button>
+                              ) : null}
+                            </div>
+                          </div>
                         </td>
                       </tr>
                     ) : (
@@ -1040,7 +1081,8 @@ export function AdminEmployeesPage() {
               </h2>
               <p className="mt-2 text-sm text-muted-foreground">
                 Akses bisnis karyawan akan langsung dihentikan dan tanggal selesai diisi tanggal hari
-                ini (WITA). Catatan absensi, izin, dokumen, dan payroll historis tetap dipertahankan.
+                ini ({activeTimezone}). Catatan absensi, izin, dokumen, dan payroll historis tetap
+                dipertahankan.
               </p>
               {formError ? (
                 <p className="mt-2 text-xs text-[var(--danger-text)]">{formError}</p>

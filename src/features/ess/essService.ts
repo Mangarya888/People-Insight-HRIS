@@ -7,7 +7,11 @@ function requireClient() {
   return supabase;
 }
 
-export async function getMyProfile(): Promise<Employee> {
+/**
+ * Fetches the authenticated user's linked employee master record using `.maybeSingle()`
+ * so unlinked accounts cleanly receive `null` without triggering PostgREST HTTP 406.
+ */
+export async function getMyProfile(): Promise<Employee | null> {
   const client = requireClient();
   const { data: userData } = await client.auth.getUser();
   const uid = userData.user?.id;
@@ -19,9 +23,10 @@ export async function getMyProfile(): Promise<Employee> {
       'id, profile_id, employee_code, full_name, department_id, position, hire_date, end_date, employment_type, status, phone, address, birth_date, emergency_contact, nik_demo, created_at, updated_at, department:departments!employees_department_id_fkey(id, code, name)',
     )
     .eq('profile_id', uid)
-    .single();
+    .maybeSingle();
 
-  if (error || !data) throw new Error(mapServerError(error ?? 'FORBIDDEN'));
+  if (error) throw new Error(mapServerError(error));
+  if (!data) return null;
   return data as unknown as Employee;
 }
 

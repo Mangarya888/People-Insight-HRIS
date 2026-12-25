@@ -5,6 +5,7 @@ import {
   FileSpreadsheet,
   Gift,
   GitBranch,
+  Info,
   Lock,
   ShieldAlert,
   ShieldCheck,
@@ -13,6 +14,7 @@ import { StatusChip } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import * as payrollService from '@/features/payroll/payrollService';
+import { mapFriendlyError } from '@/lib/friendlyErrors';
 import { formatCurrency, formatDateID } from '@/lib/format';
 import type {
   BankBatchSourceType,
@@ -113,7 +115,7 @@ export function PayrollOffcyclePanel({
       );
       await onRefresh();
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'Gagal membuat run THR.');
+      onError(mapFriendlyError(err, 'Gagal membuat run THR.'));
     } finally {
       setSubmitting(false);
     }
@@ -146,7 +148,7 @@ export function PayrollOffcyclePanel({
       );
       await onRefresh();
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'Gagal membuat Final Settlement.');
+      onError(mapFriendlyError(err, 'Gagal membuat Final Settlement.'));
     } finally {
       setSubmitting(false);
     }
@@ -161,7 +163,7 @@ export function PayrollOffcyclePanel({
       onToast(`Off-cycle run (${run.run_type.toUpperCase()}) berhasil difinalisasi & dikunci immutable.`);
       await onRefresh();
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'Gagal memfinalisasi off-cycle run.');
+      onError(mapFriendlyError(err, 'Gagal memfinalisasi off-cycle run.'));
     } finally {
       setSubmitting(false);
     }
@@ -169,6 +171,14 @@ export function PayrollOffcyclePanel({
 
   return (
     <div className="space-y-5">
+      <div className="flex items-start gap-2.5 rounded-lg border border-[var(--info-border)] bg-[var(--info-bg)]/55 px-4 py-2.5 text-xs text-[var(--info-text)]">
+        <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+        <p>
+          Gunakan <strong>Off-Cycle</strong> untuk pembayaran di luar jadwal gaji bulanan — seperti
+          THR proporsional berdasarkan masa kerja maupun kompensasi akhir (Final Settlement) bagi
+          karyawan yang telah menyelesaikan offboarding.
+        </p>
+      </div>
       {canManage ? (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <form
@@ -510,7 +520,7 @@ export function PayrollRevisionPanel({
       setReason('');
       await onRefresh();
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'Gagal membuat revisi terkontrol.');
+      onError(mapFriendlyError(err, 'Gagal membuat revisi terkontrol.'));
     } finally {
       setSubmitting(false);
     }
@@ -525,7 +535,7 @@ export function PayrollRevisionPanel({
       onToast(`Revisi #${rev.revision_no} berhasil disetujui & difinalisasi (SoD terverifikasi).`);
       await onRefresh();
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'Gagal menyetujui revisi payroll.');
+      onError(mapFriendlyError(err, 'Gagal menyetujui revisi payroll.'));
     } finally {
       setSubmitting(false);
     }
@@ -538,8 +548,9 @@ export function PayrollRevisionPanel({
         <div>
           <p className="font-semibold">Append-Only Lineage &amp; Segregation of Duties (SoD)</p>
           <p className="text-muted-foreground">
-            Revisi tidak pernah mengubah snapshot periode final asal. Persetujuan wajib dilakukan
-            oleh approver berbeda dari pemohon (<code>approved_by ≠ requested_by</code>).
+            Revisi mencatat selisih susulan tanpa mengubah angka periode final asal. Demi keamanan
+            pemisahan tugas (SoD), orang yang mengajukan revisi tidak boleh menyetujuinya sendiri —
+            minta rekan approver lain untuk menyetujui.
           </p>
         </div>
       </div>
@@ -868,7 +879,7 @@ export function PayrollBankBatchPanel({
       );
       await onRefresh();
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'Gagal membuat Bank Batch CSV.');
+      onError(mapFriendlyError(err, 'Gagal membuat Bank Batch CSV.'));
     } finally {
       setSubmitting(false);
     }
@@ -890,6 +901,14 @@ export function PayrollBankBatchPanel({
 
   return (
     <div className="space-y-5">
+      <div className="flex items-start gap-2.5 rounded-lg border border-[var(--info-border)] bg-[var(--info-bg)]/55 px-4 py-2.5 text-xs text-[var(--info-text)]">
+        <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+        <p>
+          File <strong>Bank Batch CSV</strong> di sini berstatus <code>SIMULATION_ONLY</code>{' '}
+          (dilengkapi sidik jari integritas <code>SHA-256</code>) hanya untuk simulasi rekonsiliasi
+          dan tidak pernah memicu transfer dana ke bank sungguhan.
+        </p>
+      </div>
       {canManage || canApprove ? (
         <form
           onSubmit={handleGenerateBatch}

@@ -4,6 +4,7 @@ import {
   Check,
   Copy,
   Eye,
+  Info,
   KeyRound,
   RefreshCw,
   RotateCcw,
@@ -21,6 +22,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useAuth } from '@/features/auth/useAuth';
 import * as integrationService from '@/features/integrations/integrationService';
+import { mapFriendlyError } from '@/lib/friendlyErrors';
 import { formatDateID } from '@/lib/format';
 import { formatTimeInTimezone } from '@/lib/geo';
 import type {
@@ -116,7 +118,7 @@ export function AdminIntegrationsPage() {
       setSelectedEvent((prev) => (prev ? evtRes.find((e) => e.id === prev.id) ?? null : null));
     } catch (err) {
       setErrorMsg(
-        err instanceof Error ? err.message : 'Gagal memuat konsol integrasi & reliabilitas.',
+        mapFriendlyError(err, 'Gagal memuat konsol integrasi & reliabilitas.'),
       );
     } finally {
       setLoading(false);
@@ -181,7 +183,7 @@ export function AdminIntegrationsPage() {
       );
       await loadAll();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Gagal menjalankan audit reliabilitas.');
+      setErrorMsg(mapFriendlyError(err, 'Gagal menjalankan audit reliabilitas.'));
     } finally {
       setRunningAudit(false);
     }
@@ -360,7 +362,7 @@ export function AdminIntegrationsPage() {
       setToastMsg(`API key ${key.key_name} (${key.key_prefix}…) telah dicabut.`);
       await loadAll();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Gagal mencabut API key.');
+      setErrorMsg(mapFriendlyError(err, 'Gagal mencabut API key.'));
     }
   };
 
@@ -532,6 +534,15 @@ export function AdminIntegrationsPage() {
           </div>
         ) : tab === 'outbox' ? (
           <div className="space-y-4">
+            <div className="flex items-start gap-2.5 rounded-lg border border-[var(--info-border)] bg-[var(--info-bg)]/55 px-4 py-2.5 text-xs text-[var(--info-text)]">
+              <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <p>
+                <strong>Transactional Outbox &amp; Dead-Letter Queue:</strong> Setiap kejadian
+                penting (seperti finalisasi payroll) dicatat aman dalam antrean sebelum dikirim;
+                jika gagal berulang kali, item masuk ke <code>dead_letter</code> agar dapat dikirim
+                ulang (replay) tanpa kehilangan data.
+              </p>
+            </div>
             <form
               onSubmit={handleEmitEvent}
               className="flex flex-wrap items-end gap-3 rounded-[10px] border border-border bg-card p-4"
@@ -650,6 +661,13 @@ export function AdminIntegrationsPage() {
           </div>
         ) : tab === 'webhooks' ? (
           <div className="space-y-4">
+            <div className="flex items-start gap-2.5 rounded-lg border border-[var(--info-border)] bg-[var(--info-bg)]/55 px-4 py-2.5 text-xs text-[var(--info-text)]">
+              <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <p>
+                <strong>Webhook Endpoints:</strong> Daftarkan alamat URL sistem penerima agar
+                PeopleInsight dapat meneruskan notifikasi event otomatis secara aman melalui HTTPS.
+              </p>
+            </div>
             <form
               onSubmit={handleSaveEndpoint}
               className="rounded-[10px] border border-border bg-card p-4 space-y-3"
@@ -774,6 +792,14 @@ export function AdminIntegrationsPage() {
           </div>
         ) : (
           <div className="space-y-4">
+            <div className="flex items-start gap-2.5 rounded-lg border border-[var(--info-border)] bg-[var(--info-bg)]/55 px-4 py-2.5 text-xs text-[var(--info-text)]">
+              <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <p>
+                <strong>Synthetic API Keys:</strong> Kunci akses simulasi berbatas izin (scoped) yang
+                hanya ditampilkan satu kali saat dibuat dan disimpan sebagai hash SHA-256 tanpa
+                teks asli di database.
+              </p>
+            </div>
             {revealedKey ? (
               <div
                 role="status"
@@ -993,6 +1019,10 @@ export function AdminIntegrationsPage() {
                       <RotateCcw className="h-4 w-4" aria-hidden="true" />
                       <span>Replay Dead-Letter Event</span>
                     </div>
+                    <p className="text-[11px] text-muted-foreground">
+                      Mengembalikan event gagal ke antrean aktif (<code>pending</code>) setelah
+                      sistem tujuan kembali normal, tanpa membuat duplikasi transaksi.
+                    </p>
                     <div className="space-y-1">
                       <label htmlFor="replay-reason" className="text-xs text-foreground">
                         Alasan replay (min. 5 karakter)

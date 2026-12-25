@@ -1,54 +1,47 @@
 # PeopleInsight — UI/UX Design Specification
 
-> Versi 1.1 | Concept A — Forest Green & Warm Ivory | 8 Desember 2026
-> Status: arah visual dan palet dipilih pengguna; spesifikasi desain resmi untuk MVP, belum diimplementasikan atau diuji di browser.
-> Pendamping `docs/PRD_PeopleInsight.md` dan `AGENTS.md`. PRD mengatur fungsionalitas, keamanan, dan aturan bisnis; dokumen ini mengatur pengalaman pengguna. Jika konflik, PRD menang dan laporkan konflik sebelum implementasi.
+> Versi 2.0 (`v2.0-rc2`) | Official Enterprise Design System — **Prussian & Celadon** + Beginner-Friendly UX | 25 Desember 2026
+> Status: diimplementasikan penuh di kode produksi (`src/styles/index.css`, komponen UI, Payslip PDF v2) dan terverifikasi pada 4 viewport (`1440px`, `1280px`, `768px`, `390px`) serta Live HTTPS (`https://peopleinsight.vercel.app`).
+> Catatan riwayat: menggantikan tema MVP awal v1.1 (*Forest Green & Warm Ivory*) sejak milestone `G15-B.4` untuk mendukung skala Enterprise Multi-Company (`GRP-E2E`: `PI-HQ` IDR `Asia/Makassar` & `PI-SG` SGD `Asia/Singapore`) dengan keterbacaan tabel tinggi dan bimbingan ramah pengguna awam.
+> Pendamping `PRD_PeopleInsight.md` dan `AGENTS.md`.
 
 ## 1. Design brief
 
-PeopleInsight adalah HRIS untuk satu perusahaan fiktif, lima akun (1 HR/admin, 4 employee), biaya infrastruktur Rp0. UI Bahasa Indonesia, IDR, WITA. HR desktop-first untuk mengelola informasi; employee mobile-first untuk melakukan tugas harian. Satu design system, bukan dua aplikasi berbeda. Referensi arah visual: SaaS minimalis modern, ritme grid dan whitespace, tabel rapi, Forest Green & Warm Ivory, tanpa menyalin merek atau layout secara identik.
+PeopleInsight HRIS 2.0 adalah sistem informasi SDM dan analitik multi-perusahaan (`GRP-E2E`: `PI-HQ` IDR `Asia/Makassar`, `PI-SG` SGD `Asia/Singapore`) dengan biaya infrastruktur Rp0. UI Bahasa Indonesia yang lugas, format mata uang dan zona waktu dinamis mengikuti entitas aktif. HR/Admin & Approver desktop-first untuk tata kelola operasional; karyawan mobile-first untuk tugas mandiri harian. Satu design system terpadu (**Prussian & Celadon**).
 
-Prinsip: (1) satu primary action per area, (2) informasi penting dulu, (3) konsistensi status dan format, (4) tidak ada data palsu yang tampak live, (5) privasi default, (6) aksesibilitas, (7) komponen reusable, (8) tidak ada dependensi berbayar. Hindari gradient dekoratif, glassmorphism, hero besar dalam aplikasi, animasi berlebihan, emoji sebagai ikon, tabel dengan terlalu banyak kolom, dan cards yang tidak berfungsi. Light mode saja untuk MVP. Tidak ada marketing landing page, chatbot, notifikasi baru, peta eksternal, atau feature di luar PRD.
+Prinsip utama: (1) satu primary action yang jelas per area, (2) informasi penting dulu dengan angka `.tabular-nums`, (3) konsistensi status semantik (warna + ikon Lucide SVG + label teks), (4) tidak ada data palsu yang tampak live (seluruh simulasi pajak/bank berlabel eksplisit), (5) privasi default (bucket privat, signed URL singkat), (6) aksesibilitas WCAG 2.2 AA & `prefers-reduced-motion`, (7) **Beginner-Friendly UX** — pengelompokan menu berbahasa awam, panduan langkah berurutan (*Panduan Mulai Cepat HR* & *4-Step Payroll Bar*), petunjuk kontekstual singkat bernuansa Celadon, empty state berikon dengan tombol aksi (CTA), serta penerjemah error teknis ke bahasa manusia yang memberi solusi (`friendlyErrors.ts`), (8) nol dependensi berbayar, nol emoji UI, dan nol dialog native `alert()`/`confirm()`/`prompt()`.
 
-## 2. Design tokens
+## 2. Design tokens (Official Prussian & Celadon)
 
-Palet resmi yang dipilih pengguna: Forest Green & Warm Ivory. Forest adalah warna brand dan sidebar; ivory adalah canvas yang hangat; moss untuk aksi; sage untuk aksen data; putih untuk area kerja. Jangan membuat seluruh layar hijau. Theme light dengan sidebar gelap, bukan dark mode. Gunakan CSS custom properties / Tailwind theme yang terpusat; komponen shadcn/ui harus mengikuti token semantik, bukan warna bawaan per halaman.
+Palet resmi yang berlaku di seluruh aplikasi dan dokumen PDF: **Prussian & Celadon**. Prussian Navy (`#13222E`) menjadi jangkar navigasi sidebar & header dokumen; Cool Alabaster (`#F4F7F6`) menjadi kanvas kerja yang tenang di mata; Deep Celadon/Teal (`#2F6660`) untuk aksi utama; Soft Celadon (`#98C4BA`) untuk aksen brand pada permukaan gelap & seri grafik; putih bersih (`#FFFFFF`) untuk kartu, tabel, dan panel kerja.
 
 | Token | Nilai | Pemakaian |
 |---|---|---|
-| background | #F7F6F0 | Warm ivory; canvas aplikasi |
-| surface / card / popover | #FFFFFF | Area kerja, tabel, dialog, topbar |
-| foreground | #1C3829 | Teks utama, judul, angka |
-| muted-foreground | #59675D | Teks sekunder yang terbaca pada ivory/putih |
-| border | #E0E3D8 | Divider dan outline dekoratif |
-| input-border | #748375 | Batas kontrol input yang membutuhkan keterlihatan |
-| primary | #426B4D | Moss green; CTA, link utama |
-| primary-hover | #34583F | Hover/pressed tombol utama |
-| primary-foreground | #FFFFFF | Teks CTA |
-| primary-subtle | #E5EDDA | Selected state di area terang |
-| secondary | #EFEEE7 | Permukaan netral hangat |
-| accent / sage | #A3B881 | Aksen chart, logo pada sidebar; bukan teks pada putih |
-| focus-ring | #426B4D | Focus indicator pada permukaan terang |
-| sidebar | #1C3829 | Deep forest; sidebar HR desktop/drawer |
-| sidebar-foreground | #D8E3D5 | Teks menu biasa |
-| sidebar-muted | #A6B9A6 | Group label dan keterangan |
-| sidebar-active | #426B4D | Menu aktif, teks putih |
-| sidebar-hover | #2C4837 | Hover menu nonaktif |
-| sidebar-focus | #C5D5A5 | Focus indicator di sidebar |
-| success-accent | #15803D | Aksen nonteks |
-| success-text / bg | #166534 / #ECFDF5 | Hadir, disetujui, terverifikasi |
-| warning-accent | #B45309 | Aksen nonteks |
-| warning-text / bg | #92400E / #FFFBEB | Menunggu, keterlambatan |
-| danger-text / bg | #B91C1C / #FEF2F2 | Error, penolakan |
-| destructive | #B91C1C | Tombol destructive |
-| neutral-text / bg | #4D5B50 / #EFEEE7 | Status netral |
-| info-text / bg | #344D65 / #EDF2F6 | Informasi, payroll final |
-| chart-1 | #426B4D | Seri utama |
-| chart-2 | #A3B881 | Seri pembanding nonteks |
-| chart-3 | #56758C | Seri kategori tambahan |
-| chart-4 | #B45309 | Keterlambatan/perhatian |
-| chart-5 | #B91C1C | Alpa/error bila relevan |
-| chart-6 | #748375 | Seri netral |
+| `--background` | `#F4F7F6` | Cool Alabaster; kanvas utama aplikasi |
+| `--card` / `--popover` | `#FFFFFF` | Area kerja, kartu KPI, tabel, drawer, dialog |
+| `--foreground` | `#14242E` | Deep Prussian Ink; teks utama, judul, angka |
+| `--muted-foreground` | `#657C87` | Teks sekunder dan label penjelas |
+| `--border` / `--border-strong` | `#DCE4E2` / `#C2D0CD` | Garis pemisah kartu, tabel, dan outline |
+| `--input` | `#657C87` | Batas kontrol input form yang kontras |
+| `--primary` | `#2F6660` | Deep Celadon/Teal; tombol utama, link aktif |
+| `--primary-hover` | `#24524D` | Hover/pressed tombol utama |
+| `--primary-foreground` | `#FFFFFF` | Teks di atas tombol primary |
+| `--accent` / `--accent-foreground` | `#E4F0EE` / `#1E4742` | Permukaan terpilih & callout panduan lembut |
+| `--secondary` / `--muted` | `#EDF2F0` | Permukaan netral sekunder & header tabel |
+| `--brand-celadon` (`--brand-sage`) | `#98C4BA` | Aksen logo di sidebar gelap & seri visualisasi |
+| `--ring` | `#2F6660` | Indikator fokus keyboard (`:focus-visible`) |
+| `--sidebar` | `#13222E` | Deep Prussian Navy; sidebar desktop & drawer mobile |
+| `--sidebar-foreground` | `#D0DFE6` | Teks menu navigasi di sidebar |
+| `--sidebar-muted` | `#84A0AE` | Header grup menu & sublabel role di sidebar |
+| `--sidebar-primary` | `#2F6660` | Item menu aktif di sidebar (teks putih) |
+| `--sidebar-accent` | `#23414E` | Hover item menu nonaktif di sidebar |
+| `--sidebar-border` / `--sidebar-ring` | `#213646` / `#98C4BA` | Divider & focus ring di dalam sidebar |
+| `--success-text` / `bg` / `border` | `#166534` / `#E6F6EC` / `#BCE5CC` | Status berhasil, hadir, aktif, `Live` Realtime |
+| `--warning-text` / `bg` / `border` | `#92400E` / `#FEF6E0` / `#F6DE9D` | Menunggu keputusan, terlambat, perhatian |
+| `--danger-text` / `bg` / `border` | `#991B1B` / `#FDECEC` / `#F7C2C2` | Error, ditolak, dead-letter (`--destructive: #B91C1C`) |
+| `--info-text` / `bg` / `border` | `#1E4742` / `#E4F0EE` / `#B8D8D2` | Callout panduan pemula, status final/simulasi |
+| `--neutral-text` / `bg` / `border` | `#475C66` / `#EDF2F0` / `#DCE4E2` | Status netral / nonaktif / draft awal |
+| `--chart-1..6` | `#2F6660`, `#13222E`, `#6EA49A`, `#4B749F`, `#C58A34`, `#98C4BA` | Palet berurutan Recharts multi-seri |
 
 **Peran warna:** canvas dan surface mendominasi area konten; forest hanya pada navigasi/brand; moss untuk tindakan utama dan grafik utama; sage untuk aksen terbatas. Jangan memakai fill sage untuk teks putih, jangan menggunakan warna brand sebagai tanda keberhasilan tanpa label, dan jangan memberi warna berbeda pada setiap KPI. Status error tetap merah, warning amber, success hijau semantik. Tidak ada gradient, neon, warna ungu/biru sebagai primary, atau tema acak per halaman. Aksen slate-blue yang diredam hanya untuk membedakan seri data/info.
 
@@ -60,47 +53,49 @@ Contoh berikut adalah sumber token warna dasar; gunakan format yang kompatibel d
 
 ```css
 :root {
-  --background: #F7F6F0;
-  --foreground: #1C3829;
+  --background: #F4F7F6;
+  --foreground: #14242E;
   --card: #FFFFFF;
-  --card-foreground: #1C3829;
+  --card-foreground: #14242E;
   --popover: #FFFFFF;
-  --popover-foreground: #1C3829;
-  --primary: #426B4D;
+  --popover-foreground: #14242E;
+  --primary: #2F6660;
   --primary-foreground: #FFFFFF;
-  --primary-hover: #34583F;
-  --secondary: #EFEEE7;
-  --secondary-foreground: #1C3829;
-  --muted: #EFEEE7;
-  --muted-foreground: #59675D;
-  --accent: #E5EDDA;
-  --accent-foreground: #1C3829;
-  --brand-sage: #A3B881;
+  --primary-hover: #24524D;
+  --secondary: #EDF2F0;
+  --secondary-foreground: #14242E;
+  --muted: #EDF2F0;
+  --muted-foreground: #657C87;
+  --accent: #E4F0EE;
+  --accent-foreground: #1E4742;
+  --brand-celadon: #98C4BA;
+  --brand-sage: var(--brand-celadon);
   --destructive: #B91C1C;
   --destructive-foreground: #FFFFFF;
-  --border: #E0E3D8;
-  --input: #748375;
-  --ring: #426B4D;
+  --border: #DCE4E2;
+  --border-strong: #C2D0CD;
+  --input: #657C87;
+  --ring: #2F6660;
   --radius: 0.5rem;
-  --sidebar: #1C3829;
-  --sidebar-foreground: #D8E3D5;
-  --sidebar-primary: #426B4D;
+  --sidebar: #13222E;
+  --sidebar-foreground: #D0DFE6;
+  --sidebar-primary: #2F6660;
   --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #2C4837;
-  --sidebar-accent-foreground: #D8E3D5;
-  --sidebar-border: #365442;
-  --sidebar-ring: #C5D5A5;
-  --sidebar-muted: #A6B9A6;
-  --chart-1: #426B4D;
-  --chart-2: #A3B881;
-  --chart-3: #56758C;
-  --chart-4: #B45309;
-  --chart-5: #B91C1C;
-  --chart-6: #748375;
+  --sidebar-accent: #23414E;
+  --sidebar-accent-foreground: #FFFFFF;
+  --sidebar-border: #213646;
+  --sidebar-ring: #98C4BA;
+  --sidebar-muted: #84A0AE;
+  --chart-1: #2F6660;
+  --chart-2: #13222E;
+  --chart-3: #6EA49A;
+  --chart-4: #4B749F;
+  --chart-5: #C58A34;
+  --chart-6: #98C4BA;
 }
 ```
 
-Mapping `--accent` adalah selected surface, bukan aksen brand sage. Gunakan `--brand-sage` untuk aksen sage. Tidak menambah theme switcher.
+Mapping `--accent` adalah permukaan terpilih & callout lembut bernuansa Celadon; `--brand-celadon` (dengan alias backward-compatible `--brand-sage`) untuk aksen brand pada sidebar gelap. Pada `html, body`, gunakan `overflow-x: clip` agar elemen `position: sticky` tetap bekerja tanpa menimbulkan horizontal overflow.
 
 ### 2.1 Tipografi
 
@@ -132,17 +127,29 @@ Employee topbar 56–64px, bottom nav 4 item: Beranda, Absensi, Izin, Profil. Sa
 
 Route mengikuti PRD; jangan membuat route baru hanya karena variasi wireframe. Tab menggunakan query param yang di-whitelist atau state yang konsisten, tidak menentukan role dari URL. Root redirect berdasarkan sesi/role; unauthorized -> /403; invalid -> not found. Direct refresh route harus berfungsi.
 
-| Group | Label admin | Route | Icon Lucide |
+| Group | Label admin (Plain-Language `v2.0-rc2`) | Route | Icon Lucide |
 |---|---|---|---|
-| Utama | Ringkasan | /admin/dashboard | LayoutDashboard |
-| SDM | Karyawan (tab Departemen) | /admin/employees | UsersRound |
-| SDM | Absensi | /admin/attendance | Clock |
-| SDM | Pengajuan izin | /admin/leaves | CalendarDays |
-| SDM | Dokumen | /admin/documents | FolderLock |
-| Keuangan | Payroll | /admin/payroll | Wallet |
-| Data | Analitik | /admin/analytics | ChartNoAxesCombined |
-| Data | Manajemen data | /admin/data | Database |
-| Sistem | Pengaturan | /admin/settings | Settings |
+| Utama | Ringkasan SDM | `/admin/dashboard` | `LayoutDashboard` |
+| Utama | Analitik & Laporan / Analitik Tenaga Kerja | `/admin/analytics`, `/admin/workforce-analytics` | `ChartNoAxesCombined` |
+| Utama | Dashboard Grup *(jika berwenang)* | `/admin/group-dashboard` | `Building2` |
+| Karyawan & Organisasi | Karyawan | `/admin/employees` | `UsersRound` |
+| Karyawan & Organisasi | Dokumen | `/admin/documents` | `FolderLock` |
+| Karyawan & Organisasi | Struktur Organisasi | `/admin/organization` | `Network` |
+| Karyawan & Organisasi | Perusahaan | `/admin/companies` | `Building2` |
+| Kehadiran & Cuti | Absensi | `/admin/attendance` | `Clock` |
+| Kehadiran & Cuti | Koreksi Absensi | `/admin/attendance-corrections` | `FileCheck2` |
+| Kehadiran & Cuti | Shift & Jadwal | `/admin/workforce-scheduling` | `CalendarClock` |
+| Kehadiran & Cuti | Izin & Cuti | `/admin/leaves` | `CalendarDays` |
+| Kehadiran & Cuti | Kebijakan Cuti | `/admin/leave-management` | `SlidersHorizontal` |
+| Kehadiran & Cuti | Lembur | `/admin/overtime` | `Timer` |
+| Penggajian | Payroll & Pajak | `/admin/payroll` | `Wallet` |
+| Sistem & Pengaturan | Alur Persetujuan & Monitoring Approval | `/admin/approval-workflows`, `/admin/approval-monitoring` | `SlidersHorizontal`, `ClipboardCheck` |
+| Sistem & Pengaturan | Hak Akses | `/admin/access-control` | `ShieldCheck` |
+| Sistem & Pengaturan | Integrasi & Reliabilitas | `/admin/integrations` | `Webhook` |
+| Sistem & Pengaturan | Manajemen Data | `/admin/data` | `Database` |
+| Sistem & Pengaturan | Pengaturan Kantor | `/admin/settings` | `Settings` |
+
+> **Aturan Visibilitas Grup RBAC:** Header grup di sidebar otomatis disembunyikan apabila seluruh menu di dalam grup tersebut tidak diizinkan bagi peran aktif (mis. Finance Approver hanya melihat grup `Utama`, `Penggajian`, dan item pelaporan yang diizinkan).
 
 | Label employee | Route | Entry |
 |---|---|---|

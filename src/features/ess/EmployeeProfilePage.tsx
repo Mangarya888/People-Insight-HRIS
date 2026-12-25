@@ -1,10 +1,12 @@
 import * as React from 'react';
-import { ExternalLink, Upload, X } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ExternalLink, Upload, UserX, X } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { PageHeader } from '@/components/common/PageHeader';
 import { StatusChip, type StatusTone } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useAuth } from '@/features/auth/useAuth';
 import {
   createDocumentSignedUrl,
   listMyDocuments,
@@ -16,6 +18,7 @@ import {
   validateDocumentFile,
 } from '@/features/ess/essSchemas';
 import { getMyProfile, updateMyProfile } from '@/features/ess/essService';
+import { mapFriendlyError } from '@/lib/friendlyErrors';
 import { formatDateID, getInitials } from '@/lib/format';
 import type { DocumentStatus, DocumentType, Employee, EmployeeDocument } from '@/types/domain';
 
@@ -33,6 +36,9 @@ const DOC_STATUS_MAP: Record<DocumentStatus, { label: string; tone: StatusTone }
 };
 
 export function EmployeeProfilePage() {
+  const { context } = useAuth();
+  const isContextExplicitlyUnlinked = Boolean(context && !context.employee_id);
+
   const [tab, setTab] = React.useState<'profile' | 'documents'>('profile');
   const [loading, setLoading] = React.useState(true);
   const [loadError, setLoadError] = React.useState<string | null>(null);
@@ -63,8 +69,20 @@ export function EmployeeProfilePage() {
   const loadAll = React.useCallback(async () => {
     setLoading(true);
     setLoadError(null);
+    if (isContextExplicitlyUnlinked) {
+      setEmployee(null);
+      setDocuments([]);
+      setLoading(false);
+      return;
+    }
     try {
-      const [emp, docs] = await Promise.all([getMyProfile(), listMyDocuments()]);
+      const emp = await getMyProfile();
+      if (!emp) {
+        setEmployee(null);
+        setDocuments([]);
+        return;
+      }
+      const docs = await listMyDocuments();
       setEmployee(emp);
       setDocuments(docs);
       setFullName(emp.full_name ?? '');
@@ -74,11 +92,11 @@ export function EmployeeProfilePage() {
       setEmergencyContact(emp.emergency_contact ?? '');
       setNikDemo(emp.nik_demo ?? '');
     } catch (err) {
-      setLoadError(err instanceof Error ? err.message : 'Gagal memuat profil.');
+      setLoadError(mapFriendlyError(err, 'Gagal memuat profil.'));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [isContextExplicitlyUnlinked]);
 
   React.useEffect(() => {
     void loadAll();
@@ -241,10 +259,32 @@ export function EmployeeProfilePage() {
           </div>
         ) : null}
 
-        {loading || !employee ? (
+        {loading ? (
           <div className="rounded-[10px] border border-border bg-card p-8 text-center text-sm text-muted-foreground" aria-busy="true">
             Memuat data profil…
           </div>
+        ) : loadError && !employee ? null : !employee ? (
+          <section className="rounded-[10px] border border-border bg-card p-8 text-center space-y-3">
+            <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-accent text-primary">
+              <UserX className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <div className="space-y-1 max-w-md mx-auto">
+              <h2 className="text-base font-semibold text-foreground">
+                Akun Anda belum tertaut ke data master karyawan. Hubungi HR.
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                Setelah tim HR menautkan akun login Anda ke profil karyawan aktif, Anda dapat
+                memperbarui biodata pribadi dan mengunggah dokumen contoh di halaman ini.
+              </p>
+            </div>
+            <div>
+              <Link to="/employee/dashboard">
+                <Button variant="outline" size="sm">
+                  Kembali ke Beranda
+                </Button>
+              </Link>
+            </div>
+          </section>
         ) : (
           <>
             {/* Header Summary */}

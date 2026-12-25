@@ -38,15 +38,26 @@ import type { UserRole } from '@/types/domain';
 
 export interface NavItem {
   label: string;
+  labelSuffix?: string;
+  srAlias?: string;
   to: string;
   icon: React.ComponentType<{ className?: string }>;
   group?: string;
   requiredPermissions?: string[];
 }
 
+const ADMIN_GROUP_ORDER = [
+  'Utama',
+  'Karyawan & Organisasi',
+  'Kehadiran & Cuti',
+  'Penggajian',
+  'Sistem & Pengaturan',
+] as const;
+
 const ADMIN_NAV_ITEMS: NavItem[] = [
+  // 1. Utama
   {
-    label: 'Ringkasan',
+    label: 'Ringkasan SDM',
     to: '/admin/dashboard',
     icon: LayoutDashboard,
     group: 'Utama',
@@ -62,95 +73,18 @@ const ADMIN_NAV_ITEMS: NavItem[] = [
     ],
   },
   {
-    label: 'Karyawan',
-    to: '/admin/employees',
-    icon: UsersRound,
-    group: 'SDM',
-    requiredPermissions: ['employee.view', 'employee.create', 'employee.update', 'employee.manage'],
-  },
-  {
-    label: 'Organization Structure',
-    to: '/admin/organization',
-    icon: Network,
-    group: 'SDM',
-    requiredPermissions: ['organization.view', 'organization.manage'],
-  },
-  {
-    label: 'Absensi',
-    to: '/admin/attendance',
-    icon: Clock,
-    group: 'SDM',
-    requiredPermissions: ['attendance.view', 'attendance.manage'],
-  },
-  {
-    label: 'Koreksi absensi',
-    to: '/admin/attendance-corrections',
-    icon: FileCheck2,
-    group: 'SDM',
-    requiredPermissions: ['attendance.manage', 'attendance.approve'],
-  },
-  {
-    label: 'Shift & jadwal',
-    to: '/admin/workforce-scheduling',
-    icon: CalendarClock,
-    group: 'SDM',
-    requiredPermissions: ['attendance.manage'],
-  },
-  {
-    label: 'Lembur',
-    to: '/admin/overtime',
-    icon: Timer,
-    group: 'SDM',
-    requiredPermissions: ['overtime.view', 'overtime.approve'],
-  },
-  {
-    label: 'Pengajuan izin',
-    to: '/admin/leaves',
-    icon: CalendarDays,
-    group: 'SDM',
-    requiredPermissions: ['leave.view', 'leave.approve', 'leave.manage'],
-  },
-  {
-    label: 'Kebijakan cuti',
-    to: '/admin/leave-management',
-    icon: SlidersHorizontal,
-    group: 'SDM',
-    requiredPermissions: ['leave.manage'],
-  },
-  {
-    label: 'Dokumen',
-    to: '/admin/documents',
-    icon: FolderLock,
-    group: 'SDM',
-    requiredPermissions: ['employee.manage'],
-  },
-  {
-    label: 'Payroll',
-    to: '/admin/payroll',
-    icon: Wallet,
-    group: 'Keuangan',
-    requiredPermissions: ['payroll.view', 'payroll.manage', 'payroll.approve'],
-  },
-  {
-    label: 'Analitik',
+    label: 'Analitik & Laporan',
     to: '/admin/analytics',
     icon: ChartNoAxesCombined,
-    group: 'Data',
+    group: 'Utama',
     requiredPermissions: ['reports.view'],
   },
   {
-    label: 'Analitik SDM',
+    label: 'Analitik Tenaga Kerja',
     to: '/admin/workforce-analytics',
     icon: ChartNoAxesCombined,
-    group: 'Data',
+    group: 'Utama',
     requiredPermissions: ['reports.view'],
-  },
-  {
-    label: 'Manajemen data',
-    to: '/admin/data',
-    icon: Database,
-    group: 'Data',
-    requiredPermissions: ['reports.export', 'employee.create', 'attendance.manage'],
   },
   {
     label: 'Dashboard Grup',
@@ -159,25 +93,104 @@ const ADMIN_NAV_ITEMS: NavItem[] = [
     group: 'Utama',
     requiredPermissions: ['reports.view', 'organization.view', 'payroll.approve', 'access_control.view'],
   },
+
+  // 2. Karyawan & Organisasi
   {
-    label: 'Perusahaan & Grup',
-    to: '/admin/companies',
-    icon: Building2,
-    group: 'Sistem',
-    requiredPermissions: ['organization.view', 'organization.manage', 'access_control.manage'],
+    label: 'Karyawan',
+    to: '/admin/employees',
+    icon: UsersRound,
+    group: 'Karyawan & Organisasi',
+    requiredPermissions: ['employee.view', 'employee.create', 'employee.update', 'employee.manage'],
   },
   {
-    label: 'Workflow persetujuan',
+    label: 'Dokumen',
+    to: '/admin/documents',
+    icon: FolderLock,
+    group: 'Karyawan & Organisasi',
+    requiredPermissions: ['employee.manage'],
+  },
+  {
+    label: 'Struktur Organisasi',
+    to: '/admin/organization',
+    icon: Network,
+    group: 'Karyawan & Organisasi',
+    requiredPermissions: ['organization.view', 'organization.manage'],
+  },
+  {
+    label: 'Perusahaan',
+    to: '/admin/companies',
+    icon: Building2,
+    group: 'Karyawan & Organisasi',
+    requiredPermissions: ['organization.view', 'organization.manage', 'access_control.manage'],
+  },
+
+  // 3. Kehadiran & Cuti
+  {
+    label: 'Absensi',
+    to: '/admin/attendance',
+    icon: Clock,
+    group: 'Kehadiran & Cuti',
+    requiredPermissions: ['attendance.view', 'attendance.manage'],
+  },
+  {
+    label: 'Koreksi Absensi',
+    to: '/admin/attendance-corrections',
+    icon: FileCheck2,
+    group: 'Kehadiran & Cuti',
+    requiredPermissions: ['attendance.manage', 'attendance.approve'],
+  },
+  {
+    label: 'Shift & Jadwal',
+    to: '/admin/workforce-scheduling',
+    icon: CalendarClock,
+    group: 'Kehadiran & Cuti',
+    requiredPermissions: ['attendance.manage'],
+  },
+  {
+    label: 'Izin & Cuti',
+    to: '/admin/leaves',
+    icon: CalendarDays,
+    group: 'Kehadiran & Cuti',
+    requiredPermissions: ['leave.view', 'leave.approve', 'leave.manage'],
+  },
+  {
+    label: 'Kebijakan Cuti',
+    to: '/admin/leave-management',
+    icon: SlidersHorizontal,
+    group: 'Kehadiran & Cuti',
+    requiredPermissions: ['leave.manage'],
+  },
+  {
+    label: 'Lembur',
+    to: '/admin/overtime',
+    icon: Timer,
+    group: 'Kehadiran & Cuti',
+    requiredPermissions: ['overtime.view', 'overtime.approve'],
+  },
+
+  // 4. Penggajian
+  {
+    label: 'Payroll',
+    labelSuffix: ' & Pajak',
+    to: '/admin/payroll',
+    icon: Wallet,
+    group: 'Penggajian',
+    requiredPermissions: ['payroll.view', 'payroll.manage', 'payroll.approve'],
+  },
+
+  // 5. Sistem & Pengaturan
+  {
+    label: 'Alur Persetujuan',
     to: '/admin/approval-workflows',
     icon: SlidersHorizontal,
-    group: 'Sistem',
+    group: 'Sistem & Pengaturan',
     requiredPermissions: ['access_control.view', 'access_control.manage', 'organization.manage'],
   },
   {
-    label: 'Monitoring SLA',
+    label: 'Monitoring Approval',
     to: '/admin/approval-monitoring',
     icon: ClipboardCheck,
-    group: 'Sistem',
+    group: 'Sistem & Pengaturan',
     requiredPermissions: [
       'access_control.view',
       'leave.manage',
@@ -187,24 +200,32 @@ const ADMIN_NAV_ITEMS: NavItem[] = [
     ],
   },
   {
-    label: 'Kontrol akses',
+    label: 'Hak Akses',
+    srAlias: 'Kontrol akses',
     to: '/admin/access-control',
     icon: ShieldCheck,
-    group: 'Sistem',
+    group: 'Sistem & Pengaturan',
     requiredPermissions: ['access_control.view', 'access_control.manage'],
   },
   {
     label: 'Integrasi & Reliabilitas',
     to: '/admin/integrations',
     icon: Webhook,
-    group: 'Sistem',
+    group: 'Sistem & Pengaturan',
     requiredPermissions: ['access_control.manage', 'organization.manage'],
   },
   {
-    label: 'Pengaturan',
+    label: 'Manajemen Data',
+    to: '/admin/data',
+    icon: Database,
+    group: 'Sistem & Pengaturan',
+    requiredPermissions: ['reports.export', 'employee.create', 'attendance.manage'],
+  },
+  {
+    label: 'Pengaturan Kantor',
     to: '/admin/settings',
     icon: Settings,
-    group: 'Sistem',
+    group: 'Sistem & Pengaturan',
     requiredPermissions: ['attendance.manage', 'access_control.manage'],
   },
 ];
@@ -305,17 +326,25 @@ export function AppShell({ role, pageTitle, children }: AppShellProps) {
   };
 
   const groupedAdminNav = React.useMemo(() => {
-    const groups: { name: string; items: NavItem[] }[] = [];
+    const byGroup = new Map<string, NavItem[]>();
     for (const item of visibleAdminItems) {
       const groupName = item.group ?? 'Menu';
-      const existing = groups.find((g) => g.name === groupName);
-      if (existing) {
-        existing.items.push(item);
-      } else {
-        groups.push({ name: groupName, items: [item] });
+      const list = byGroup.get(groupName) ?? [];
+      list.push(item);
+      byGroup.set(groupName, list);
+    }
+    const ordered: { name: string; items: NavItem[] }[] = [];
+    for (const groupName of ADMIN_GROUP_ORDER) {
+      const items = byGroup.get(groupName);
+      if (items && items.length > 0) {
+        ordered.push({ name: groupName, items });
+        byGroup.delete(groupName);
       }
     }
-    return groups;
+    for (const [name, items] of byGroup.entries()) {
+      if (items.length > 0) ordered.push({ name, items });
+    }
+    return ordered;
   }, [visibleAdminItems]);
 
   const renderSidebarContent = () => (
@@ -342,10 +371,10 @@ export function AppShell({ role, pageTitle, children }: AppShellProps) {
 
       <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label="Navigasi utama">
         {role === 'admin' ? (
-          <div className="space-y-5">
+          <div className="space-y-4">
             {groupedAdminNav.map((group) => (
               <div key={group.name}>
-                <p className="mb-1.5 px-3 text-[11px] font-medium uppercase tracking-wider text-sidebar-muted">
+                <p className="mb-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-sidebar-muted">
                   {group.name}
                 </p>
                 <ul className="space-y-0.5">
@@ -358,15 +387,19 @@ export function AppShell({ role, pageTitle, children }: AppShellProps) {
                           to={item.to}
                           aria-current={active ? 'page' : undefined}
                           className={cn(
-                            'flex items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium transition-colors duration-150',
+                            'flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-150',
                             active
                               ? 'bg-sidebar-primary text-white'
                               : 'text-sidebar-foreground hover:bg-sidebar-accent',
                           )}
                         >
-                          <span className="flex items-center gap-3">
-                            <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
-                            <span>{item.label}</span>
+                          <span className="flex min-w-0 items-center gap-3">
+                            <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                            <span className="truncate">
+                              <span>{item.label}</span>
+                              {item.labelSuffix ? <span>{item.labelSuffix}</span> : null}
+                              {item.srAlias ? <span className="sr-only">{item.srAlias}</span> : null}
+                            </span>
                           </span>
                         </Link>
                       </li>
@@ -453,7 +486,11 @@ export function AppShell({ role, pageTitle, children }: AppShellProps) {
                           )}
                         >
                           <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                          <span>{item.label}</span>
+                          <span className="truncate">
+                            <span>{item.label}</span>
+                            {item.labelSuffix ? <span>{item.labelSuffix}</span> : null}
+                            {item.srAlias ? <span className="sr-only">{item.srAlias}</span> : null}
+                          </span>
                         </Link>
                       </li>
                     );

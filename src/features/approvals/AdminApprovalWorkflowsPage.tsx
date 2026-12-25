@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { Info, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { PageHeader } from '@/components/common/PageHeader';
 import { StatusChip } from '@/components/common/StatusChip';
@@ -19,6 +19,7 @@ import { useAuth } from '@/features/auth/useAuth';
 import { listEmployees } from '@/features/employees/employeeService';
 import { adminGetOrganizationTree } from '@/features/organization/organizationService';
 import { usePermission } from '@/features/rbac/usePermission';
+import { mapFriendlyError } from '@/lib/friendlyErrors';
 import { getTodayWitaISO } from '@/lib/geo';
 import type {
   ApprovalEscalationTarget,
@@ -82,7 +83,7 @@ export function AdminApprovalWorkflowsPage() {
       setEmployees(emps.filter((e) => e.status === 'active'));
     } catch (err) {
       setErrorMsg(
-        err instanceof Error ? err.message : 'Gagal memuat daftar workflow persetujuan.',
+        mapFriendlyError(err, 'Gagal memuat daftar workflow persetujuan.'),
       );
     } finally {
       setLoading(false);
@@ -175,7 +176,7 @@ export function AdminApprovalWorkflowsPage() {
       );
       await loadWorkflows();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Gagal menyimpan workflow.');
+      setErrorMsg(mapFriendlyError(err, 'Gagal menyimpan workflow.'));
     } finally {
       setSaving(false);
     }
@@ -200,6 +201,16 @@ export function AdminApprovalWorkflowsPage() {
             </Button>
           }
         />
+
+        <div className="flex items-start gap-2.5 rounded-lg border border-[var(--info-border)] bg-[var(--info-bg)]/55 px-4 py-2.5 text-xs text-[var(--info-text)]">
+          <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <p>
+            <strong>Alur Berjenjang &amp; Delegasi Persetujuan:</strong> Aktifkan opsi{' '}
+            <em>Izinkan Delegasi</em> pada langkah persetujuan agar pejabat pengganti resmi dapat
+            memproses pengajuan sementara ketika atasan utama sedang cuti atau dinas tanpa berbagi
+            akun.
+          </p>
+        </div>
 
         {errorMsg ? (
           <div

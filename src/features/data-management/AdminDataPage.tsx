@@ -38,7 +38,7 @@ import {
   triggerCsvDownload,
 } from '@/lib/csv';
 import { formatDateID } from '@/lib/format';
-import { formatTimeWita, getTodayWitaISO } from '@/lib/geo';
+import { formatTimeInTimezone, getTodayWitaISO } from '@/lib/geo';
 import { type PdfReportColumn, triggerReportPdfDownload } from '@/lib/reportPdf';
 import { buildSafeXlsxBytes, triggerXlsxDownload } from '@/lib/xlsx';
 import type { Department, Employee } from '@/types/domain';
@@ -68,6 +68,7 @@ export function AdminDataPage() {
   const { activeCompanyId, companies } = useAuth();
   const activeCompany = (companies ?? []).find((c) => c.id === activeCompanyId);
   const activeCurrency = activeCompany?.currency ?? 'IDR';
+  const activeTimezone = activeCompany?.timezone ?? 'Asia/Makassar';
 
   const canCreateEmp = usePermission('employee.create', 'any').allowed;
   const canManageEmp = usePermission('employee.manage', 'any').allowed;
@@ -331,8 +332,8 @@ export function AdminDataPage() {
         type: 'attendance_daily',
         category: 'attendance',
         allowed: canReportAttendance,
-        title: 'Absensi Harian (WITA)',
-        desc: 'Log kehadiran harian, jam masuk/pulang WITA, keterlambatan, dan durasi kerja (tanpa GPS mentah).',
+        title: `Absensi Harian (${activeTimezone})`,
+        desc: `Log kehadiran harian, jam masuk/pulang (${activeTimezone}), keterlambatan, dan durasi kerja (tanpa GPS mentah).`,
         fileBase: `laporan-absensi-harian-${repStart}-sd-${repEnd}`,
         columns: [
           { key: 'work_date', label: 'Tanggal' },
@@ -495,6 +496,7 @@ export function AdminDataPage() {
       },
     ],
     [
+      activeTimezone,
       canReportAttendance,
       canReportEmployees,
       canReportLeave,
@@ -772,7 +774,7 @@ export function AdminDataPage() {
                 value={lastSuccessRun ? formatDateID(lastSuccessRun.started_at) : 'Belum ada'}
                 helper={
                   lastSuccessRun
-                    ? `${formatTimeWita(lastSuccessRun.started_at)} · ${lastSuccessRun.rows_written} baris`
+                    ? `${formatTimeInTimezone(lastSuccessRun.started_at, activeTimezone)} · ${lastSuccessRun.rows_written} baris`
                     : 'Jalankan ETL untuk sinkronisasi awal'
                 }
               />
@@ -859,7 +861,7 @@ export function AdminDataPage() {
                   <thead>
                     <tr className="border-b border-border bg-secondary/50 text-xs font-medium text-muted-foreground">
                       <th className="h-11 px-4">Tipe & Mode</th>
-                      <th className="h-11 px-4">Waktu (WITA)</th>
+                      <th className="h-11 px-4">Waktu ({activeTimezone})</th>
                       <th className="h-11 px-4">Rentang</th>
                       <th className="h-11 px-4 text-right">Durasi</th>
                       <th className="h-11 px-4">Status</th>
@@ -885,7 +887,8 @@ export function AdminDataPage() {
                             </p>
                           </td>
                           <td className="px-4 py-3 text-xs text-muted-foreground tabular-nums">
-                            {formatDateID(run.started_at)} · {formatTimeWita(run.started_at)}
+                            {formatDateID(run.started_at)} ·{' '}
+                            {formatTimeInTimezone(run.started_at, activeTimezone)}
                           </td>
                           <td className="px-4 py-3 text-xs tabular-nums">
                             {run.range_start ? `${run.range_start} – ${run.range_end}` : '—'}
@@ -1171,7 +1174,7 @@ export function AdminDataPage() {
                 <table className="w-full min-w-[620px] text-left text-xs">
                   <thead>
                     <tr className="border-b border-border bg-secondary/50 text-muted-foreground">
-                      <th className="p-3">Waktu (WITA)</th>
+                      <th className="p-3">Waktu ({activeTimezone})</th>
                       <th className="p-3">Laporan</th>
                       <th className="p-3">Format</th>
                       <th className="p-3 text-right">Jumlah Baris</th>
@@ -1189,7 +1192,8 @@ export function AdminDataPage() {
                       exportLogs.map((log) => (
                         <tr key={log.id}>
                           <td className="p-3 text-muted-foreground tabular-nums">
-                            {formatDateID(log.created_at)} · {formatTimeWita(log.created_at)}
+                            {formatDateID(log.created_at)} ·{' '}
+                            {formatTimeInTimezone(log.created_at, activeTimezone)}
                           </td>
                           <td className="p-3 font-medium text-foreground">{log.report_type}</td>
                           <td className="p-3 uppercase font-mono">{log.export_format}</td>
@@ -1275,14 +1279,15 @@ export function AdminDataPage() {
                   <span className="text-muted-foreground">Waktu:</span>{' '}
                   <strong>
                     {formatDateID(selectedFailedRun.started_at)} ·{' '}
-                    {formatTimeWita(selectedFailedRun.started_at)} WITA
+                    {formatTimeInTimezone(selectedFailedRun.started_at, activeTimezone)} (
+                    {activeTimezone})
                   </strong>
                 </p>
                 <p>
                   <span className="text-muted-foreground">Rentang:</span>{' '}
                   {selectedFailedRun.range_start ?? '—'} s.d. {selectedFailedRun.range_end ?? '—'}
                 </p>
-                <div className="rounded-lg border border-[#FECACA] bg-[var(--danger-bg)] p-3 text-[var(--danger-text)]">
+                <div className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] p-3 text-[var(--danger-text)]">
                   {selectedFailedRun.error_summary ?? 'Tidak ada ringkasan error.'}
                 </div>
                 {selectedFailedRun.error_details ? (

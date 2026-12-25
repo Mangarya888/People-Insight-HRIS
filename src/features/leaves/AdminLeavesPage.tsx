@@ -1,5 +1,6 @@
 import * as React from 'react';
-import { ExternalLink, X } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { CalendarDays, ExternalLink, X } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { PageHeader } from '@/components/common/PageHeader';
 import { RealtimeLiveBadge } from '@/components/common/RealtimeLiveBadge';
@@ -18,6 +19,7 @@ import {
 } from '@/features/leaves/leaveService';
 import { usePermission } from '@/features/rbac/usePermission';
 import { useCompanyRealtimeSync } from '@/hooks/useCompanyRealtimeSync';
+import { mapFriendlyError } from '@/lib/friendlyErrors';
 import { formatDateID } from '@/lib/format';
 import type { LeaveApprovalLog, LeaveRequest, LeaveType } from '@/types/domain';
 
@@ -58,7 +60,7 @@ export function AdminLeavesPage() {
       setLeaves(data);
     } catch (err) {
       if (!silent) {
-        setErrorMsg(err instanceof Error ? err.message : 'Gagal memuat pengajuan izin.');
+        setErrorMsg(mapFriendlyError(err, 'Gagal memuat pengajuan izin.'));
       }
     } finally {
       if (!silent) {
@@ -162,7 +164,7 @@ export function AdminLeavesPage() {
       setSelected(null);
       await loadLeaves();
     } catch (err) {
-      setReviewError(err instanceof Error ? err.message : 'Gagal memproses keputusan izin.');
+      setReviewError(mapFriendlyError(err, 'Gagal memproses keputusan izin.'));
     } finally {
       setSubmitting(false);
     }
@@ -182,7 +184,7 @@ export function AdminLeavesPage() {
       setConfirmEscalate(false);
       await loadLeaves();
     } catch (err) {
-      setReviewError(err instanceof Error ? err.message : 'Gagal mengeskalasi pengajuan.');
+      setReviewError(mapFriendlyError(err, 'Gagal mengeskalasi pengajuan.'));
     } finally {
       setSubmitting(false);
     }
@@ -209,7 +211,7 @@ export function AdminLeavesPage() {
         {toastMsg ? (
           <div
             role="status"
-            className="flex items-center justify-between rounded-lg border border-[#BBF7D0] bg-[var(--success-bg)] px-4 py-2.5 text-sm text-[var(--success-text)]"
+            className="flex items-center justify-between rounded-lg border border-[var(--success-border)] bg-[var(--success-bg)] px-4 py-2.5 text-sm text-[var(--success-text)]"
           >
             <span>{toastMsg}</span>
             <button
@@ -298,8 +300,28 @@ export function AdminLeavesPage() {
                 <tbody className="divide-y divide-border">
                   {visibleLeaves.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="px-4 py-8 text-center text-sm text-muted-foreground">
-                        Tidak ada pengajuan izin pada tab ini.
+                      <td colSpan={6} className="px-4 py-10 text-center">
+                        <div className="mx-auto max-w-md space-y-2.5">
+                          <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-accent text-primary">
+                            <CalendarDays className="h-5 w-5" aria-hidden="true" />
+                          </div>
+                          <p className="text-sm font-medium text-foreground">
+                            Tidak ada pengajuan izin pada tab ini.
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            Pengajuan izin, sakit, atau cuti dari karyawan akan otomatis tampil di
+                            sini untuk ditinjau sesuai alur persetujuan.
+                          </p>
+                          {canManageLeave ? (
+                            <div className="pt-1">
+                              <Link to="/admin/leave-management">
+                                <Button variant="outline" size="sm">
+                                  Atur kebijakan cuti
+                                </Button>
+                              </Link>
+                            </div>
+                          ) : null}
+                        </div>
                       </td>
                     </tr>
                   ) : (

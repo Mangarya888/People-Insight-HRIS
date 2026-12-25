@@ -1,5 +1,6 @@
 import * as React from 'react';
-import { X } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Clock, X } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { PageHeader } from '@/components/common/PageHeader';
 import { RealtimeLiveBadge } from '@/components/common/RealtimeLiveBadge';
@@ -12,8 +13,9 @@ import {
 } from '@/features/attendance/attendanceService';
 import { useAuth } from '@/features/auth/useAuth';
 import { useCompanyRealtimeSync } from '@/hooks/useCompanyRealtimeSync';
+import { mapFriendlyError } from '@/lib/friendlyErrors';
 import { formatDateID } from '@/lib/format';
-import { formatTimeWita, getTodayWitaISO } from '@/lib/geo';
+import { formatTimeInTimezone, getTodayWitaISO } from '@/lib/geo';
 import type { AttendanceRecord } from '@/types/domain';
 
 function isRecordIncomplete(rec: AttendanceRecord): boolean {
@@ -31,7 +33,9 @@ function isRecordIncomplete(rec: AttendanceRecord): boolean {
 }
 
 export function AdminAttendancePage() {
-  const { activeCompanyId } = useAuth();
+  const { activeCompanyId, companies } = useAuth();
+  const activeCompany = (companies ?? []).find((c) => c.id === activeCompanyId) ?? null;
+  const activeTimezone = activeCompany?.timezone ?? 'Asia/Makassar';
   const [dateFilter, setDateFilter] = React.useState(getTodayWitaISO());
   const [loading, setLoading] = React.useState(true);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
@@ -51,7 +55,7 @@ export function AdminAttendancePage() {
       setRecords(data);
     } catch (err) {
       if (!silent) {
-        setErrorMsg(err instanceof Error ? err.message : 'Gagal memuat catatan absensi.');
+        setErrorMsg(mapFriendlyError(err, 'Gagal memuat catatan absensi.'));
       }
     } finally {
       if (!silent) {
@@ -154,8 +158,31 @@ export function AdminAttendancePage() {
                 <tbody className="divide-y divide-border">
                   {records.length === 0 ? (
                     <tr>
-                      <td colSpan={8} className="px-4 py-8 text-center text-sm text-muted-foreground">
-                        Belum ada catatan absensi pada filter tanggal ini.
+                      <td colSpan={8} className="px-4 py-10 text-center">
+                        <div className="mx-auto max-w-md space-y-2.5">
+                          <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-accent text-primary">
+                            <Clock className="h-5 w-5" aria-hidden="true" />
+                          </div>
+                          <p className="text-sm font-medium text-foreground">
+                            Belum ada catatan absensi pada filter tanggal ini.
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            Tampilkan seluruh tanggal terbaru atau pastikan titik lokasi &amp; jam
+                            kerja kantor sudah diatur agar karyawan dapat melakukan check-in.
+                          </p>
+                          <div className="flex flex-wrap justify-center gap-2 pt-1">
+                            {dateFilter ? (
+                              <Button variant="outline" size="sm" onClick={() => setDateFilter('')}>
+                                Tampilkan terbaru
+                              </Button>
+                            ) : null}
+                            <Link to="/admin/settings">
+                              <Button variant="outline" size="sm">
+                                Pengaturan kantor
+                              </Button>
+                            </Link>
+                          </div>
+                        </div>
                       </td>
                     </tr>
                   ) : (
@@ -173,8 +200,12 @@ export function AdminAttendancePage() {
                           <td className="px-4 py-3 text-muted-foreground">
                             {rec.department?.name ?? '—'}
                           </td>
-                          <td className="px-4 py-3 tabular-nums">{formatTimeWita(rec.check_in_at)}</td>
-                          <td className="px-4 py-3 tabular-nums">{formatTimeWita(rec.check_out_at)}</td>
+                          <td className="px-4 py-3 tabular-nums">
+                            {formatTimeInTimezone(rec.check_in_at, activeTimezone)}
+                          </td>
+                          <td className="px-4 py-3 tabular-nums">
+                            {formatTimeInTimezone(rec.check_out_at, activeTimezone)}
+                          </td>
                           <td className="px-4 py-3">
                             {incomplete ? (
                               <StatusChip label="Belum lengkap" tone="warning" />
@@ -222,7 +253,7 @@ export function AdminAttendancePage() {
                   </h2>
                   <p className="text-xs text-muted-foreground">
                     {formatDateID(selected.work_date)} · Jadwal {selected.scheduled_start.slice(0, 5)}–
-                    {selected.scheduled_end.slice(0, 5)} WITA
+                    {selected.scheduled_end.slice(0, 5)} ({activeTimezone})
                   </p>
                 </div>
                 <button
@@ -238,7 +269,7 @@ export function AdminAttendancePage() {
               <div className="space-y-4">
                 <div className="space-y-2">
                   <p className="text-xs font-semibold text-foreground">
-                    Foto Masuk ({formatTimeWita(selected.check_in_at)})
+                    Foto Masuk ({formatTimeInTimezone(selected.check_in_at, activeTimezone)})
                   </p>
                   <p className="text-xs text-muted-foreground tabular-nums">
                     Jarak: {Math.round(selected.in_distance_m)} m · Akurasi:{' '}
@@ -258,7 +289,7 @@ export function AdminAttendancePage() {
                 {selected.check_out_at ? (
                   <div className="space-y-2 border-t border-border pt-4">
                     <p className="text-xs font-semibold text-foreground">
-                      Foto Pulang ({formatTimeWita(selected.check_out_at)})
+                      Foto Pulang ({formatTimeInTimezone(selected.check_out_at, activeTimezone)})
                     </p>
                     <p className="text-xs text-muted-foreground tabular-nums">
                       Jarak: {selected.out_distance_m !== null ? `${Math.round(selected.out_distance_m)} m` : '—'} · Akurasi:{' '}

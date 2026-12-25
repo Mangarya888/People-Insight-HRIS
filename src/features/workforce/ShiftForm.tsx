@@ -3,8 +3,10 @@ import { X } from 'lucide-react';
 import { TimePicker24h } from '@/components/common/TimePicker24h';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useAuth } from '@/features/auth/useAuth';
 import { shiftSchema } from '@/features/workforce/workforceSchemas';
 import { upsertShift } from '@/features/workforce/workforceService';
+import { mapFriendlyError } from '@/lib/friendlyErrors';
 import type { Shift } from '@/types/domain';
 
 interface ShiftFormProps {
@@ -14,6 +16,10 @@ interface ShiftFormProps {
 }
 
 export function ShiftForm({ initialShift, onClose, onSaved }: ShiftFormProps) {
+  const { companies, activeCompanyId } = useAuth();
+  const activeCompany = (companies ?? []).find((c) => c.id === activeCompanyId) ?? null;
+  const activeTimezone = activeCompany?.timezone ?? 'Asia/Makassar';
+
   const [code, setCode] = React.useState(initialShift?.code ?? '');
   const [name, setName] = React.useState(initialShift?.name ?? '');
   const [startTime, setStartTime] = React.useState(initialShift?.start_time.slice(0, 5) ?? '08:00');
@@ -63,7 +69,7 @@ export function ShiftForm({ initialShift, onClose, onSaved }: ShiftFormProps) {
       await onSaved();
       onClose();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Gagal menyimpan shift.');
+      setErrorMsg(mapFriendlyError(err, 'Gagal menyimpan shift.'));
     } finally {
       setSubmitting(false);
     }
@@ -94,7 +100,7 @@ export function ShiftForm({ initialShift, onClose, onSaved }: ShiftFormProps) {
         {errorMsg ? (
           <div
             role="alert"
-            className="rounded-lg border border-[#FECACA] bg-[var(--danger-bg)] px-3 py-2 text-xs text-[var(--danger-text)]"
+            className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3 py-2 text-xs text-[var(--danger-text)]"
           >
             {errorMsg}
           </div>
@@ -129,13 +135,13 @@ export function ShiftForm({ initialShift, onClose, onSaved }: ShiftFormProps) {
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <TimePicker24h
               id="sh-start"
-              label="Jam Masuk (24 jam WITA)"
+              label={`Jam Masuk (24 jam · ${activeTimezone})`}
               value={startTime}
               onChange={setStartTime}
             />
             <TimePicker24h
               id="sh-end"
-              label="Jam Pulang (24 jam WITA)"
+              label={`Jam Pulang (24 jam · ${activeTimezone})`}
               value={endTime}
               onChange={setEndTime}
             />

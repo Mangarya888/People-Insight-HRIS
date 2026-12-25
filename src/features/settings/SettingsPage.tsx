@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { adminSetOffice, getActiveOffice } from '@/features/attendance/attendanceService';
 import { useAuth } from '@/features/auth/useAuth';
 import { changePasswordSchema } from '@/features/employees/employeeSchemas';
+import { mapFriendlyError } from '@/lib/friendlyErrors';
 import { requestBrowserLocation } from '@/lib/geo';
 import { supabase } from '@/lib/supabase';
 import type { UserRole } from '@/types/domain';
@@ -23,7 +24,9 @@ function isValidTime24h(val: string): boolean {
 }
 
 export function SettingsPage({ role }: SettingsPageProps) {
-  const { context, signOut } = useAuth();
+  const { context, signOut, companies, activeCompanyId } = useAuth();
+  const activeCompany = (companies ?? []).find((c) => c.id === activeCompanyId) ?? null;
+  const activeTimezone = activeCompany?.timezone ?? 'Asia/Makassar';
 
   // Office settings (Admin only)
   const [officeName, setOfficeName] = React.useState('');
@@ -63,7 +66,7 @@ export function SettingsPage({ role }: SettingsPageProps) {
         }
       } catch (err) {
         if (active) {
-          setOfficeError(err instanceof Error ? err.message : 'Gagal memuat pengaturan kantor.');
+          setOfficeError(mapFriendlyError(err, 'Gagal memuat pengaturan kantor.'));
         }
       } finally {
         if (active) setOfficeLoading(false);
@@ -202,7 +205,7 @@ export function SettingsPage({ role }: SettingsPageProps) {
           <section className="rounded-[10px] border border-border bg-card p-5 space-y-4">
             <div>
               <h2 className="text-base font-semibold text-foreground">
-                Lokasi kantor &amp; jam kerja (WITA)
+                Lokasi kantor &amp; jam kerja ({activeTimezone})
               </h2>
               <p className="mt-0.5 text-xs text-muted-foreground">
                 Isi koordinat riil lokasi pengujian yang disepakati. Perubahan tidak mengubah
@@ -213,7 +216,7 @@ export function SettingsPage({ role }: SettingsPageProps) {
             {officeError ? (
               <div
                 role="alert"
-                className="rounded-lg border border-[#FECACA] bg-[var(--danger-bg)] px-3 py-2 text-xs text-[var(--danger-text)]"
+                className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3 py-2 text-xs text-[var(--danger-text)]"
               >
                 {officeError}
               </div>
@@ -221,7 +224,7 @@ export function SettingsPage({ role }: SettingsPageProps) {
             {officeSuccess ? (
               <div
                 role="status"
-                className="rounded-lg border border-[#BBF7D0] bg-[var(--success-bg)] px-3 py-2 text-xs text-[var(--success-text)]"
+                className="rounded-lg border border-[var(--success-border)] bg-[var(--success-bg)] px-3 py-2 text-xs text-[var(--success-text)]"
               >
                 {officeSuccess}
               </div>
@@ -304,14 +307,14 @@ export function SettingsPage({ role }: SettingsPageProps) {
                   </div>
                   <TimePicker24h
                     id="office-start"
-                    label="Jam masuk (24 jam WITA) *"
+                    label={`Jam masuk (24 jam · ${activeTimezone}) *`}
                     value={workStart}
                     onChange={setWorkStart}
                     disabled={officeSaving}
                   />
                   <TimePicker24h
                     id="office-end"
-                    label="Jam pulang (24 jam WITA) *"
+                    label={`Jam pulang (24 jam · ${activeTimezone}) *`}
                     value={workEnd}
                     onChange={setWorkEnd}
                     disabled={officeSaving}
