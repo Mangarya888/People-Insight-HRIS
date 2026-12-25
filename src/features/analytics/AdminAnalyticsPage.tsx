@@ -13,7 +13,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { Download } from 'lucide-react';
+import { Download, FileSpreadsheet, FileText } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { ChartCard } from '@/components/common/ChartCard';
 import { FreshnessBanner } from '@/components/common/FreshnessBanner';
@@ -25,13 +25,25 @@ import {
   getHrAnalytics,
   getHrReport,
   type HrAnalyticsResponse,
+  logReportExport,
   refreshAttendanceFacts,
 } from '@/features/analytics/analyticsService';
+import { useAuth } from '@/features/auth/useAuth';
 import { listDepartments } from '@/features/employees/employeeService';
+import { usePermission } from '@/features/rbac/usePermission';
 import { buildSafeCsv, triggerCsvDownload } from '@/lib/csv';
-import { formatDateID, formatIDR, formatIDRCompact, formatPercent } from '@/lib/format';
+import {
+  formatCurrency,
+  formatCurrencyCompact,
+  formatDateID,
+  formatPercent,
+} from '@/lib/format';
 import { formatTimeWita, getTodayWitaISO } from '@/lib/geo';
+import { triggerReportPdfDownload } from '@/lib/reportPdf';
+import { buildSafeXlsxBytes, triggerXlsxDownload } from '@/lib/xlsx';
 import type { Department } from '@/types/domain';
+
+type AnalyticsTab = 'overview' | 'workforce' | 'leave_overtime' | 'payroll';
 
 const STATUS_META: Record<string, { label: string; color: string }> = {
   present: { label: 'Hadir', color: '#426B4D' },
@@ -40,10 +52,26 @@ const STATUS_META: Record<string, { label: string; color: string }> = {
   pending: { label: 'Belum selesai', color: '#B45309' },
 };
 
+const SUMMARY_COLUMNS = [
+  { key: 'employee_code', label: 'Kode' },
+  { key: 'full_name', label: 'Nama Karyawan' },
+  { key: 'department_name', label: 'Departemen' },
+  { key: 'present_days', label: 'Hadir', align: 'right' as const },
+  { key: 'late_days', label: 'Telat', align: 'right' as const },
+  { key: 'total_late_minutes', label: 'Menit Telat', align: 'right' as const },
+  { key: 'leave_days', label: 'Izin', align: 'right' as const },
+  { key: 'absent_days', label: 'Alpa', align: 'right' as const },
+  { key: 'incomplete_days', label: 'Incomplete', align: 'right' as const },
+];
+
 export function AdminAnalyticsPage() {
+  const { companies, activeCompanyId } = useAuth();
+  const activeCompany = (companies ?? []).find((c) => c.id === activeCompanyId);
+  const canExportReports = usePermission('reports.export', 'any').allowed;
   const todayWita = getTodayWitaISO();
   const defaultStart = `${todayWita.slice(0, 7)}-01`;
 
+  const [tab, setTab] = React.useState<AnalyticsTab>('overview');
   const [startDate, setStartDate] = React.useState(defaultStart);
   const [endDate, setEndDate] = React.useState(todayWita);
   const [departmentId, setDepartmentId] = React.useState('');
@@ -51,8 +79,12 @@ export function AdminAnalyticsPage() {
 
   const [loading, setLoading] = React.useState(true);
   const [refreshing, setRefreshing] = React.useState(false);
+  const [exporting, setExporting] = React.useState(false);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
+  const [toastMsg, setToastMsg] = React.useState<string | null>(null);
   const [analytics, setAnalytics] = React.useState<HrAnalyticsResponse | null>(null);
+
+  const activeCurrency = analytics?.currency ?? activeCompany?.currency ?? 'IDR';
 
   const loadAnalytics = React.useCallback(async () => {
     setLoading(true);
@@ -78,8 +110,14 @@ export function AdminAnalyticsPage() {
   const handleRefreshEtl = async () => {
     setRefreshing(true);
     setErrorMsg(null);
+    setToastMsg(null);
     try {
-      await refreshAttendanceFacts(startDate, endDate);
+      const res = await refreshAttendanceFacts(startDate, endDate);
+      setToastMsg(
+        `ETL analitik selesai (${res.rows_written} baris fakta ditulis${
+          res.duration_ms !== undefined ? ` dalam ${res.duration_ms} ms` : ''
+        }).`,
+      );
       await loadAnalytics();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Gagal menjalankan ETL analitik.');
@@ -88,34 +126,64 @@ export function AdminAnalyticsPage() {
     }
   };
 
-  const handleExportSummary = async () => {
+  const handleExportSummary = async (format: 'csv' | 'xlsx' | 'pdf') => {
+    setExporting(true);
+    setErrorMsg(null);
     try {
       const rows = await getHrReport('attendance_summary', startDate, endDate, departmentId || null);
       if (rows.length === 0) {
         setErrorMsg('Belum ada data ringkasan absensi pada rentang/filter ini untuk diekspor.');
         return;
       }
-      const csv = buildSafeCsv(
-        [
-          'employee_code',
-          'full_name',
-          'department_name',
-          'present_days',
-          'late_days',
-          'total_late_minutes',
-          'leave_days',
-          'absent_days',
-          'incomplete_days',
-        ],
-        rows,
-      );
-      triggerCsvDownload(`ringkasan-absensi-${startDate}-sd-${endDate}.csv`, csv);
+      const baseName = `ringkasan-absensi-${startDate}-sd-${endDate}`;
+      if (format === 'csv') {
+        const csv = buildSafeCsv(
+          SUMMARY_COLUMNS.map((c) => c.key),
+          rows,
+        );
+        triggerCsvDownload(`${baseName}.csv`, csv);
+      } else if (format === 'xlsx') {
+        const bytes = buildSafeXlsxBytes(
+          'Ringkasan Absensi',
+          SUMMARY_COLUMNS.map((c) => ({ key: c.key, label: c.label })),
+          rows,
+          [
+            `PeopleInsight — Ringkasan Absensi (${activeCompany?.display_name ?? 'Perusahaan Aktif'})`,
+            `Periode: ${startDate} s.d. ${endDate} (WITA)`,
+          ],
+        );
+        triggerXlsxDownload(`${baseName}.xlsx`, bytes);
+      } else {
+        triggerReportPdfDownload(`${baseName}.pdf`, {
+          title: 'Ringkasan Absensi (ETL Facts)',
+          subtitle: `Periode ${formatDateID(startDate)} – ${formatDateID(endDate)}`,
+          companyLabel: `${activeCompany?.display_name ?? 'PeopleInsight'} (${activeCurrency})`,
+          currency: activeCurrency,
+          columns: SUMMARY_COLUMNS,
+          rows,
+        });
+      }
+      void logReportExport({
+        reportType: 'attendance_summary',
+        exportFormat: format,
+        filters: { start_date: startDate, end_date: endDate, department_id: departmentId || null },
+        rowCount: rows.length,
+      }).catch(() => {});
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Gagal mengekspor CSV.');
+      setErrorMsg(err instanceof Error ? err.message : 'Gagal mengekspor laporan.');
+    } finally {
+      setExporting(false);
     }
   };
 
   const kpis = analytics?.kpis;
+  const empAna = analytics?.employee_analytics;
+  const attAna = analytics?.attendance_analytics;
+  const lvAna = analytics?.leave_analytics;
+  const otAna = analytics?.overtime_analytics;
+  const wfDist = analytics?.workforce_distribution;
+  const payAna = analytics?.payroll_analytics;
+
   const statusChartData = (analytics?.status_distribution ?? []).map((item) => ({
     name: STATUS_META[item.status]?.label ?? item.status,
     value: item.total,
@@ -141,19 +209,46 @@ export function AdminAnalyticsPage() {
       <div className="space-y-5">
         <PageHeader
           title="People Analytics"
-          description="KPI dan grafik diturunkan dari tabel fakta ETL (`attendance_daily_facts`) dan snapshot payroll final."
+          description={`KPI dan grafik diturunkan dari tabel fakta ETL (attendance_daily_facts), transaksi terverifikasi, dan snapshot payroll final (${activeCurrency}).`}
           action={
-            <Button variant="outline" onClick={() => void handleExportSummary()}>
-              <Download className="h-4 w-4" aria-hidden="true" />
-              Ekspor CSV
-            </Button>
+            canExportReports ? (
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={exporting}
+                  onClick={() => void handleExportSummary('csv')}
+                >
+                  <Download className="h-4 w-4" aria-hidden="true" />
+                  Ekspor CSV
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={exporting}
+                  onClick={() => void handleExportSummary('xlsx')}
+                >
+                  <FileSpreadsheet className="h-4 w-4" aria-hidden="true" />
+                  Excel (.xlsx)
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={exporting}
+                  onClick={() => void handleExportSummary('pdf')}
+                >
+                  <FileText className="h-4 w-4" aria-hidden="true" />
+                  PDF
+                </Button>
+              </div>
+            ) : undefined
           }
         />
 
-        {/* Filter Bar */}
+        {/* Filter Bar — block labels for crisp vertical alignment (DEF-G15B2-05) */}
         <div className="flex flex-wrap items-end gap-3">
           <div className="space-y-1">
-            <label htmlFor="ana-start" className="text-xs font-medium text-foreground">
+            <label htmlFor="ana-start" className="block text-xs font-medium text-foreground">
               Dari tanggal
             </label>
             <Input
@@ -165,7 +260,7 @@ export function AdminAnalyticsPage() {
             />
           </div>
           <div className="space-y-1">
-            <label htmlFor="ana-end" className="text-xs font-medium text-foreground">
+            <label htmlFor="ana-end" className="block text-xs font-medium text-foreground">
               Sampai tanggal
             </label>
             <Input
@@ -178,7 +273,7 @@ export function AdminAnalyticsPage() {
             />
           </div>
           <div className="space-y-1">
-            <label htmlFor="ana-dept" className="text-xs font-medium text-foreground">
+            <label htmlFor="ana-dept" className="block text-xs font-medium text-foreground">
               Departemen
             </label>
             <select
@@ -206,6 +301,15 @@ export function AdminAnalyticsPage() {
           </div>
         ) : null}
 
+        {toastMsg ? (
+          <div
+            role="status"
+            className="rounded-lg border border-[#BBF7D0] bg-[var(--success-bg)] px-4 py-2.5 text-xs text-[var(--success-text)]"
+          >
+            {toastMsg}
+          </div>
+        ) : null}
+
         {analytics ? (
           <FreshnessBanner
             rangeLabel={`${formatDateID(startDate)} – ${formatDateID(endDate)}`}
@@ -222,20 +326,50 @@ export function AdminAnalyticsPage() {
           />
         ) : null}
 
+        {/* Domain Tabs */}
+        <div className="flex flex-wrap gap-6 border-b border-border" role="tablist">
+          {(
+            [
+              { id: 'overview', label: 'Ringkasan & Absensi' },
+              { id: 'workforce', label: 'Karyawan & Organisasi' },
+              { id: 'leave_overtime', label: 'Cuti & Lembur' },
+              ...(payAna ? [{ id: 'payroll' as const, label: `Payroll Final (${activeCurrency})` }] : []),
+            ] as { id: AnalyticsTab; label: string }[]
+          ).map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={tab === t.id}
+              onClick={() => setTab(t.id)}
+              className={`border-b-2 pb-2.5 text-sm font-medium ${
+                tab === t.id
+                  ? 'border-primary text-foreground'
+                  : 'border-transparent text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+
         {loading || !kpis ? (
-          <div className="rounded-[10px] border border-border bg-card p-8 text-center text-sm text-muted-foreground" aria-busy="true">
+          <div
+            className="rounded-[10px] border border-border bg-card p-8 text-center text-sm text-muted-foreground"
+            aria-busy="true"
+          >
             Memuat data analitik…
           </div>
-        ) : (
+        ) : tab === 'overview' ? (
           <>
             <section
               aria-label="Ringkasan KPI analitik"
-              className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6"
+              className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
             >
               <MetricCard
                 label="Active headcount"
                 value={String(kpis.active_headcount)}
-                helper={`Per ${formatDateID(endDate)}`}
+                helper={`Per ${formatDateID(endDate)} · Total ${empAna?.total_employees ?? kpis.active_headcount}`}
               />
               <MetricCard
                 label="Presence rate"
@@ -258,9 +392,19 @@ export function AdminAnalyticsPage() {
                 helper="Izin approved (hari kerja)"
               />
               <MetricCard
+                label="Pulang awal"
+                value={String(attAna?.early_leave ?? 0)}
+                helper="Check-out sebelum jam pulang"
+              />
+              <MetricCard
                 label="Incomplete"
                 value={String(kpis.incomplete_days)}
                 helper="Check-in tanpa pulang"
+              />
+              <MetricCard
+                label="Jam lembur disetujui"
+                value={`${(otAna?.approved_hours ?? 0).toLocaleString('id-ID', { maximumFractionDigits: 1 })} jam`}
+                helper={`${otAna?.approved ?? 0} pengajuan disetujui`}
               />
             </section>
 
@@ -380,7 +524,7 @@ export function AdminAnalyticsPage() {
               <ChartCard
                 className="lg:col-span-4"
                 title="Payroll gross bulanan"
-                subtitle="Khusus periode final (IDR simulasi)"
+                subtitle={`Khusus periode final (${activeCurrency} simulasi)`}
               >
                 {analytics.monthly_payroll.length === 0 ? (
                   <p className="py-12 text-center text-sm text-muted-foreground">
@@ -392,9 +536,14 @@ export function AdminAnalyticsPage() {
                       <BarChart data={analytics.monthly_payroll} margin={{ top: 8, right: 12, left: 4, bottom: 0 }}>
                         <CartesianGrid stroke="#E0E3D8" strokeDasharray="3 3" vertical={false} />
                         <XAxis dataKey="bulan" tick={{ fill: '#59675D', fontSize: 11 }} axisLine={{ stroke: '#E0E3D8' }} tickLine={false} />
-                        <YAxis tickFormatter={formatIDRCompact} tick={{ fill: '#59675D', fontSize: 11 }} axisLine={false} tickLine={false} />
+                        <YAxis
+                          tickFormatter={(val: number) => formatCurrencyCompact(val, activeCurrency)}
+                          tick={{ fill: '#59675D', fontSize: 11 }}
+                          axisLine={false}
+                          tickLine={false}
+                        />
                         <Tooltip
-                          formatter={(val: number) => formatIDR(val)}
+                          formatter={(val: number) => formatCurrency(val, activeCurrency)}
                           contentStyle={{ backgroundColor: '#FFFFFF', borderColor: '#E0E3D8', borderRadius: '8px', fontSize: '12px' }}
                         />
                         <Bar dataKey="gross" name="Gross payroll" fill="#426B4D" radius={[4, 4, 0, 0]} />
@@ -407,9 +556,7 @@ export function AdminAnalyticsPage() {
 
             {highestLateDept ? (
               <section className="rounded-[10px] border border-border bg-card p-4 md:p-5">
-                <h2 className="text-sm font-semibold text-foreground">
-                  Ringkasan berbasis aturan
-                </h2>
+                <h2 className="text-sm font-semibold text-foreground">Ringkasan berbasis aturan</h2>
                 <p className="mt-1 text-sm text-muted-foreground">
                   Departemen <strong>{highestLateDept.departemen}</strong> memiliki tingkat
                   keterlambatan terbesar pada rentang ini ({highestLateDept.telat} terlambat dari{' '}
@@ -419,6 +566,289 @@ export function AdminAnalyticsPage() {
               </section>
             ) : null}
           </>
+        ) : tab === 'workforce' && empAna && wfDist ? (
+          <div className="space-y-5">
+            <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+              <MetricCard label="Total karyawan" value={String(empAna.total_employees)} helper="Seluruh status" />
+              <MetricCard label="Karyawan aktif" value={String(empAna.active_employees)} helper="Status active" />
+              <MetricCard label="Nonaktif" value={String(empAna.inactive_employees)} helper="Status inactive" />
+              <MetricCard label="Rekrutmen baru" value={String(empAna.new_hires)} helper="Masuk pada rentang ini" />
+              <MetricCard
+                label="Turnover"
+                value={`${empAna.turnover_rate_pct}%`}
+                helper={`${empAna.turnover_count} keluar pada rentang ini`}
+              />
+            </section>
+
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+              <ChartCard title="Pertumbuhan karyawan (6 bulan)" subtitle="Headcount aktif bulanan">
+                <div className="h-[240px] w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <LineChart data={empAna.monthly_growth} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
+                      <CartesianGrid stroke="#E0E3D8" strokeDasharray="3 3" vertical={false} />
+                      <XAxis dataKey="month" tick={{ fill: '#59675D', fontSize: 11 }} />
+                      <YAxis allowDecimals={false} tick={{ fill: '#59675D', fontSize: 11 }} />
+                      <Tooltip />
+                      <Line type="monotone" dataKey="headcount" name="Headcount" stroke="#1C3829" strokeWidth={2.5} />
+                    </LineChart>
+                  </ResponsiveContainer>
+                </div>
+              </ChartCard>
+
+              <ChartCard title="Distribusi berdasarkan Cabang & Unit Bisnis" subtitle="Struktur organisasi aktif">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 text-xs">
+                  <div>
+                    <p className="font-semibold text-foreground mb-2">Per Cabang</p>
+                    <ul className="space-y-1.5">
+                      {wfDist.by_branch.map((b) => (
+                        <li key={b.branch} className="flex justify-between border-b border-border/60 pb-1">
+                          <span>{b.branch}</span>
+                          <span className="font-medium tabular-nums">{b.total}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div>
+                    <p className="font-semibold text-foreground mb-2">Per Unit Bisnis</p>
+                    <ul className="space-y-1.5">
+                      {wfDist.by_business_unit.map((bu) => (
+                        <li key={bu.business_unit} className="flex justify-between border-b border-border/60 pb-1">
+                          <span>{bu.business_unit}</span>
+                          <span className="font-medium tabular-nums">{bu.total}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              </ChartCard>
+            </div>
+
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+              <div className="rounded-[10px] border border-border bg-card p-4 space-y-2 text-xs">
+                <h3 className="text-sm font-semibold text-foreground">Distribusi Jabatan</h3>
+                {wfDist.by_position.map((p) => (
+                  <div key={p.position} className="flex justify-between border-b border-border/60 py-1">
+                    <span>{p.position}</span>
+                    <span className="font-medium tabular-nums">{p.total}</span>
+                  </div>
+                ))}
+              </div>
+              <div className="rounded-[10px] border border-border bg-card p-4 space-y-2 text-xs">
+                <h3 className="text-sm font-semibold text-foreground">Distribusi Job Grade</h3>
+                {wfDist.by_job_grade.map((g) => (
+                  <div key={g.job_grade} className="flex justify-between border-b border-border/60 py-1">
+                    <span>{g.job_grade}</span>
+                    <span className="font-medium tabular-nums">{g.total}</span>
+                  </div>
+                ))}
+              </div>
+              <div className="rounded-[10px] border border-border bg-card p-4 space-y-2 text-xs">
+                <h3 className="text-sm font-semibold text-foreground">Tipe Kontrak & Mutasi</h3>
+                {empAna.by_employment_type.map((et) => (
+                  <div key={et.employment_type} className="flex justify-between border-b border-border/60 py-1">
+                    <span className="capitalize">{et.employment_type}</span>
+                    <span className="font-medium tabular-nums">{et.total}</span>
+                  </div>
+                ))}
+                {wfDist.workforce_movement.length > 0 ? (
+                  <div className="pt-2">
+                    <p className="font-semibold text-muted-foreground mb-1">Pergerakan Penugasan (Rentang Ini)</p>
+                    {wfDist.workforce_movement.map((m) => (
+                      <div key={m.assignment_type} className="flex justify-between py-0.5">
+                        <span className="capitalize">{m.assignment_type}</span>
+                        <span className="font-medium tabular-nums">{m.total}</span>
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            </div>
+
+            <div className="rounded-[10px] border border-border bg-card overflow-hidden">
+              <div className="border-b border-border px-4 py-3">
+                <h3 className="text-sm font-semibold text-foreground">Indikator Kinerja per Departemen</h3>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[640px] text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-border bg-secondary/50 text-muted-foreground">
+                      <th className="p-3">Departemen</th>
+                      <th className="p-3 text-right">Headcount</th>
+                      <th className="p-3 text-right">Hadir / Expected</th>
+                      <th className="p-3 text-right">Presence (%)</th>
+                      <th className="p-3 text-right">Telat</th>
+                      <th className="p-3 text-right">Lembur (Jam)</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {wfDist.department_indicators.map((di) => (
+                      <tr key={di.department_id}>
+                        <td className="p-3 font-medium text-foreground">{di.department_name}</td>
+                        <td className="p-3 text-right tabular-nums">{di.headcount}</td>
+                        <td className="p-3 text-right tabular-nums">
+                          {di.present_days} / {di.expected_days}
+                        </td>
+                        <td className="p-3 text-right tabular-nums">{di.presence_rate_pct}%</td>
+                        <td className="p-3 text-right tabular-nums">{di.late_days}</td>
+                        <td className="p-3 text-right tabular-nums">{di.overtime_hours}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        ) : tab === 'leave_overtime' && lvAna && otAna ? (
+          <div className="space-y-5">
+            <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <MetricCard label="Pengajuan cuti/izin" value={String(lvAna.total_requests)} helper={`Disetujui: ${lvAna.approved} · Pending: ${lvAna.pending} · Ditolak: ${lvAna.rejected}`} />
+              <MetricCard label="Pengajuan lembur" value={String(otAna.total_requests)} helper={`Disetujui: ${otAna.approved} · Pending: ${otAna.pending} · Ditolak: ${otAna.rejected}`} />
+              <MetricCard label="Total jam lembur" value={`${otAna.approved_hours} jam`} helper="Hanya lembur disetujui" />
+              <MetricCard label={`Biaya lembur (${activeCurrency})`} value={formatCurrency(otAna.approved_cost, activeCurrency)} helper="Terverifikasi pada rentang ini" />
+            </section>
+
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+              <div className="rounded-[10px] border border-border bg-card p-4 space-y-3">
+                <h3 className="text-sm font-semibold text-foreground">Distribusi Pengajuan Cuti/Izin</h3>
+                {lvAna.by_type.length === 0 ? (
+                  <p className="text-xs text-muted-foreground">Belum ada pengajuan cuti pada rentang ini.</p>
+                ) : (
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-border text-muted-foreground">
+                        <th className="py-2">Jenis</th>
+                        <th className="py-2 text-right">Total</th>
+                        <th className="py-2 text-right">Disetujui</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {lvAna.by_type.map((lt) => (
+                        <tr key={lt.leave_type} className="border-b border-border/60">
+                          <td className="py-2 font-medium">{lt.leave_type}</td>
+                          <td className="py-2 text-right tabular-nums">{lt.total}</td>
+                          <td className="py-2 text-right tabular-nums">{lt.approved}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+
+              <div className="rounded-[10px] border border-border bg-card p-4 space-y-3">
+                <h3 className="text-sm font-semibold text-foreground">Ringkasan Saldo Cuti (Ledger Aktif)</h3>
+                {lvAna.balance_summary.length === 0 ? (
+                  <p className="text-xs text-muted-foreground">Belum ada saldo ledger cuti aktif.</p>
+                ) : (
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-border text-muted-foreground">
+                        <th className="py-2">Jenis Cuti</th>
+                        <th className="py-2 text-right">Hak</th>
+                        <th className="py-2 text-right">Terpakai</th>
+                        <th className="py-2 text-right">Sisa</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {lvAna.balance_summary.map((bs) => (
+                        <tr key={bs.leave_type_code} className="border-b border-border/60">
+                          <td className="py-2 font-medium">{bs.leave_type_name}</td>
+                          <td className="py-2 text-right tabular-nums">{bs.total_granted}</td>
+                          <td className="py-2 text-right tabular-nums">{bs.total_used}</td>
+                          <td className="py-2 text-right font-semibold tabular-nums">{bs.total_remaining}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+            </div>
+          </div>
+        ) : tab === 'payroll' && payAna ? (
+          <div className="space-y-5">
+            <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <MetricCard
+                label={`Gross payroll final (${payAna.currency})`}
+                value={formatCurrency(payAna.total_gross, payAna.currency)}
+                helper={`${payAna.finalized_periods_count} periode final (draft tidak dihitung)`}
+              />
+              <MetricCard
+                label={`Total tunjangan (${payAna.currency})`}
+                value={formatCurrency(payAna.total_allowances, payAna.currency)}
+                helper="Tetap, makan, lembur & bonus"
+              />
+              <MetricCard
+                label={`Total potongan (${payAna.currency})`}
+                value={formatCurrency(payAna.total_deductions, payAna.currency)}
+                helper="Potongan simulasi manual"
+              />
+              <MetricCard
+                label={`Net payroll final (${payAna.currency})`}
+                value={formatCurrency(payAna.total_net, payAna.currency)}
+                helper={
+                  payAna.latest_vs_previous.latest_month
+                    ? `Terbaru ${payAna.latest_vs_previous.latest_month}: ${formatCurrency(
+                        payAna.latest_vs_previous.latest_net,
+                        payAna.currency,
+                      )}`
+                    : 'Belum ada periode final'
+                }
+              />
+            </section>
+
+            <div className="rounded-[10px] border border-border bg-card overflow-hidden">
+              <div className="border-b border-border px-4 py-3">
+                <h3 className="text-sm font-semibold text-foreground">
+                  Payroll Final per Departemen ({payAna.currency})
+                </h3>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[640px] text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-border bg-secondary/50 text-muted-foreground">
+                      <th className="p-3">Departemen</th>
+                      <th className="p-3 text-right">Karyawan</th>
+                      <th className="p-3 text-right">Tunjangan</th>
+                      <th className="p-3 text-right">Potongan</th>
+                      <th className="p-3 text-right">Gross</th>
+                      <th className="p-3 text-right">Net</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {payAna.by_department.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="p-6 text-center text-muted-foreground">
+                          Belum ada data payroll final pada perusahaan ini.
+                        </td>
+                      </tr>
+                    ) : (
+                      payAna.by_department.map((d) => (
+                        <tr key={d.department_name}>
+                          <td className="p-3 font-medium text-foreground">{d.department_name}</td>
+                          <td className="p-3 text-right tabular-nums">{d.employees}</td>
+                          <td className="p-3 text-right tabular-nums">
+                            {formatCurrency(d.allowances, payAna.currency)}
+                          </td>
+                          <td className="p-3 text-right tabular-nums">
+                            {formatCurrency(d.deductions, payAna.currency)}
+                          </td>
+                          <td className="p-3 text-right tabular-nums">
+                            {formatCurrency(d.gross, payAna.currency)}
+                          </td>
+                          <td className="p-3 text-right font-semibold tabular-nums">
+                            {formatCurrency(d.net, payAna.currency)}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="rounded-[10px] border border-border bg-card p-6 text-center text-sm text-muted-foreground">
+            Data analitik pada tab ini tidak tersedia atau memerlukan izin tambahan.
+          </div>
         )}
       </div>
     </AppShell>

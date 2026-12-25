@@ -3,6 +3,12 @@
 
 BEGIN;
 
+-- Isolate rolled-back test transaction from pre-existing PI-HQ finalized payroll
+UPDATE public.overtime_requests SET payroll_period_id = NULL, is_locked_in_payroll = false
+WHERE company_id = '00000000-0000-4000-8000-000000000010'::uuid AND payroll_period_id IS NOT NULL;
+DELETE FROM public.payroll_records WHERE company_id = '00000000-0000-4000-8000-000000000010'::uuid;
+DELETE FROM public.payroll_periods WHERE company_id = '00000000-0000-4000-8000-000000000010'::uuid;
+
 INSERT INTO auth.users (id, email)
 VALUES
   ('11111111-1111-1111-1111-111111111111', 'admin.g4@peopleinsight.demo'),
@@ -27,11 +33,28 @@ SELECT public.admin_upsert_employee(
 DO $$
 DECLARE
   v_emp_id uuid;
+  v_other_emp record;
   v_period public.payroll_periods;
   v_rec public.payroll_records;
 BEGIN
   SELECT id INTO v_emp_id FROM public.employees WHERE employee_code = 'G4-001';
   PERFORM public.admin_set_salary_component(v_emp_id, '2026-10-01', 4000000, 300000, 25000);
+
+  -- Ensure any pre-seeded active demo employees in PI-HQ also have a synthetic salary component within this rolled-back test tx
+  FOR v_other_emp IN
+    SELECT e.id
+    FROM public.employees e
+    LEFT JOIN public.profiles p ON p.id = e.profile_id
+    WHERE e.status = 'active'
+      AND e.id <> v_emp_id
+      AND COALESCE(p.role, 'employee') = 'employee'
+      AND NOT EXISTS (
+        SELECT 1 FROM public.salary_components sc
+        WHERE sc.employee_id = e.id AND sc.effective_from <= '2026-10-31'::date
+      )
+  LOOP
+    PERFORM public.admin_set_salary_component(v_other_emp.id, '2026-10-01', 5000000, 500000, 25000);
+  END LOOP;
 
   v_period := public.generate_payroll('2026-10-01');
   SELECT * INTO v_rec FROM public.payroll_records WHERE period_id = v_period.id AND employee_id = v_emp_id;

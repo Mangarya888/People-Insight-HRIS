@@ -43,6 +43,42 @@ export function formatIDRCompact(amount: number): string {
 }
 
 /**
+ * Format integer currency amount safely without mixing IDR and non-IDR ISO currencies (e.g. SGD).
+ */
+export function formatCurrency(
+  amount: number | null | undefined,
+  currency = 'IDR',
+): string {
+  const iso = (currency || 'IDR').toUpperCase();
+  if (iso === 'IDR') return formatIDR(amount);
+  if (amount === null || amount === undefined || Number.isNaN(amount)) {
+    return '—';
+  }
+  const rounded = Math.trunc(amount);
+  const absFormatted = Math.abs(rounded)
+    .toString()
+    .replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return rounded < 0 ? `-${iso} ${absFormatted}` : `${iso} ${absFormatted}`;
+}
+
+/**
+ * Format compact currency value for chart axes per ISO currency.
+ */
+export function formatCurrencyCompact(amount: number, currency = 'IDR'): string {
+  const iso = (currency || 'IDR').toUpperCase();
+  if (iso === 'IDR') return formatIDRCompact(amount);
+  if (Math.abs(amount) >= 1_000_000) {
+    const jt = amount / 1_000_000;
+    const formatted = Number.isInteger(jt) ? jt.toString() : jt.toFixed(1).replace('.', ',');
+    return `${iso} ${formatted} jt`;
+  }
+  if (Math.abs(amount) >= 1_000) {
+    return `${iso} ${Math.round(amount / 1_000)} rb`;
+  }
+  return formatCurrency(amount, iso);
+}
+
+/**
  * Format calendar-only ISO date (YYYY-MM-DD) safely without UTC day shift.
  */
 export function formatDateID(isoDate: string | null | undefined): string {
@@ -79,10 +115,26 @@ export function maskNikDemo(nik: string | null | undefined): string {
 }
 
 /**
- * Extract up to 2 uppercase initials from full name.
+ * Extract up to 2 uppercase initials from full name, ignoring parenthetical
+ * annotations (e.g. "(Demo)") and surrounding punctuation without mutating input.
  */
-export function getInitials(fullName: string): string {
-  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+export function getInitials(fullName: string | null | undefined): string {
+  if (!fullName) return 'PI';
+
+  const extractTokens = (raw: string): string[] =>
+    raw
+      .trim()
+      .split(/\s+/)
+      .map((token) => token.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ''))
+      .filter((token) => /[\p{L}\p{N}]/u.test(token));
+
+  const withoutAnnotations = fullName.replace(/\([^)]*\)|\[[^\]]*\]/g, ' ');
+  let parts = extractTokens(withoutAnnotations);
+
+  if (parts.length === 0) {
+    parts = extractTokens(fullName);
+  }
+
   if (parts.length === 0) return 'PI';
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();

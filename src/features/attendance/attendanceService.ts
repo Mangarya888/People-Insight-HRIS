@@ -65,6 +65,23 @@ export async function getMyTodayApprovedLeave(): Promise<LeaveRequest | null> {
 export async function getMyTodayAttendance(): Promise<AttendanceRecord | null> {
   const client = requireClient();
   const today = getTodayWitaISO();
+  const prevDate = new Date(Date.parse(`${today}T00:00:00Z`) - 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+
+  // Check open session first (handles overnight check-in from previous date)
+  const { data: openData, error: openErr } = await client
+    .from('attendances')
+    .select('*')
+    .is('check_out_at', null)
+    .gte('work_date', prevDate)
+    .order('work_date', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (openErr) throw new Error(mapServerError(openErr));
+  if (openData) return openData as AttendanceRecord;
+
   const { data, error } = await client
     .from('attendances')
     .select('*')

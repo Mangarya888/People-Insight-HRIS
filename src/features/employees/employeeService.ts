@@ -25,14 +25,20 @@ export async function listDepartments(): Promise<Department[]> {
   return (data ?? []) as Department[];
 }
 
-export async function listEmployees(): Promise<Employee[]> {
+export async function listEmployees(companyId?: string | null): Promise<Employee[]> {
   const client = requireClient();
-  const { data, error } = await client
+  let query = client
     .from('employees')
     .select(
-      'id, profile_id, employee_code, full_name, department_id, position, hire_date, end_date, employment_type, status, phone, address, birth_date, emergency_contact, nik_demo, created_at, updated_at, department:departments(id, code, name)',
-    )
-    .order('employee_code', { ascending: true });
+      'id, company_id, profile_id, employee_code, full_name, department_id, manager_id, position, hire_date, end_date, employment_type, status, phone, address, birth_date, emergency_contact, nik_demo, created_at, updated_at, department:departments!employees_department_id_fkey(id, code, name)',
+    );
+
+  const normalizedCompanyId = typeof companyId === 'string' ? companyId.trim() : '';
+  if (normalizedCompanyId) {
+    query = query.eq('company_id', normalizedCompanyId);
+  }
+
+  const { data, error } = await query.order('employee_code', { ascending: true });
 
   if (error) throw new Error(mapServerError(error));
   return (data ?? []) as unknown as Employee[];
@@ -73,6 +79,7 @@ export async function upsertEmployee(input: {
   hire_date: string;
   end_date?: string | null;
   employment_type: EmploymentType;
+  manager_id?: string | null;
 }): Promise<Employee> {
   const client = requireClient();
   const { data, error } = await client.rpc('admin_upsert_employee', {
@@ -85,10 +92,82 @@ export async function upsertEmployee(input: {
     p_hire_date: input.hire_date,
     p_end_date: input.end_date || null,
     p_employment_type: input.employment_type,
+    p_manager_id: input.manager_id || null,
   });
 
   if (error) throw new Error(mapServerError(error));
   return data as Employee;
+}
+
+export interface EmployeeContractRow {
+  id: string;
+  contract_number: string;
+  contract_type: 'permanent' | 'contract' | 'intern' | 'probation';
+  status: 'scheduled' | 'active' | 'expired' | 'terminated';
+  valid_from: string;
+  valid_to: string | null;
+  is_rehire: boolean;
+}
+
+export interface EmployeeAssignmentTimelineRow {
+  id: string;
+  assignment_type: 'primary' | 'secondary' | 'acting';
+  position_title_snapshot: string;
+  effective_from: string;
+  effective_to: string | null;
+  allocation_pct: number;
+  is_active: boolean;
+}
+
+export interface EmployeeInvitationStatusRow {
+  id: string;
+  email: string;
+  status: 'created' | 'sent' | 'failed' | 'expired' | 'linked' | 'superseded';
+  version: number;
+  expires_at: string;
+  sent_at: string | null;
+  linked_at: string | null;
+}
+
+export interface EmployeeLifecycleDetail {
+  contracts: EmployeeContractRow[];
+  assignments: EmployeeAssignmentTimelineRow[];
+  invitations: EmployeeInvitationStatusRow[];
+}
+
+export async function getEmployeeLifecycle(
+  employeeId: string,
+): Promise<EmployeeLifecycleDetail> {
+  const client = requireClient();
+  const [contractsRes, assignmentsRes, invitationsRes] = await Promise.all([
+    client
+      .from('employee_contracts')
+      .select('id, contract_number, contract_type, status, valid_from, valid_to, is_rehire')
+      .eq('employee_id', employeeId)
+      .order('valid_from', { ascending: false }),
+    client
+      .from('employee_assignments')
+      .select(
+        'id, assignment_type, position_title_snapshot, effective_from, effective_to, allocation_pct, is_active',
+      )
+      .eq('employee_id', employeeId)
+      .order('effective_from', { ascending: false }),
+    client
+      .from('employee_invitations')
+      .select('id, email, status, version, expires_at, sent_at, linked_at')
+      .eq('employee_id', employeeId)
+      .order('version', { ascending: false }),
+  ]);
+
+  return {
+    contracts: contractsRes.error ? [] : ((contractsRes.data ?? []) as EmployeeContractRow[]),
+    assignments: assignmentsRes.error
+      ? []
+      : ((assignmentsRes.data ?? []) as EmployeeAssignmentTimelineRow[]),
+    invitations: invitationsRes.error
+      ? []
+      : ((invitationsRes.data ?? []) as EmployeeInvitationStatusRow[]),
+  };
 }
 
 export async function deactivateEmployee(employeeId: string): Promise<Employee> {

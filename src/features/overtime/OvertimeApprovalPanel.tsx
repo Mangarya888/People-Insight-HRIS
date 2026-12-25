@@ -1,0 +1,356 @@
+import * as React from 'react';
+import { History, X } from 'lucide-react';
+import { StatusChip } from '@/components/common/StatusChip';
+import { Button } from '@/components/ui/button';
+import { getLeaveDisplayStatus } from '@/features/leaves/leaveService';
+import {
+  getOvertimeApprovalLogs,
+  reviewOvertimeRequest,
+} from '@/features/overtime/overtimeService';
+import { formatDateID, formatIDR } from '@/lib/format';
+import { formatTimeWita } from '@/lib/geo';
+import type { OvertimeApprovalLog, OvertimeRequest } from '@/types/domain';
+
+interface OvertimeApprovalPanelProps {
+  requests: OvertimeRequest[];
+  loading: boolean;
+  onRefresh: () => Promise<void>;
+}
+
+export function OvertimeApprovalPanel({
+  requests,
+  loading,
+  onRefresh,
+}: OvertimeApprovalPanelProps) {
+  const [tab, setTab] = React.useState<'pending_hr' | 'pending_manager' | 'history'>('pending_hr');
+  const [selected, setSelected] = React.useState<OvertimeRequest | null>(null);
+  const [logs, setLogs] = React.useState<OvertimeApprovalLog[]>([]);
+  const [logsLoading, setLogsLoading] = React.useState(false);
+  const [note, setNote] = React.useState('');
+  const [reviewError, setReviewError] = React.useState<string | null>(null);
+  const [submitting, setSubmitting] = React.useState(false);
+  const [toastMsg, setToastMsg] = React.useState<string | null>(null);
+
+  const pendingHr = React.useMemo(
+    () => requests.filter((r) => r.status === 'pending' && r.approval_stage === 'hr'),
+    [requests],
+  );
+  const pendingMgr = React.useMemo(
+    () =>
+      requests.filter(
+        (r) => r.status === 'pending' && (r.approval_stage === 'manager' || r.approval_stage === 'returned'),
+      ),
+    [requests],
+  );
+  const historyList = React.useMemo(
+    () => requests.filter((r) => r.status !== 'pending'),
+    [requests],
+  );
+
+  const visible =
+    tab === 'pending_hr' ? pendingHr : tab === 'pending_manager' ? pendingMgr : historyList;
+
+  const openDetail = async (req: OvertimeRequest) => {
+    setSelected(req);
+    setNote('');
+    setReviewError(null);
+    setLogs([]);
+    setLogsLoading(true);
+    try {
+      const res = await getOvertimeApprovalLogs(req.id);
+      setLogs(res);
+    } catch {
+      setLogs([]);
+    } finally {
+      setLogsLoading(false);
+    }
+  };
+
+  const handleDecision = async (decision: 'approved' | 'rejected') => {
+    if (!selected) return;
+    setReviewError(null);
+    if (decision === 'rejected' && note.trim().length < 3) {
+      setReviewError('Alasan penolakan wajib diisi minimal 3 karakter.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const updated = await reviewOvertimeRequest({
+        overtimeId: selected.id,
+        decision,
+        note: note.trim() || undefined,
+      });
+      setToastMsg(
+        decision === 'approved'
+          ? `Lembur disetujui (${updated.approved_minutes ?? 0} mnt · ${formatIDR(updated.calculated_amount)}).`
+          : 'Pengajuan lembur ditolak.',
+      );
+      setSelected(null);
+      await onRefresh();
+    } catch (err) {
+      setReviewError(err instanceof Error ? err.message : 'Gagal memproses persetujuan lembur.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      {toastMsg ? (
+        <div
+          role="status"
+          className="rounded-lg border border-[#BBF7D0] bg-[var(--success-bg)] px-4 py-2.5 text-sm text-[var(--success-text)]"
+        >
+          {toastMsg}
+        </div>
+      ) : null}
+
+      <div className="flex flex-wrap gap-4 border-b border-border" role="tablist">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'pending_hr'}
+          onClick={() => setTab('pending_hr')}
+          className={`border-b-2 pb-2 text-sm font-medium ${
+            tab === 'pending_hr'
+              ? 'border-primary text-foreground'
+              : 'border-transparent text-muted-foreground hover:text-foreground'
+          }`}
+        >
+          Menunggu HR ({pendingHr.length})
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'pending_manager'}
+          onClick={() => setTab('pending_manager')}
+          className={`border-b-2 pb-2 text-sm font-medium ${
+            tab === 'pending_manager'
+              ? 'border-primary text-foreground'
+              : 'border-transparent text-muted-foreground hover:text-foreground'
+          }`}
+        >
+          Menunggu Atasan ({pendingMgr.length})
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'history'}
+          onClick={() => setTab('history')}
+          className={`border-b-2 pb-2 text-sm font-medium ${
+            tab === 'history'
+              ? 'border-primary text-foreground'
+              : 'border-transparent text-muted-foreground hover:text-foreground'
+          }`}
+        >
+          Riwayat ({historyList.length})
+        </button>
+      </div>
+
+      <div className="overflow-x-auto rounded-xl border border-border bg-card">
+        <table className="w-full text-left text-sm">
+          <thead className="border-b border-border bg-secondary/40 text-xs uppercase text-muted-foreground">
+            <tr>
+              <th className="px-4 py-3">Karyawan</th>
+              <th className="px-4 py-3">Tanggal &amp; Jam Ajuan</th>
+              <th className="px-4 py-3">Estimasi / Disetujui</th>
+              <th className="px-4 py-3">Nominal IDR</th>
+              <th className="px-4 py-3">Status</th>
+              <th className="px-4 py-3 text-right">Aksi</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border">
+            {loading ? (
+              <tr>
+                <td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">
+                  Memuat daftar pengajuan lembur…
+                </td>
+              </tr>
+            ) : visible.length === 0 ? (
+              <tr>
+                <td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">
+                  Tidak ada pengajuan lembur pada tab ini.
+                </td>
+              </tr>
+            ) : (
+              visible.map((req) => {
+                const st = getLeaveDisplayStatus(req.status, req.approval_stage);
+                return (
+                  <tr key={req.id} className="hover:bg-secondary/20">
+                    <td className="px-4 py-3">
+                      <div className="font-medium text-foreground">
+                        {req.employee?.full_name ?? req.employee_id}
+                      </div>
+                      <div className="text-xs text-muted-foreground">
+                        {req.employee?.employee_code}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3 text-xs text-foreground">
+                      <div>{formatDateID(req.work_date)}</div>
+                      <div className="text-muted-foreground tabular-nums">
+                        {formatTimeWita(req.requested_start_at)} – {formatTimeWita(req.requested_end_at)}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3 text-xs text-muted-foreground tabular-nums">
+                      Ajuan: {req.estimated_minutes} mnt
+                      {req.approved_minutes !== null ? (
+                        <div className="font-medium text-foreground">
+                          Disetujui: {req.approved_minutes} mnt
+                        </div>
+                      ) : null}
+                    </td>
+                    <td className="px-4 py-3 font-medium tabular-nums text-foreground">
+                      {req.status === 'approved' ? formatIDR(req.calculated_amount) : '—'}
+                    </td>
+                    <td className="px-4 py-3">
+                      <StatusChip label={st.label} tone={st.tone} />
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <Button variant="outline" size="sm" onClick={() => void openDetail(req)}>
+                        Tinjau
+                      </Button>
+                    </td>
+                  </tr>
+                );
+              })
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {selected ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Detail persetujuan lembur"
+          className="fixed inset-0 z-50 flex justify-end bg-black/40"
+        >
+          <div className="h-full w-full max-w-md overflow-y-auto bg-card p-6 shadow-lg space-y-4">
+            <div className="flex items-start justify-between border-b border-border pb-3">
+              <div>
+                <h3 className="text-base font-semibold text-foreground">
+                  {selected.employee?.full_name ?? 'Karyawan'}
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  {formatDateID(selected.work_date)} · {formatTimeWita(selected.requested_start_at)} –{' '}
+                  {formatTimeWita(selected.requested_end_at)}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelected(null)}
+                className="rounded-lg p-1.5 text-muted-foreground hover:bg-secondary"
+                aria-label="Tutup detail lembur"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="rounded-lg border border-border bg-secondary/30 p-3 text-xs space-y-1">
+              <p className="text-muted-foreground">Alasan:</p>
+              <p className="text-foreground">{selected.reason}</p>
+              {selected.manager_note ? (
+                <p className="text-muted-foreground pt-1">
+                  Catatan atasan: <span className="text-foreground">{selected.manager_note}</span>
+                </p>
+              ) : null}
+            </div>
+
+            {selected.status === 'approved' ? (
+              <dl className="grid grid-cols-2 gap-2 rounded-lg border border-border p-3 text-xs">
+                <div>
+                  <dt className="text-muted-foreground">Aktual Terverifikasi</dt>
+                  <dd className="font-medium text-foreground">{selected.actual_verified_minutes ?? 0} mnt</dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">Disetujui (Dibulatkan)</dt>
+                  <dd className="font-medium text-foreground">{selected.approved_minutes ?? 0} mnt</dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">Tarif / Jam</dt>
+                  <dd className="font-medium text-foreground">{formatIDR(selected.hourly_rate_snapshot ?? 0)}</dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">Total Nominal</dt>
+                  <dd className="font-semibold text-foreground">{formatIDR(selected.calculated_amount)}</dd>
+                </div>
+              </dl>
+            ) : null}
+
+            <div className="space-y-2 border-t border-border pt-3">
+              <p className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                <History className="h-3.5 w-3.5" aria-hidden="true" />
+                Linimasa Persetujuan
+              </p>
+              {logsLoading ? (
+                <p className="text-xs text-muted-foreground">Memuat linimasa…</p>
+              ) : logs.length === 0 ? (
+                <p className="text-xs text-muted-foreground">Belum ada catatan.</p>
+              ) : (
+                <ul className="space-y-1.5 text-xs">
+                  {logs.map((l) => (
+                    <li key={l.id} className="rounded border border-border px-2.5 py-1.5">
+                      <span className="font-semibold uppercase">{l.actor_role_label}</span> ·{' '}
+                      <span>{l.action}</span>
+                      {l.note ? <p className="text-muted-foreground">{l.note}</p> : null}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            {selected.status === 'pending' && selected.approval_stage === 'hr' ? (
+              <div className="space-y-3 border-t border-border pt-4">
+                <p className="text-xs text-muted-foreground">
+                  Persetujuan final akan memverifikasi realisasi check-in/out karyawan dan menghitung
+                  nominal lembur otomatis untuk draft payroll.
+                </p>
+
+                {reviewError ? (
+                  <div
+                    role="alert"
+                    className="rounded-lg border border-[#FECACA] bg-[var(--danger-bg)] px-3 py-2 text-xs text-[var(--danger-text)]"
+                  >
+                    {reviewError}
+                  </div>
+                ) : null}
+
+                <div className="space-y-1">
+                  <label htmlFor="ot-hr-note" className="text-xs font-medium text-foreground">
+                    Catatan HR (wajib minimal 3 karakter jika ditolak)
+                  </label>
+                  <textarea
+                    id="ot-hr-note"
+                    rows={2}
+                    value={note}
+                    onChange={(e) => setNote(e.target.value)}
+                    className="w-full rounded-lg border border-input bg-card p-2 text-sm text-foreground"
+                  />
+                </div>
+
+                <div className="flex gap-2">
+                  <Button
+                    className="flex-1"
+                    onClick={() => void handleDecision('approved')}
+                    disabled={submitting}
+                  >
+                    {submitting ? 'Memproses…' : 'Verifikasi & Setujui Final'}
+                  </Button>
+                  <Button
+                    variant="destructive"
+                    className="flex-1"
+                    onClick={() => void handleDecision('rejected')}
+                    disabled={submitting}
+                  >
+                    Tolak
+                  </Button>
+                </div>
+              </div>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}

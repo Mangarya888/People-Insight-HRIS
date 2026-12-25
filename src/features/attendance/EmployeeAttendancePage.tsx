@@ -11,6 +11,8 @@ import {
   listMyAttendances,
   submitAttendance,
 } from '@/features/attendance/attendanceService';
+import { EmployeeScheduleView } from '@/features/workforce/EmployeeScheduleView';
+import { listEmployeeSchedules } from '@/features/workforce/workforceService';
 import { formatDateID } from '@/lib/format';
 import {
   type BrowserPositionResult,
@@ -20,16 +22,22 @@ import {
   requestBrowserLocation,
 } from '@/lib/geo';
 import { captureAndCompressVideoFrame } from '@/lib/image';
-import type { AttendanceRecord, LeaveRequest, OfficeLocation } from '@/types/domain';
+import type {
+  AttendanceRecord,
+  EmployeeSchedule,
+  LeaveRequest,
+  OfficeLocation,
+} from '@/types/domain';
 
 type StepPhase = 'idle' | 'locating' | 'location_ready' | 'camera' | 'preview' | 'submitting' | 'done';
 
 export function EmployeeAttendancePage() {
-  const [tab, setTab] = React.useState<'clock' | 'history'>('clock');
+  const [tab, setTab] = React.useState<'clock' | 'schedule' | 'history'>('clock');
   const [loading, setLoading] = React.useState(true);
   const [office, setOffice] = React.useState<OfficeLocation | null>(null);
   const [todayRecord, setTodayRecord] = React.useState<AttendanceRecord | null>(null);
   const [todayApprovedLeave, setTodayApprovedLeave] = React.useState<LeaveRequest | null>(null);
+  const [schedules, setSchedules] = React.useState<EmployeeSchedule[]>([]);
   const [history, setHistory] = React.useState<AttendanceRecord[]>([]);
 
   const [phase, setPhase] = React.useState<StepPhase>('idle');
@@ -67,17 +75,25 @@ export function EmployeeAttendancePage() {
   const loadData = React.useCallback(async () => {
     setLoading(true);
     setErrorMsg(null);
+    const today = getTodayWitaISO();
+    const endRange = new Date(Date.parse(`${today}T00:00:00Z`) + 14 * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
     try {
-      const [off, todayRec, approvedLv, hist] = await Promise.all([
+      const [off, todayRec, approvedLv, hist, scheds] = await Promise.all([
         getActiveOffice(),
         getMyTodayAttendance(),
         getMyTodayApprovedLeave(),
         listMyAttendances(),
+        listEmployeeSchedules({ startDate: today, endDate: endRange }).catch(
+          () => [] as EmployeeSchedule[],
+        ),
       ]);
       setOffice(off);
       setTodayRecord(todayRec);
       setTodayApprovedLeave(approvedLv);
       setHistory(hist);
+      setSchedules(scheds);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Gagal memuat data absensi.');
     } finally {
@@ -88,6 +104,9 @@ export function EmployeeAttendancePage() {
   React.useEffect(() => {
     void loadData();
   }, [loadData]);
+
+  const todayIso = getTodayWitaISO();
+  const todaySchedule = schedules.find((s) => s.work_date === todayIso) ?? null;
 
   const attendanceMode: 'check_in' | 'check_out' | 'completed' = !todayRecord
     ? 'check_in'
@@ -238,6 +257,19 @@ export function EmployeeAttendancePage() {
           <button
             type="button"
             role="tab"
+            aria-selected={tab === 'schedule'}
+            onClick={() => setTab('schedule')}
+            className={`border-b-2 pb-2.5 text-sm font-medium ${
+              tab === 'schedule'
+                ? 'border-primary text-foreground'
+                : 'border-transparent text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            Jadwal kerja ({schedules.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
             aria-selected={tab === 'history'}
             onClick={() => setTab('history')}
             className={`border-b-2 pb-2.5 text-sm font-medium ${
@@ -254,12 +286,22 @@ export function EmployeeAttendancePage() {
           <div className="rounded-[10px] border border-border bg-card p-8 text-center text-sm text-muted-foreground" aria-busy="true">
             Memuat status absensi…
           </div>
+        ) : tab === 'schedule' ? (
+          <EmployeeScheduleView schedules={schedules} loading={loading} />
         ) : tab === 'clock' ? (
           <div className="mx-auto max-w-xl space-y-4">
             {!office ? (
               <div className="rounded-[10px] border border-border bg-card p-5 text-sm text-muted-foreground">
                 Lokasi kantor belum dikonfigurasi oleh HR. Hubungi admin untuk mengatur koordinat
                 kantor di Pengaturan.
+              </div>
+            ) : !todayRecord && todaySchedule?.is_day_off ? (
+              <div className="rounded-[10px] border border-[#CBD5E1] bg-[var(--info-bg)] p-5 space-y-2 text-sm text-[var(--info-text)]">
+                <p className="font-semibold">Hari ini merupakan jadwal libur (Day Off)</p>
+                <p className="text-xs">
+                  Sesuai jadwal shift tanggal <strong>{formatDateID(todayIso)}</strong>, Anda sedang
+                  libur sehingga absensi reguler tidak diperlukan.
+                </p>
               </div>
             ) : !todayRecord && todayApprovedLeave ? (
               <div className="rounded-[10px] border border-[#CBD5E1] bg-[var(--info-bg)] p-5 space-y-2 text-sm text-[var(--info-text)]">
@@ -308,8 +350,10 @@ export function EmployeeAttendancePage() {
                   <div>
                     <h2 className="text-base font-semibold text-foreground">{office.name}</h2>
                     <p className="text-xs text-muted-foreground">
-                      Radius {office.radius_m} m · Jadwal {office.work_start.slice(0, 5)}–
-                      {office.work_end.slice(0, 5)} WITA
+                      Radius {office.radius_m} m ·{' '}
+                      {todaySchedule && !todaySchedule.is_day_off && todaySchedule.shift
+                        ? `Shift ${todaySchedule.shift.name}: ${todaySchedule.shift.start_time.slice(0, 5)}–${todaySchedule.shift.end_time.slice(0, 5)} WITA`
+                        : `Jadwal ${office.work_start.slice(0, 5)}–${office.work_end.slice(0, 5)} WITA`}
                     </p>
                   </div>
                   <StatusChip

@@ -44,6 +44,7 @@ export const employeeSchema = z
       message: 'Jenis kepegawaian tidak valid.',
     }),
     profile_id: z.string().uuid().optional().or(z.literal('')),
+    manager_id: z.string().uuid('Atasan langsung tidak valid.').optional().or(z.literal('')),
   })
   .refine(
     (data) => !data.end_date || data.end_date >= data.hire_date,

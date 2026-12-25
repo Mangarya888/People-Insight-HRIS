@@ -1,26 +1,88 @@
 import * as React from 'react';
 import { Link } from 'react-router-dom';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
 import { AppShell } from '@/app/layouts/AppShell';
+import { ChartCard } from '@/components/common/ChartCard';
 import { FreshnessBanner } from '@/components/common/FreshnessBanner';
 import { MetricCard } from '@/components/common/MetricCard';
 import { PageHeader } from '@/components/common/PageHeader';
 import { StatusChip } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
 import {
+  getGroupWorkforceHeadcount,
   getHrAnalytics,
+  type GroupWorkforceHeadcountRow,
   type HrAnalyticsResponse,
   refreshAttendanceFacts,
 } from '@/features/analytics/analyticsService';
 import { listAdminAttendances } from '@/features/attendance/attendanceService';
+import { useAuth } from '@/features/auth/useAuth';
 import { listEmployees } from '@/features/employees/employeeService';
 import { listAdminLeaves } from '@/features/leaves/leaveService';
+import { usePermission } from '@/features/rbac/usePermission';
 import { formatDateID, formatPercent } from '@/lib/format';
 import { formatTimeWita, getTodayWitaISO } from '@/lib/geo';
 import type { AttendanceRecord, LeaveRequest } from '@/types/domain';
 
+const STATUS_CHART_META: Record<string, { label: string; color: string }> = {
+  present: { label: 'Hadir', color: 'var(--chart-1)' },
+  leave: { label: 'Izin / Cuti', color: 'var(--chart-3)' },
+  absent: { label: 'Alpa', color: 'var(--chart-2)' },
+  pending: { label: 'Belum selesai', color: 'var(--chart-5)' },
+};
+
+const FALLBACK_CHART_COLORS = [
+  'var(--chart-1)',
+  'var(--chart-2)',
+  'var(--chart-3)',
+  'var(--chart-4)',
+  'var(--chart-5)',
+  'var(--chart-6)',
+];
+
+function getTodayInTimezone(tz: string): string {
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: tz,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(new Date());
+    const y = parts.find((p) => p.type === 'year')?.value;
+    const m = parts.find((p) => p.type === 'month')?.value;
+    const d = parts.find((p) => p.type === 'day')?.value;
+    if (y && m && d) return `${y}-${m}-${d}`;
+  } catch {
+    // Fallback below
+  }
+  return getTodayWitaISO();
+}
+
 export function AdminDashboardPage() {
-  const todayWita = getTodayWitaISO();
-  const monthStart = `${todayWita.slice(0, 7)}-01`;
+  const { companies, activeCompanyId } = useAuth();
+  const activeCompany = (companies ?? []).find((c) => c.id === activeCompanyId) ?? null;
+  const activeTimezone = activeCompany?.timezone || 'Asia/Makassar';
+
+  const canViewEmployees = usePermission('employee.view', 'any').allowed;
+  const canViewOrg = usePermission('organization.view', 'any').allowed;
+  const canViewAttendance = usePermission('attendance.view', 'any').allowed;
+  const canManageAttendance = usePermission('attendance.manage', 'any').allowed;
+  const canViewLeaves = usePermission('leave.view', 'any').allowed;
+  const canViewReports = usePermission('reports.view', 'any').allowed;
+
+  const todayLocal = React.useMemo(() => getTodayInTimezone(activeTimezone), [activeTimezone]);
+  const monthStart = `${todayLocal.slice(0, 7)}-01`;
 
   const [loading, setLoading] = React.useState(true);
   const [refreshing, setRefreshing] = React.useState(false);
@@ -32,16 +94,20 @@ export function AdminDashboardPage() {
   const [pendingLeaves, setPendingLeaves] = React.useState<LeaveRequest[]>([]);
   const [approvedTodayCount, setApprovedTodayCount] = React.useState(0);
   const [analytics, setAnalytics] = React.useState<HrAnalyticsResponse | null>(null);
+  const [headcountRows, setHeadcountRows] = React.useState<GroupWorkforceHeadcountRow[]>([]);
 
   const loadAll = React.useCallback(async () => {
     setLoading(true);
     setErrorMsg(null);
     try {
-      const [emps, atts, leaves, ana] = await Promise.allSettled([
-        listEmployees(),
-        listAdminAttendances(todayWita),
-        listAdminLeaves(),
-        getHrAnalytics(monthStart, todayWita, null),
+      const [emps, atts, leaves, ana, hc] = await Promise.allSettled([
+        canViewEmployees ? listEmployees(activeCompanyId) : Promise.resolve([]),
+        canViewAttendance ? listAdminAttendances(todayLocal) : Promise.resolve([]),
+        canViewLeaves ? listAdminLeaves() : Promise.resolve([]),
+        canViewReports ? getHrAnalytics(monthStart, todayLocal, null) : Promise.resolve(null),
+        canViewEmployees || canViewOrg
+          ? getGroupWorkforceHeadcount(todayLocal)
+          : Promise.resolve([]),
       ]);
 
       if (emps.status === 'fulfilled') {
@@ -57,20 +123,32 @@ export function AdminDashboardPage() {
           leaves.value.filter(
             (l) =>
               l.status === 'approved' &&
-              l.start_date <= todayWita &&
-              l.end_date >= todayWita,
+              l.start_date <= todayLocal &&
+              l.end_date >= todayLocal,
           ).length,
         );
       }
       if (ana.status === 'fulfilled') {
         setAnalytics(ana.value);
       }
+      if (hc.status === 'fulfilled') {
+        setHeadcountRows(hc.value);
+      }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Gagal memuat ringkasan.');
     } finally {
       setLoading(false);
     }
-  }, [todayWita, monthStart]);
+  }, [
+    activeCompanyId,
+    todayLocal,
+    monthStart,
+    canViewEmployees,
+    canViewOrg,
+    canViewAttendance,
+    canViewLeaves,
+    canViewReports,
+  ]);
 
   React.useEffect(() => {
     void loadAll();
@@ -79,7 +157,7 @@ export function AdminDashboardPage() {
   const handleRefreshEtl = async () => {
     setRefreshing(true);
     try {
-      await refreshAttendanceFacts(monthStart, todayWita);
+      await refreshAttendanceFacts(monthStart, todayLocal);
       await loadAll();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Gagal memperbarui ETL.');
@@ -88,23 +166,58 @@ export function AdminDashboardPage() {
     }
   };
 
+  const activeHeadcount = React.useMemo(() => {
+    if (headcountRows.length === 0) return null;
+    if (activeCompanyId) {
+      return headcountRows.find((row) => row.company_id === activeCompanyId) ?? null;
+    }
+    return headcountRows[0] ?? null;
+  }, [headcountRows, activeCompanyId]);
+
+  const weeklyTrendData = React.useMemo(
+    () =>
+      (analytics?.weekly_trend ?? []).map((w) => ({
+        minggu: formatDateID(w.minggu),
+        hadir: w.present_days,
+        terlambat: w.late_days,
+        target: w.expected_days,
+      })),
+    [analytics?.weekly_trend],
+  );
+
+  const statusCompositionData = React.useMemo(
+    () =>
+      (analytics?.status_distribution ?? []).map((item, idx) => ({
+        name: STATUS_CHART_META[item.status]?.label ?? item.status,
+        value: item.total,
+        color:
+          STATUS_CHART_META[item.status]?.color ??
+          FALLBACK_CHART_COLORS[idx % FALLBACK_CHART_COLORS.length],
+      })),
+    [analytics?.status_distribution],
+  );
+
+  const totalStatusCount = statusCompositionData.reduce((sum, item) => sum + item.value, 0);
+
   return (
     <AppShell role="admin" pageTitle="Ringkasan SDM">
       <div className="space-y-6">
         <PageHeader
           title="Ringkasan SDM"
-          description={`${formatDateID(todayWita)} · WITA — Ringkasan operasional dari database.`}
+          description={`${formatDateID(todayLocal)} · ${activeTimezone} — Ringkasan operasional dari database.`}
           action={
-            <Link to="/admin/analytics">
-              <Button>Buka analitik</Button>
-            </Link>
+            canViewReports ? (
+              <Link to="/admin/analytics">
+                <Button>Buka analitik</Button>
+              </Link>
+            ) : undefined
           }
         />
 
         {errorMsg ? (
           <div
             role="alert"
-            className="rounded-lg border border-[#FECACA] bg-[var(--danger-bg)] px-4 py-3 text-xs text-[var(--danger-text)]"
+            className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-4 py-3 text-xs text-[var(--danger-text)]"
           >
             {errorMsg}
           </div>
@@ -115,30 +228,87 @@ export function AdminDashboardPage() {
           className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
         >
           <MetricCard
-            label="Karyawan aktif"
-            value={loading ? '…' : String(activeEmployees)}
-            helper={loading ? 'Memuat…' : `Dari ${totalEmployees} master terdaftar`}
+            label={activeHeadcount ? 'Individu unik aktif' : 'Karyawan aktif'}
+            value={String(
+              activeHeadcount ? activeHeadcount.unique_active_individuals : activeEmployees,
+            )}
+            helper={
+              activeHeadcount
+                ? `Total kontrak aktif: ${activeHeadcount.total_active_contracts} (rehire: ${activeHeadcount.rehire_contract_count})`
+                : `Dari ${totalEmployees} master terdaftar`
+            }
+            loading={loading}
           />
           <MetricCard
             label="Hadir hari ini"
-            value={loading ? '…' : String(todayAttendances.length)}
+            value={String(todayAttendances.length)}
             helper="Check-in tercatat hari ini"
+            loading={loading}
           />
           <MetricCard
             label="Izin disetujui hari ini"
-            value={loading ? '…' : String(approvedTodayCount)}
+            value={String(approvedTodayCount)}
             helper="Izin/cuti aktif hari ini"
+            loading={loading}
           />
           <MetricCard
             label="Pengajuan menunggu"
-            value={loading ? '…' : String(pendingLeaves.length)}
+            value={String(pendingLeaves.length)}
             helper="Menunggu keputusan HR"
+            loading={loading}
           />
         </section>
 
+        {headcountRows.length > 1 ? (
+          <section
+            aria-label="Ringkasan individu vs kontrak lintas perusahaan"
+            className="rounded-[10px] border border-border bg-card overflow-hidden"
+          >
+            <div className="border-b border-border px-4 py-3">
+              <h2 className="text-sm font-semibold text-foreground">
+                Individu unik aktif vs total kontrak aktif (Grup)
+              </h2>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[560px] text-left text-xs">
+                <thead>
+                  <tr className="border-b border-border bg-secondary/50 text-muted-foreground">
+                    <th className="h-9 px-4 font-medium">Perusahaan</th>
+                    <th className="h-9 px-4 text-right font-medium">Individu Unik Aktif</th>
+                    <th className="h-9 px-4 text-right font-medium">Total Kontrak Aktif</th>
+                    <th className="h-9 px-4 text-right font-medium">Record Karyawan</th>
+                    <th className="h-9 px-4 text-right font-medium">Kontrak Rehire</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {headcountRows.map((row) => (
+                    <tr key={row.company_id} className="hover:bg-secondary/40">
+                      <td className="px-4 py-2.5 font-medium text-foreground">
+                        {row.company_code} · {row.company_name}
+                      </td>
+                      <td className="px-4 py-2.5 text-right tabular-nums">
+                        {row.unique_active_individuals}
+                      </td>
+                      <td className="px-4 py-2.5 text-right tabular-nums">
+                        {row.total_active_contracts}
+                      </td>
+                      <td className="px-4 py-2.5 text-right tabular-nums">
+                        {row.active_employee_records}
+                      </td>
+                      <td className="px-4 py-2.5 text-right tabular-nums">
+                        {row.rehire_contract_count}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        ) : null}
+
         {analytics ? (
           <FreshnessBanner
-            rangeLabel={`${formatDateID(monthStart)} – ${formatDateID(todayWita)}`}
+            rangeLabel={`${formatDateID(monthStart)} – ${formatDateID(todayLocal)}`}
             lastRefreshed={
               analytics.freshness.last_refreshed_at
                 ? `${formatDateID(analytics.freshness.last_refreshed_at)}, ${formatTimeWita(
@@ -147,30 +317,157 @@ export function AdminDashboardPage() {
                 : 'Belum dijalankan'
             }
             isStale={analytics.freshness.is_stale}
-            onRefresh={() => void handleRefreshEtl()}
+            onRefresh={canManageAttendance ? () => void handleRefreshEtl() : undefined}
             refreshDisabled={refreshing}
           />
         ) : null}
 
         {analytics ? (
-          <section className="rounded-[10px] border border-border bg-card p-5">
-            <h2 className="text-base font-semibold text-foreground">
-              Ringkasan kehadiran bulan berjalan
-            </h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Presence rate:{' '}
-              <strong className="text-foreground tabular-nums">
-                {formatPercent(
-                  analytics.kpis.present_days,
-                  analytics.kpis.expected_workdays,
-                )}
-              </strong>{' '}
-              ({analytics.kpis.present_days} / {analytics.kpis.expected_workdays} hari kerja) · Late
-              rate:{' '}
-              <strong className="text-foreground tabular-nums">
-                {formatPercent(analytics.kpis.late_days, analytics.kpis.present_days)}
-              </strong>
-            </p>
+          <section className="grid grid-cols-1 gap-5 lg:grid-cols-12" aria-label="Visualisasi operasional">
+            <ChartCard
+              className="lg:col-span-8"
+              title="Tren kehadiran & keterlambatan mingguan"
+              subtitle={`Presence rate: ${formatPercent(
+                analytics.kpis.present_days,
+                analytics.kpis.expected_workdays,
+              )} (${analytics.kpis.present_days} / ${analytics.kpis.expected_workdays} hari kerja) · Late rate: ${formatPercent(
+                analytics.kpis.late_days,
+                analytics.kpis.present_days,
+              )}`}
+              tableView={
+                weeklyTrendData.length > 0 ? (
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-border text-muted-foreground">
+                        <th className="py-2 font-medium">Minggu</th>
+                        <th className="py-2 text-right font-medium">Hadir</th>
+                        <th className="py-2 text-right font-medium">Terlambat</th>
+                        <th className="py-2 text-right font-medium">Target</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      {weeklyTrendData.map((row) => (
+                        <tr key={row.minggu}>
+                          <td className="py-2">{row.minggu}</td>
+                          <td className="py-2 text-right tabular-nums">{row.hadir}</td>
+                          <td className="py-2 text-right tabular-nums">{row.terlambat}</td>
+                          <td className="py-2 text-right tabular-nums">{row.target}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                ) : undefined
+              }
+            >
+              {weeklyTrendData.length === 0 ? (
+                <div className="flex h-[240px] items-center justify-center rounded-lg border border-dashed border-border text-sm text-muted-foreground">
+                  Belum ada fakta kehadiran mingguan pada periode berjalan.
+                </div>
+              ) : (
+                <div className="h-[240px] w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart
+                      data={weeklyTrendData}
+                      margin={{ top: 8, right: 12, left: -16, bottom: 0 }}
+                    >
+                      <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
+                      <XAxis
+                        dataKey="minggu"
+                        tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }}
+                        axisLine={{ stroke: 'var(--border)' }}
+                        tickLine={false}
+                      />
+                      <YAxis
+                        allowDecimals={false}
+                        tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }}
+                        axisLine={false}
+                        tickLine={false}
+                      />
+                      <Tooltip
+                        contentStyle={{
+                          backgroundColor: 'var(--card)',
+                          borderColor: 'var(--border)',
+                          borderRadius: '8px',
+                          fontSize: '12px',
+                          color: 'var(--foreground)',
+                        }}
+                      />
+                      <Bar
+                        dataKey="hadir"
+                        name="Hadir"
+                        fill="var(--chart-1)"
+                        radius={[4, 4, 0, 0]}
+                      />
+                      <Bar
+                        dataKey="terlambat"
+                        name="Terlambat"
+                        fill="var(--chart-5)"
+                        radius={[4, 4, 0, 0]}
+                      />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
+            </ChartCard>
+
+            <ChartCard
+              className="lg:col-span-4"
+              title="Komposisi status"
+              subtitle="Distribusi hari kerja periode berjalan"
+            >
+              {statusCompositionData.length === 0 || totalStatusCount === 0 ? (
+                <div className="flex h-[240px] items-center justify-center rounded-lg border border-dashed border-border text-sm text-muted-foreground">
+                  Belum ada distribusi status periode ini.
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <div className="h-[180px] w-full">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <PieChart>
+                        <Pie
+                          data={statusCompositionData}
+                          dataKey="value"
+                          nameKey="name"
+                          innerRadius={48}
+                          outerRadius={74}
+                          paddingAngle={2}
+                        >
+                          {statusCompositionData.map((entry) => (
+                            <Cell key={entry.name} fill={entry.color} />
+                          ))}
+                        </Pie>
+                        <Tooltip
+                          contentStyle={{
+                            backgroundColor: 'var(--card)',
+                            borderColor: 'var(--border)',
+                            borderRadius: '8px',
+                            fontSize: '12px',
+                            color: 'var(--foreground)',
+                          }}
+                        />
+                      </PieChart>
+                    </ResponsiveContainer>
+                  </div>
+                  <ul className="space-y-1.5 text-xs">
+                    {statusCompositionData.map((entry) => (
+                      <li key={entry.name} className="flex items-center justify-between gap-2">
+                        <span className="flex items-center gap-2 text-muted-foreground">
+                          <span
+                            className="h-2.5 w-2.5 shrink-0 rounded-full"
+                            style={{ backgroundColor: entry.color }}
+                            aria-hidden="true"
+                          />
+                          <span>{entry.name}</span>
+                        </span>
+                        <span className="font-medium text-foreground tabular-nums">
+                          {entry.value} ({formatPercent(entry.value, totalStatusCount)})
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </ChartCard>
           </section>
         ) : null}
 
@@ -191,10 +488,13 @@ export function AdminDashboardPage() {
             ) : (
               <div className="divide-y divide-border">
                 {pendingLeaves.slice(0, 5).map((lv) => (
-                  <div key={lv.id} className="flex items-start justify-between gap-3 py-3 first:pt-1 last:pb-0">
+                  <div
+                    key={lv.id}
+                    className="flex items-start justify-between gap-3 py-3 first:pt-1 last:pb-0"
+                  >
                     <div>
                       <p className="text-sm font-medium">{lv.employee?.full_name ?? '—'}</p>
-                      <p className="text-xs text-muted-foreground">
+                      <p className="text-xs text-muted-foreground tabular-nums">
                         {formatDateID(lv.start_date)} – {formatDateID(lv.end_date)} · {lv.reason}
                       </p>
                     </div>
@@ -210,7 +510,10 @@ export function AdminDashboardPage() {
               <h2 className="text-base font-semibold text-foreground">
                 Absensi terbaru hari ini
               </h2>
-              <Link to="/admin/attendance" className="text-xs font-medium text-primary hover:underline">
+              <Link
+                to="/admin/attendance"
+                className="text-xs font-medium text-primary hover:underline"
+              >
                 Lihat semua
               </Link>
             </div>
@@ -221,10 +524,13 @@ export function AdminDashboardPage() {
             ) : (
               <div className="divide-y divide-border">
                 {todayAttendances.slice(0, 5).map((att) => (
-                  <div key={att.id} className="flex items-center justify-between gap-3 py-3 first:pt-1 last:pb-0">
+                  <div
+                    key={att.id}
+                    className="flex items-center justify-between gap-3 py-3 first:pt-1 last:pb-0"
+                  >
                     <div>
                       <p className="text-sm font-medium">{att.employee?.full_name ?? '—'}</p>
-                      <p className="text-xs text-muted-foreground">
+                      <p className="text-xs text-muted-foreground tabular-nums">
                         Masuk: {formatTimeWita(att.check_in_at)}
                       </p>
                     </div>

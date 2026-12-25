@@ -215,7 +215,7 @@ export function EmployeeProfilePage() {
         {toastMsg ? (
           <div
             role="status"
-            className="flex items-center justify-between rounded-lg border border-[#BBF7D0] bg-[var(--success-bg)] px-4 py-2.5 text-sm text-[var(--success-text)]"
+            className="flex items-center justify-between rounded-lg border border-[var(--success-border)] bg-[var(--success-bg)] px-4 py-2.5 text-sm text-[var(--success-text)]"
           >
             <span>{toastMsg}</span>
             <button
@@ -232,7 +232,7 @@ export function EmployeeProfilePage() {
         {loadError ? (
           <div
             role="alert"
-            className="flex items-center justify-between rounded-lg border border-[#FECACA] bg-[var(--danger-bg)] px-4 py-3 text-sm text-[var(--danger-text)]"
+            className="flex items-center justify-between rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-4 py-3 text-sm text-[var(--danger-text)]"
           >
             <span>{loadError}</span>
             <Button variant="outline" size="sm" onClick={() => void loadAll()}>
@@ -321,7 +321,7 @@ export function EmployeeProfilePage() {
                   {saveError ? (
                     <div
                       role="alert"
-                      className="rounded-lg border border-[#FECACA] bg-[var(--danger-bg)] px-3 py-2 text-xs text-[var(--danger-text)]"
+                      className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3 py-2 text-xs text-[var(--danger-text)]"
                     >
                       {saveError}
                     </div>
@@ -474,7 +474,7 @@ export function EmployeeProfilePage() {
                 >
                   <div>
                     <h3 className="text-base font-semibold text-foreground">Unggah dokumen</h3>
-                    <p className="mt-1 rounded-md border border-[#FDE68A] bg-[var(--warning-bg)] px-3 py-2 text-xs text-[var(--warning-text)]">
+                    <p className="mt-1 rounded-md border border-[var(--warning-border)] bg-[var(--warning-bg)] px-3 py-2 text-xs text-[var(--warning-text)]">
                       Gunakan dokumen contoh bertanda <strong>SAMPLE</strong>. Jangan unggah KTP,
                       KK, atau NPWP asli.
                     </p>
@@ -483,7 +483,7 @@ export function EmployeeProfilePage() {
                   {uploadError ? (
                     <div
                       role="alert"
-                      className="rounded-lg border border-[#FECACA] bg-[var(--danger-bg)] px-3 py-2 text-xs text-[var(--danger-text)]"
+                      className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3 py-2 text-xs text-[var(--danger-text)]"
                     >
                       {uploadError}
                     </div>

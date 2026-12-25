@@ -16,7 +16,7 @@ export async function getMyProfile(): Promise<Employee> {
   const { data, error } = await client
     .from('employees')
     .select(
-      'id, profile_id, employee_code, full_name, department_id, position, hire_date, end_date, employment_type, status, phone, address, birth_date, emergency_contact, nik_demo, created_at, updated_at, department:departments(id, code, name)',
+      'id, profile_id, employee_code, full_name, department_id, position, hire_date, end_date, employment_type, status, phone, address, birth_date, emergency_contact, nik_demo, created_at, updated_at, department:departments!employees_department_id_fkey(id, code, name)',
     )
     .eq('profile_id', uid)
     .single();

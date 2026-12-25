@@ -1,8 +1,9 @@
 import { jsPDF } from 'jspdf';
-import { formatDateID, formatIDR } from '@/lib/format';
+import { formatCurrency, formatDateID } from '@/lib/format';
 import type { EmployeePayslip } from '@/types/domain';
 
-export function downloadPayslipPdf(slip: EmployeePayslip) {
+export function buildPayslipPdfDoc(slip: EmployeePayslip, currency = 'IDR'): jsPDF {
+  const iso = (currency || 'IDR').toUpperCase();
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
 
   // Watermark SIMULASI (subtle light gray)
@@ -20,7 +21,7 @@ export function downloadPayslipPdf(slip: EmployeePayslip) {
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(89, 103, 93);
   doc.text(
-    'Dokumen simulasi akademik · Tidak melakukan transfer bank atau pemotongan pajak/BPJS.',
+    `Dokumen simulasi akademik (${iso}) · Tidak melakukan transfer bank atau pemotongan pajak/BPJS.`,
     20,
     31,
   );
@@ -49,16 +50,16 @@ export function downloadPayslipPdf(slip: EmployeePayslip) {
 
   // Breakdown rows
   const rows: [string, string][] = [
-    ['Gaji Pokok', formatIDR(slip.base_salary)],
-    ['Tunjangan Tetap', formatIDR(slip.fixed_allowance)],
+    ['Gaji Pokok', formatCurrency(slip.base_salary, iso)],
+    ['Tunjangan Tetap', formatCurrency(slip.fixed_allowance, iso)],
     [
-      `Uang Makan (${slip.present_days} hari hadir × ${formatIDR(slip.meal_rate)})`,
-      formatIDR(slip.meal_total),
+      `Uang Makan (${slip.present_days} hari hadir × ${formatCurrency(slip.meal_rate, iso)})`,
+      formatCurrency(slip.meal_total, iso),
     ],
-    ['Lembur', formatIDR(slip.overtime)],
-    ['Bonus', formatIDR(slip.bonus)],
-    ['Total Gross', formatIDR(slip.gross)],
-    ['Potongan Simulasi', `-${formatIDR(slip.deduction)}`],
+    ['Lembur', formatCurrency(slip.overtime, iso)],
+    ['Bonus', formatCurrency(slip.bonus, iso)],
+    ['Total Gross', formatCurrency(slip.gross, iso)],
+    ['Potongan Simulasi', `-${formatCurrency(slip.deduction, iso)}`],
   ];
 
   let y = 92;
@@ -76,8 +77,8 @@ export function downloadPayslipPdf(slip: EmployeePayslip) {
 
   doc.setFontSize(12);
   doc.setFont('helvetica', 'bold');
-  doc.text('Gaji Bersih (Take-Home Pay)', 20, y);
-  doc.text(formatIDR(slip.net), 190, y, { align: 'right' });
+  doc.text(`Gaji Bersih (Take-Home Pay · ${iso})`, 20, y);
+  doc.text(formatCurrency(slip.net, iso), 190, y, { align: 'right' });
 
   doc.setFontSize(8.5);
   doc.setFont('helvetica', 'normal');
@@ -88,6 +89,20 @@ export function downloadPayslipPdf(slip: EmployeePayslip) {
     278,
   );
 
+  return doc;
+}
+
+export function createPayslipPdfPreviewUrl(
+  slip: EmployeePayslip,
+  currency = 'IDR',
+): string {
+  const doc = buildPayslipPdfDoc(slip, currency);
+  const blob = doc.output('blob');
+  return URL.createObjectURL(blob);
+}
+
+export function downloadPayslipPdf(slip: EmployeePayslip, currency = 'IDR') {
+  const doc = buildPayslipPdfDoc(slip, currency);
   const periodTag = slip.period_start.slice(0, 7);
   doc.save(`slip-gaji-simulasi-${slip.employee_code_snapshot}-${periodTag}.pdf`);
 }

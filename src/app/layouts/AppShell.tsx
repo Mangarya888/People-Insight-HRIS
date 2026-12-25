@@ -1,16 +1,25 @@
 import * as React from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
+  Building2,
+  CalendarClock,
   CalendarDays,
   ChartNoAxesCombined,
+  ClipboardCheck,
   Clock,
   Database,
+  FileCheck2,
   FolderLock,
   Home,
   LayoutDashboard,
   LogOut,
   Menu,
+  Network,
+  RefreshCw,
   Settings,
+  ShieldCheck,
+  SlidersHorizontal,
+  Timer,
   User,
   UsersRound,
   Wallet,
@@ -19,38 +28,197 @@ import {
 import { cn } from '@/lib/utils';
 import { getInitials } from '@/lib/format';
 import { useAuth } from '@/features/auth/useAuth';
+import { NotificationBell } from '@/features/notifications/NotificationBell';
+import {
+  evaluateOperationalPermissions,
+  hasOperationalConsoleAccess,
+} from '@/features/rbac/usePermission';
 import type { UserRole } from '@/types/domain';
 
-interface NavItem {
+export interface NavItem {
   label: string;
   to: string;
   icon: React.ComponentType<{ className?: string }>;
   group?: string;
-  availableInG1?: boolean;
+  requiredPermissions?: string[];
 }
 
 const ADMIN_NAV_ITEMS: NavItem[] = [
-  { label: 'Ringkasan', to: '/admin/dashboard', icon: LayoutDashboard, group: 'Utama', availableInG1: true },
-  { label: 'Karyawan', to: '/admin/employees', icon: UsersRound, group: 'SDM', availableInG1: true },
-  { label: 'Absensi', to: '/admin/attendance', icon: Clock, group: 'SDM', availableInG1: true },
-  { label: 'Pengajuan izin', to: '/admin/leaves', icon: CalendarDays, group: 'SDM', availableInG1: true },
-  { label: 'Dokumen', to: '/admin/documents', icon: FolderLock, group: 'SDM', availableInG1: true },
-  { label: 'Payroll', to: '/admin/payroll', icon: Wallet, group: 'Keuangan', availableInG1: true },
-  { label: 'Analitik', to: '/admin/analytics', icon: ChartNoAxesCombined, group: 'Data', availableInG1: true },
-  { label: 'Manajemen data', to: '/admin/data', icon: Database, group: 'Data', availableInG1: true },
-  { label: 'Pengaturan', to: '/admin/settings', icon: Settings, group: 'Sistem', availableInG1: true },
+  {
+    label: 'Ringkasan',
+    to: '/admin/dashboard',
+    icon: LayoutDashboard,
+    group: 'Utama',
+    requiredPermissions: [
+      'reports.view',
+      'employee.view',
+      'attendance.view',
+      'leave.view',
+      'overtime.view',
+      'payroll.view',
+      'organization.view',
+      'access_control.view',
+    ],
+  },
+  {
+    label: 'Karyawan',
+    to: '/admin/employees',
+    icon: UsersRound,
+    group: 'SDM',
+    requiredPermissions: ['employee.view', 'employee.create', 'employee.update', 'employee.manage'],
+  },
+  {
+    label: 'Organization Structure',
+    to: '/admin/organization',
+    icon: Network,
+    group: 'SDM',
+    requiredPermissions: ['organization.view', 'organization.manage'],
+  },
+  {
+    label: 'Absensi',
+    to: '/admin/attendance',
+    icon: Clock,
+    group: 'SDM',
+    requiredPermissions: ['attendance.view', 'attendance.manage'],
+  },
+  {
+    label: 'Koreksi absensi',
+    to: '/admin/attendance-corrections',
+    icon: FileCheck2,
+    group: 'SDM',
+    requiredPermissions: ['attendance.manage', 'attendance.approve'],
+  },
+  {
+    label: 'Shift & jadwal',
+    to: '/admin/workforce-scheduling',
+    icon: CalendarClock,
+    group: 'SDM',
+    requiredPermissions: ['attendance.manage'],
+  },
+  {
+    label: 'Lembur',
+    to: '/admin/overtime',
+    icon: Timer,
+    group: 'SDM',
+    requiredPermissions: ['overtime.view', 'overtime.approve'],
+  },
+  {
+    label: 'Pengajuan izin',
+    to: '/admin/leaves',
+    icon: CalendarDays,
+    group: 'SDM',
+    requiredPermissions: ['leave.view', 'leave.approve', 'leave.manage'],
+  },
+  {
+    label: 'Kebijakan cuti',
+    to: '/admin/leave-management',
+    icon: SlidersHorizontal,
+    group: 'SDM',
+    requiredPermissions: ['leave.manage'],
+  },
+  {
+    label: 'Dokumen',
+    to: '/admin/documents',
+    icon: FolderLock,
+    group: 'SDM',
+    requiredPermissions: ['employee.manage'],
+  },
+  {
+    label: 'Payroll',
+    to: '/admin/payroll',
+    icon: Wallet,
+    group: 'Keuangan',
+    requiredPermissions: ['payroll.view', 'payroll.manage', 'payroll.approve'],
+  },
+  {
+    label: 'Analitik',
+    to: '/admin/analytics',
+    icon: ChartNoAxesCombined,
+    group: 'Data',
+    requiredPermissions: ['reports.view'],
+  },
+  {
+    label: 'Analitik SDM',
+    to: '/admin/workforce-analytics',
+    icon: ChartNoAxesCombined,
+    group: 'Data',
+    requiredPermissions: ['reports.view'],
+  },
+  {
+    label: 'Manajemen data',
+    to: '/admin/data',
+    icon: Database,
+    group: 'Data',
+    requiredPermissions: ['reports.export', 'employee.create', 'attendance.manage'],
+  },
+  {
+    label: 'Dashboard Grup',
+    to: '/admin/group-dashboard',
+    icon: Building2,
+    group: 'Utama',
+    requiredPermissions: ['reports.view', 'organization.view', 'payroll.approve', 'access_control.view'],
+  },
+  {
+    label: 'Perusahaan & Grup',
+    to: '/admin/companies',
+    icon: Building2,
+    group: 'Sistem',
+    requiredPermissions: ['organization.view', 'organization.manage', 'access_control.manage'],
+  },
+  {
+    label: 'Workflow persetujuan',
+    to: '/admin/approval-workflows',
+    icon: SlidersHorizontal,
+    group: 'Sistem',
+    requiredPermissions: ['access_control.view', 'access_control.manage', 'organization.manage'],
+  },
+  {
+    label: 'Monitoring SLA',
+    to: '/admin/approval-monitoring',
+    icon: ClipboardCheck,
+    group: 'Sistem',
+    requiredPermissions: [
+      'access_control.view',
+      'leave.manage',
+      'attendance.manage',
+      'payroll.approve',
+      'reports.view',
+    ],
+  },
+  {
+    label: 'Kontrol akses',
+    to: '/admin/access-control',
+    icon: ShieldCheck,
+    group: 'Sistem',
+    requiredPermissions: ['access_control.view', 'access_control.manage'],
+  },
+  {
+    label: 'Pengaturan',
+    to: '/admin/settings',
+    icon: Settings,
+    group: 'Sistem',
+    requiredPermissions: ['attendance.manage', 'access_control.manage'],
+  },
 ];
 
 const EMPLOYEE_NAV_ITEMS: NavItem[] = [
-  { label: 'Beranda', to: '/employee/dashboard', icon: Home, availableInG1: true },
-  { label: 'Absensi', to: '/employee/attendance', icon: Clock, availableInG1: true },
-  { label: 'Izin', to: '/employee/leaves', icon: CalendarDays, availableInG1: true },
-  { label: 'Profil', to: '/employee/profile', icon: User, availableInG1: true },
-  { label: 'Gaji & slip', to: '/employee/payroll', icon: Wallet, availableInG1: true },
-  { label: 'Pengaturan', to: '/employee/settings', icon: Settings, availableInG1: true },
+  { label: 'Beranda', to: '/employee/dashboard', icon: Home },
+  { label: 'Persetujuan tim', to: '/employee/approvals', icon: ClipboardCheck },
+  { label: 'Absensi', to: '/employee/attendance', icon: Clock },
+  { label: 'Koreksi absen', to: '/employee/attendance-corrections', icon: FileCheck2 },
+  { label: 'Lembur', to: '/employee/overtime', icon: Timer },
+  { label: 'Izin', to: '/employee/leaves', icon: CalendarDays },
+  { label: 'Profil', to: '/employee/profile', icon: User },
+  { label: 'Gaji & slip', to: '/employee/payroll', icon: Wallet },
+  { label: 'Pengaturan', to: '/employee/settings', icon: Settings },
 ];
 
-const EMPLOYEE_BOTTOM_NAV = EMPLOYEE_NAV_ITEMS.slice(0, 4);
+const EMPLOYEE_BOTTOM_NAV = [
+  EMPLOYEE_NAV_ITEMS[0],
+  EMPLOYEE_NAV_ITEMS[2],
+  EMPLOYEE_NAV_ITEMS[5],
+  EMPLOYEE_NAV_ITEMS[6],
+];
 
 interface AppShellProps {
   role: UserRole;
@@ -61,13 +229,63 @@ interface AppShellProps {
 export function AppShell({ role, pageTitle, children }: AppShellProps) {
   const location = useLocation();
   const navigate = useNavigate();
-  const { context, signOut } = useAuth();
+  const {
+    context,
+    permissions,
+    permissionsError,
+    companies,
+    activeCompanyId,
+    companySwitchNonce,
+    switchingCompany,
+    refreshPermissions,
+    switchCompany,
+    signOut,
+  } = useAuth();
   const [drawerOpen, setDrawerOpen] = React.useState(false);
+  const [switchError, setSwitchError] = React.useState<string | null>(null);
 
+  const effectiveRole = context?.role ?? role;
   const userName =
     context?.full_name ?? (role === 'admin' ? 'HR Admin' : 'Karyawan');
-  const roleLabel = role === 'admin' ? 'HR Admin' : 'Karyawan';
-  const navItems = role === 'admin' ? ADMIN_NAV_ITEMS : EMPLOYEE_NAV_ITEMS;
+  const activeCompany = React.useMemo(
+    () =>
+      (companies ?? []).find((c) => c.id === activeCompanyId) ??
+      companies?.[0] ??
+      null,
+    [companies, activeCompanyId],
+  );
+  const companyContextLabel = activeCompany
+    ? `${activeCompany.code} · ${activeCompany.timezone}`
+    : 'Multi-entitas · Zona waktu perusahaan';
+
+  React.useEffect(() => {
+    setSwitchError(null);
+  }, [activeCompanyId]);
+
+  const primaryRbacRole = permissions?.roles.find((r) => r.role_code !== 'employee_self');
+  const roleLabel =
+    primaryRbacRole?.role_name ??
+    (effectiveRole === 'admin' ? 'HR Admin' : 'Karyawan');
+
+  const hasOperationalNav = hasOperationalConsoleAccess(
+    permissions,
+    effectiveRole,
+    activeCompanyId,
+  );
+
+  const visibleAdminItems = React.useMemo(() => {
+    return ADMIN_NAV_ITEMS.filter((item) => {
+      if (!item.requiredPermissions || item.requiredPermissions.length === 0) {
+        return true;
+      }
+      return evaluateOperationalPermissions(
+        permissions,
+        effectiveRole,
+        item.requiredPermissions,
+        { scope: 'any', activeCompanyId },
+      );
+    });
+  }, [permissions, effectiveRole, activeCompanyId]);
 
   React.useEffect(() => {
     setDrawerOpen(false);
@@ -80,7 +298,7 @@ export function AppShell({ role, pageTitle, children }: AppShellProps) {
 
   const groupedAdminNav = React.useMemo(() => {
     const groups: { name: string; items: NavItem[] }[] = [];
-    for (const item of ADMIN_NAV_ITEMS) {
+    for (const item of visibleAdminItems) {
       const groupName = item.group ?? 'Menu';
       const existing = groups.find((g) => g.name === groupName);
       if (existing) {
@@ -90,7 +308,7 @@ export function AppShell({ role, pageTitle, children }: AppShellProps) {
       }
     }
     return groups;
-  }, []);
+  }, [visibleAdminItems]);
 
   const renderSidebarContent = () => (
     <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
@@ -99,7 +317,7 @@ export function AppShell({ role, pageTitle, children }: AppShellProps) {
           to={role === 'admin' ? '/admin/dashboard' : '/employee/dashboard'}
           className="flex items-center gap-2.5 focus-visible:outline-2 focus-visible:outline-sidebar-ring rounded"
         >
-          <UsersRound className="h-5 w-5 text-brand-sage" aria-hidden="true" />
+          <UsersRound className="h-5 w-5 text-brand-celadon" aria-hidden="true" />
           <span className="text-base font-bold tracking-tight text-white">
             PeopleInsight
           </span>
@@ -142,9 +360,6 @@ export function AppShell({ role, pageTitle, children }: AppShellProps) {
                             <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
                             <span>{item.label}</span>
                           </span>
-                          {!item.availableInG1 ? (
-                            <span className="text-[10px] text-sidebar-muted">G2–G5</span>
-                          ) : null}
                         </Link>
                       </li>
                     );
@@ -152,57 +367,106 @@ export function AppShell({ role, pageTitle, children }: AppShellProps) {
                 </ul>
               </div>
             ))}
+            {effectiveRole === 'employee' ? (
+              <div className="border-t border-sidebar-border pt-4">
+                <p className="mb-1.5 px-3 text-[11px] font-medium uppercase tracking-wider text-sidebar-muted">
+                  Layanan Mandiri
+                </p>
+                <ul className="space-y-0.5">
+                  <li>
+                    <Link
+                      to="/employee/dashboard"
+                      className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-sidebar-foreground hover:bg-sidebar-accent"
+                    >
+                      <Home className="h-5 w-5 shrink-0" aria-hidden="true" />
+                      <span>Beranda Karyawan</span>
+                    </Link>
+                  </li>
+                  <li>
+                    <Link
+                      to="/employee/approvals"
+                      className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-sidebar-foreground hover:bg-sidebar-accent"
+                    >
+                      <ClipboardCheck className="h-5 w-5 shrink-0" aria-hidden="true" />
+                      <span>Persetujuan Tim</span>
+                    </Link>
+                  </li>
+                </ul>
+              </div>
+            ) : null}
           </div>
         ) : (
-          <ul className="space-y-1">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const active = location.pathname === item.to;
-              return (
-                <li key={item.to}>
-                  <Link
-                    to={item.to}
-                    aria-current={active ? 'page' : undefined}
-                    className={cn(
-                      'flex items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium transition-colors duration-150',
-                      active
-                        ? 'bg-sidebar-primary text-white'
-                        : 'text-sidebar-foreground hover:bg-sidebar-accent',
-                    )}
-                  >
-                    <span className="flex items-center gap-3">
-                      <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
-                      <span>{item.label}</span>
-                    </span>
-                    {!item.availableInG1 ? (
-                      <span className="text-[10px] text-sidebar-muted">G2–G4</span>
-                    ) : null}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
+          <div className="space-y-5">
+            <ul className="space-y-1">
+              {EMPLOYEE_NAV_ITEMS.map((item) => {
+                const Icon = item.icon;
+                const active = location.pathname === item.to;
+                return (
+                  <li key={item.to}>
+                    <Link
+                      to={item.to}
+                      aria-current={active ? 'page' : undefined}
+                      className={cn(
+                        'flex items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium transition-colors duration-150',
+                        active
+                          ? 'bg-sidebar-primary text-white'
+                          : 'text-sidebar-foreground hover:bg-sidebar-accent',
+                      )}
+                    >
+                      <span className="flex items-center gap-3">
+                        <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+                        <span>{item.label}</span>
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+
+            {hasOperationalNav && visibleAdminItems.length > 0 ? (
+              <div className="border-t border-sidebar-border pt-4">
+                <p className="mb-1.5 px-3 text-[11px] font-medium uppercase tracking-wider text-sidebar-muted">
+                  Modul Operasional
+                </p>
+                <ul className="space-y-0.5">
+                  {visibleAdminItems.map((item) => {
+                    const Icon = item.icon;
+                    const active = location.pathname === item.to;
+                    return (
+                      <li key={item.to}>
+                        <Link
+                          to={item.to}
+                          aria-current={active ? 'page' : undefined}
+                          className={cn(
+                            'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-150',
+                            active
+                              ? 'bg-sidebar-primary text-white'
+                              : 'text-sidebar-foreground hover:bg-sidebar-accent',
+                          )}
+                        >
+                          <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                          <span>{item.label}</span>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ) : null}
+          </div>
         )}
       </nav>
 
-      <div className="border-t border-sidebar-border p-3 space-y-2">
+      <div className="border-t border-sidebar-border p-3">
         <div className="flex items-center gap-3 rounded-lg px-2 py-2">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sidebar-primary text-xs font-semibold text-white">
             {getInitials(userName)}
           </div>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-medium text-white">{userName}</p>
-            <p className="text-xs text-sidebar-muted">{roleLabel}</p>
+            <p className="truncate text-xs text-sidebar-muted">{roleLabel}</p>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={handleLogout}
-          className="flex w-full items-center justify-center gap-2 rounded-md border border-sidebar-border px-3 py-2 text-xs font-medium text-sidebar-foreground hover:bg-sidebar-accent"
-        >
-          <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Keluar</span>
-        </button>
       </div>
     </div>
   );
@@ -240,36 +504,88 @@ export function AppShell({ role, pageTitle, children }: AppShellProps) {
               <Menu className="h-5 w-5" aria-hidden="true" />
             </button>
             <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-foreground">{pageTitle}</p>
-              <p className="hidden sm:block truncate text-[11px] text-muted-foreground">
-                Mode simulasi akademik · Zona waktu WITA
+              <p className="truncate text-sm font-semibold text-foreground lg:hidden">
+                {pageTitle}
+              </p>
+              <p className="hidden lg:flex items-center gap-1.5 truncate text-xs font-medium text-foreground">
+                <Building2 className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
+                <span className="truncate">{activeCompany?.display_name ?? 'PeopleInsight'}</span>
+              </p>
+              <p className="hidden sm:block truncate text-[11px] text-muted-foreground tabular-nums">
+                {companyContextLabel}
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2.5">
+            <NotificationBell />
+            {companies && companies.length > 0 && switchCompany ? (
+              <select
+                aria-label="Pilih perusahaan aktif"
+                value={activeCompanyId ?? companies[0]?.id ?? ''}
+                disabled={switchingCompany}
+                onChange={async (e) => {
+                  setSwitchError(null);
+                  const res = await switchCompany(e.target.value);
+                  if (!res.ok && res.error) {
+                    setSwitchError(res.error);
+                  }
+                }}
+                className="h-9 max-w-[200px] rounded-lg border border-border bg-secondary px-2.5 text-xs font-medium text-foreground"
+              >
+                {companies.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.display_name} ({c.currency})
+                  </option>
+                ))}
+              </select>
+            ) : null}
             <span className="hidden md:inline-flex items-center rounded-md border border-border bg-secondary px-2.5 py-1 text-xs font-medium text-foreground">
               {roleLabel}
             </span>
             <button
               type="button"
               onClick={handleLogout}
+              aria-label="Keluar dari sesi"
               className="inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground hover:bg-secondary"
             >
-              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-[11px] font-semibold text-primary-foreground">
-                {getInitials(userName)}
-              </span>
+              <LogOut className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
               <span className="hidden sm:inline">Keluar</span>
             </button>
           </div>
         </header>
 
         <main
+          key={companySwitchNonce ?? 0}
           className={cn(
             'mx-auto w-full max-w-[1440px] flex-1 px-4 py-5 md:px-6 md:py-6 xl:px-8 xl:py-7',
             role === 'employee' ? 'pb-24 lg:pb-8' : 'pb-8',
           )}
         >
+          {switchError ? (
+            <div
+              role="alert"
+              className="mb-4 rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-4 py-2 text-xs text-[var(--danger-text)]"
+            >
+              {switchError}
+            </div>
+          ) : null}
+          {permissionsError && refreshPermissions ? (
+            <div
+              role="status"
+              className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-secondary/60 px-4 py-2 text-xs text-muted-foreground"
+            >
+              <span>Sinkronisasi hak akses RBAC tertunda ({permissionsError}).</span>
+              <button
+                type="button"
+                onClick={() => void refreshPermissions()}
+                className="inline-flex items-center gap-1 font-medium text-foreground underline underline-offset-2"
+              >
+                <RefreshCw className="h-3 w-3" aria-hidden="true" />
+                Muat ulang hak akses
+              </button>
+            </div>
+          ) : null}
           {children}
         </main>
       </div>

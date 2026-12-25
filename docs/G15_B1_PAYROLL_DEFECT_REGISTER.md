@@ -1,0 +1,34 @@
+# PeopleInsight Enterprise HRIS — G15-B.1 Payroll Defect Register (FINAL)
+
+> **Pembaruan Terakhir:** 20 Desember 2026 (`Asia/Makassar` / WITA)  
+> **Status Akhir G15-B.1:** **`10/10 CLOSED` (`0` Defect Terbuka pada P0 / P1 / P2 / P3)**  
+> **Lingkungan Verifikasi:** PostgreSQL `17.12` Lokal (`127.0.0.1:54322`) · Supabase Lokal (`127.0.0.1:54321`) · Chrome `159.0.8154.112` · Migrasi `0001`–`0027` (`27/27`)
+
+---
+
+## 1. Ringkasan Lengkap Defect G15-B.1 (`10/10 CLOSED`, `0 OPEN`)
+
+| ID | Severitas | Kategori | Lokasi File / Fungsi | Ringkasan Cacat | Remediasi & Bukti Penutupan | Status |
+|---|---|---|---|---|---|---|
+| **DEF-G15B1-01** | **P1** | Concurrency / Locking | `finalize_payroll`, `update_payroll_draft`, `mark_payroll_paid`, `admin_set_salary_component` (`0023`) | Row lock `FOR UPDATE` sebelum advisory lock & lock tanggal tunggal di `admin_set_salary_component` berisiko deadlock AB-BA / race condition lintas bulan. | Migrasi `0027`: urutan lock kanonik (`advisory` → `periods FOR UPDATE` → `records FOR UPDATE ORDER BY employee_id ASC`) + multi-period ascending lock. Diverifikasi **`8/8 PASS LIVE DATABASE`** (`0` deadlock, `pg_locks` `matches_canonical_key=t`). | **`CLOSED`** |
+| **DEF-G15B1-02** | **P1** | Business Logic (`PAY-05`) | `public.finalize_payroll(uuid)` (`0023`) | Tidak menyinkronkan ulang `salary_components` terbaru saat finalisasi bila komponen gaji diubah setelah draft dibuat. | Migrasi `0027`: revalidasi & re-sync `salary_components` (scoped perusahaan) sambil mempertahankan edit manual `overtime_manual_adjustment`, `bonus`, `deduction`. Diverifikasi `g15b1_payroll_e2e_acceptance.sql` (**`PASS LIVE DATABASE`**). | **`CLOSED`** |
+| **DEF-G15B1-03** | **P1** | Workflow Integration | `finalize_payroll`, `generate_payroll`, `update_payroll_draft`, `process_approval_action`, `AdminPayrollPage.tsx` | Integrasi Enterprise Approval Engine (`module_type = 'payroll'`) belum atomik: periode `pending` bisa di-bypass dan persetujuan final tidak memfinalisasi payroll. | Migrasi `0027` + `AdminPayrollPage.tsx`: guard `APPROVAL_REQUIRED`/`INVALID_STATUS`, auto-finalisasi atomik di `process_approval_action`, tombol `Ajukan persetujuan` & panel `Riwayat Enterprise Approval`. Diverifikasi SQL + Chrome 159 J1/J2 (**`PASS BROWSER E2E`**). | **`CLOSED`** |
+| **DEF-G15B1-04** | **P1** | Data Integrity / Immutability | `public.payroll_periods`, `public.payroll_records` | Belum ada trigger tingkat tabel untuk mencegah reopen `finalized -> draft`, mutasi snapshot, atau rollback `paid -> unpaid`. | Migrasi `0027`: trigger `trg_payroll_periods_immutable_final` & `trg_payroll_records_immutable_final`. Diverifikasi SC7 & `g15b1_payroll_e2e_acceptance.sql` (**`PASS LIVE DATABASE`**). | **`CLOSED`** |
+| **DEF-G15B1-05** | **P2** | Multi-Company Currency | `AdminPayrollPage.tsx`, `EmployeePayrollPage.tsx`, `payslipPdf.ts`, `AdminAnalyticsPage.tsx` | Hardcode `formatIDR()` (`Rp`) menyebabkan perusahaan `PI-SG` (`SGD`) tampil keliru dengan simbol Rupiah. | `formatCurrency()`/`formatCurrencyCompact()` di `src/lib/format.ts` diterapkan menyeluruh. Diverifikasi unit test + Chrome 159 J4 (`SG-001` `SGD 5.550`) & J5 (`P9` `SGD 12.550`) (**`PASS BROWSER E2E`**). | **`CLOSED`** |
+| **DEF-G15B1-06** | **P2** | Multi-Tenant Hardening | `admin_set_salary_component`, `update_payroll_draft`, `mark_payroll_paid` (`0023`) | Memeriksa `can_access_company()` namun belum menegakkan `company_id = current_active_company_id()`. | Migrasi `0027`: penegakan seragam `company_id = current_active_company_id()` pada seluruh RPC mutasi payroll & `submit_approval_instance('payroll')`. Diverifikasi `g15b1_payroll_e2e_acceptance.sql` & Authenticated `E7`–`E8` (**`PASS AUTHENTICATED`**). | **`CLOSED`** |
+| **DEF-G15B1-07** | **P3** | Payroll UI / UX Completeness | `AdminPayrollPage.tsx`, `EmployeePayrollPage.tsx`, `payslipPdf.ts` | Belum tersedia KPI tunjangan/potongan, ringkasan per departemen, pencarian/filter/paginasi, modal konfirmasi regenerate `PAY-04`, validasi klien, dan pratinjau PDF in-app. | Diimplementasikan sesuai Design System Forest Green & Warm Ivory + guard `URL.revokeObjectURL`. Diverifikasi `tests/unit/g15b1-payroll-e2e.test.tsx` + Chrome 159 J1–J5 (**`PASS BROWSER E2E`**). | **`CLOSED`** |
+| **DEF-G15B1-08** | **P1** | Concurrent Idempotency & Tenant Guard *(ditemukan saat live SC6)* | `process_approval_action`, `submit_approval_instance` (`0015`/`0017` → `0027`) | Retry paralel dengan `p_idempotency_key` sama gagal dengan `PERIOD_FINALIZED`/`DUPLICATE_APPROVAL_INSTANCE` karena cek idempotensi hanya sebelum advisory lock; pengembalian idempoten belum memeriksa `can_access_company()`. | Migrasi `0027`: double-checked idempotency pasca-lock + gerbang `CROSS_COMPANY_FORBIDDEN`. Diverifikasi ulang pada SC6A & SC6B (**`PASS LIVE DATABASE`**). | **`CLOSED`** |
+| **DEF-G15B1-09** | **P2** | Visual QA (`1280px` Overflow) *(ditemukan saat inspeksi PNG Chrome 159)* | `src/features/payroll/AdminPayrollPage.tsx`:618 | Grid KPI `lg:grid-cols-5` menyebabkan nilai `Rp28.350.000` terpotong/melewati batas kartu di viewport `1280px`. | Diubah ke `sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5`. Diverifikasi ulang melalui tangkapan layar aktual `g15b1_p1_payroll_draft_1280px.png` (`0` clipping, `0` overflow — **`PASS BROWSER E2E`**). | **`CLOSED`** |
+| **DEF-G15B1-10** | **P3** | Visual QA Polish *(ditemukan saat inspeksi PNG Chrome 159)* | `src/features/payroll/AdminPayrollPage.tsx`:550 | Kontainer toolbar kosong tampil bagi `Finance Approver` saat melihat periode `finalized` (karena tombol generate & finalize keduanya tersembunyi). | Kondisi render diperketat menjadi `canManagePayroll || (canApprovePayroll && selectedPeriod?.status === 'draft')`. Diverifikasi ulang melalui `g15b1_p3_payroll_finalized_1440px.png` (**`PASS BROWSER E2E`**). | **`CLOSED`** |
+
+---
+
+## 2. Penyesuaian Non-Defect (Test Fixture State-Independence)
+
+- 6 skrip SQL lama (`g4_rls_acceptance.sql`, `g8_overtime_acceptance.sql`, `g13c2_operational_enforcement_acceptance.sql`, `g13d_approval_acceptance.sql`, `g14_1_security_regression.sql`, `g14_multi_company_acceptance.sql`) diperbarui agar tetap terisolasi di dalam blok `BEGIN ... ROLLBACK` masing-masing setelah `PI-HQ` dan `PI-SG` memiliki periode payroll `finalized` persisten (nol assertion keamanan dilemahkan; hasil akhir **`19/19 PASS LIVE DATABASE`**).
+
+---
+
+## 3. Catatan Pengamatan Non-Payroll (Di Luar Cakupan G15-B.1)
+
+- Pada halaman `/admin/analytics` (`src/features/analytics/AdminAnalyticsPage.tsx`), label filter `Departemen` tampil agak rapat terhadap select dropdown di viewport `1440px` (`g15b1_p0_analytics_1440px.png`). Karena berada di luar modul Payroll inti (aturan strict: jangan ubah modul tidak terkait), dicatat sebagai kandidat minor P3 untuk G15-B.2 / iterasi analytics berikutnya.

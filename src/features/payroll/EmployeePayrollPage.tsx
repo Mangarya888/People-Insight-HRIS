@@ -1,19 +1,28 @@
 import * as React from 'react';
-import { Download } from 'lucide-react';
+import { Download, Eye, X } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { PageHeader } from '@/components/common/PageHeader';
 import { StatusChip } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
+import { useAuth } from '@/features/auth/useAuth';
 import { getMyPayslips } from '@/features/payroll/payrollService';
-import { downloadPayslipPdf } from '@/features/payroll/payslipPdf';
-import { formatDateID, formatIDR } from '@/lib/format';
+import {
+  createPayslipPdfPreviewUrl,
+  downloadPayslipPdf,
+} from '@/features/payroll/payslipPdf';
+import { formatCurrency, formatDateID } from '@/lib/format';
 import type { EmployeePayslip } from '@/types/domain';
 
 export function EmployeePayrollPage() {
+  const { companies, activeCompanyId } = useAuth();
+  const activeCurrency =
+    (companies ?? []).find((c) => c.id === activeCompanyId)?.currency ?? 'IDR';
+
   const [loading, setLoading] = React.useState(true);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
   const [slips, setSlips] = React.useState<EmployeePayslip[]>([]);
   const [selected, setSelected] = React.useState<EmployeePayslip | null>(null);
+  const [previewUrl, setPreviewUrl] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     let active = true;
@@ -37,20 +46,49 @@ export function EmployeePayrollPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [activeCompanyId]);
+
+  React.useEffect(() => {
+    return () => {
+      if (previewUrl && typeof URL.revokeObjectURL === 'function') {
+        URL.revokeObjectURL(previewUrl);
+      }
+    };
+  }, [previewUrl]);
+
+  const handleOpenPreview = () => {
+    if (!selected) return;
+    if (previewUrl && typeof URL.revokeObjectURL === 'function') {
+      URL.revokeObjectURL(previewUrl);
+    }
+    setPreviewUrl(createPayslipPdfPreviewUrl(selected, activeCurrency));
+  };
+
+  const handleClosePreview = () => {
+    if (previewUrl && typeof URL.revokeObjectURL === 'function') {
+      URL.revokeObjectURL(previewUrl);
+    }
+    setPreviewUrl(null);
+  };
 
   return (
     <AppShell role="employee" pageTitle="Gaji & Slip">
       <div className="space-y-5">
         <PageHeader
           title="Gaji & slip"
-          description="Menampilkan slip gaji yang telah difinalisasi HR (Simulasi akademik)."
+          description={`Menampilkan slip gaji yang telah difinalisasi HR (Simulasi akademik · ${activeCurrency}).`}
           action={
             selected ? (
-              <Button onClick={() => downloadPayslipPdf(selected)}>
-                <Download className="h-4 w-4" aria-hidden="true" />
-                Unduh slip PDF
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" onClick={handleOpenPreview}>
+                  <Eye className="h-4 w-4" aria-hidden="true" />
+                  Pratinjau PDF
+                </Button>
+                <Button onClick={() => downloadPayslipPdf(selected, activeCurrency)}>
+                  <Download className="h-4 w-4" aria-hidden="true" />
+                  Unduh slip PDF
+                </Button>
+              </div>
             ) : undefined
           }
         />
@@ -65,7 +103,10 @@ export function EmployeePayrollPage() {
         ) : null}
 
         {loading ? (
-          <div className="rounded-[10px] border border-border bg-card p-8 text-center text-sm text-muted-foreground" aria-busy="true">
+          <div
+            className="rounded-[10px] border border-border bg-card p-8 text-center text-sm text-muted-foreground"
+            aria-busy="true"
+          >
             Memuat daftar slip gaji…
           </div>
         ) : slips.length === 0 ? (
@@ -86,7 +127,7 @@ export function EmployeePayrollPage() {
                       : 'border-border bg-card text-muted-foreground hover:text-foreground'
                   }`}
                 >
-                  {s.period_start.slice(0, 7)} · {formatIDR(s.net)}
+                  {s.period_start.slice(0, 7)} · {formatCurrency(s.net, activeCurrency)}
                 </button>
               ))}
             </div>
@@ -109,7 +150,11 @@ export function EmployeePayrollPage() {
                   <div className="flex items-center gap-2">
                     <StatusChip label="Final" tone="info" />
                     <StatusChip
-                      label={selected.payment_status === 'paid' ? 'Dibayar (Simulasi)' : 'Belum dibayar'}
+                      label={
+                        selected.payment_status === 'paid'
+                          ? 'Dibayar (Simulasi)'
+                          : 'Belum dibayar'
+                      }
                       tone={selected.payment_status === 'paid' ? 'success' : 'neutral'}
                     />
                   </div>
@@ -118,43 +163,99 @@ export function EmployeePayrollPage() {
                 <dl className="space-y-2.5 text-sm">
                   <div className="flex justify-between gap-4">
                     <dt className="text-muted-foreground">Gaji pokok</dt>
-                    <dd className="tabular-nums">{formatIDR(selected.base_salary)}</dd>
+                    <dd className="tabular-nums">
+                      {formatCurrency(selected.base_salary, activeCurrency)}
+                    </dd>
                   </div>
                   <div className="flex justify-between gap-4">
                     <dt className="text-muted-foreground">Tunjangan tetap</dt>
-                    <dd className="tabular-nums">{formatIDR(selected.fixed_allowance)}</dd>
+                    <dd className="tabular-nums">
+                      {formatCurrency(selected.fixed_allowance, activeCurrency)}
+                    </dd>
                   </div>
                   <div className="flex justify-between gap-4">
                     <dt className="text-muted-foreground">
-                      Uang makan ({selected.present_days} hari hadir × {formatIDR(selected.meal_rate)})
+                      Uang makan ({selected.present_days} hari hadir ×{' '}
+                      {formatCurrency(selected.meal_rate, activeCurrency)})
                     </dt>
-                    <dd className="tabular-nums">{formatIDR(selected.meal_total)}</dd>
+                    <dd className="tabular-nums">
+                      {formatCurrency(selected.meal_total, activeCurrency)}
+                    </dd>
                   </div>
                   <div className="flex justify-between gap-4">
                     <dt className="text-muted-foreground">Lembur</dt>
-                    <dd className="tabular-nums">{formatIDR(selected.overtime)}</dd>
+                    <dd className="tabular-nums">
+                      {formatCurrency(selected.overtime, activeCurrency)}
+                    </dd>
                   </div>
                   <div className="flex justify-between gap-4">
                     <dt className="text-muted-foreground">Bonus</dt>
-                    <dd className="tabular-nums">{formatIDR(selected.bonus)}</dd>
+                    <dd className="tabular-nums">
+                      {formatCurrency(selected.bonus, activeCurrency)}
+                    </dd>
                   </div>
                   <div className="flex justify-between gap-4 border-t border-border pt-2.5 font-medium">
                     <dt>Total gross</dt>
-                    <dd className="tabular-nums">{formatIDR(selected.gross)}</dd>
+                    <dd className="tabular-nums">
+                      {formatCurrency(selected.gross, activeCurrency)}
+                    </dd>
                   </div>
                   <div className="flex justify-between gap-4 text-[var(--danger-text)]">
                     <dt>Potongan simulasi</dt>
-                    <dd className="tabular-nums">-{formatIDR(selected.deduction)}</dd>
+                    <dd className="tabular-nums">
+                      -{formatCurrency(selected.deduction, activeCurrency)}
+                    </dd>
                   </div>
                   <div className="flex justify-between gap-4 border-t border-border pt-3 text-base font-semibold text-foreground">
-                    <dt>Take-home pay</dt>
-                    <dd className="tabular-nums">{formatIDR(selected.net)}</dd>
+                    <dt>Take-home pay ({activeCurrency})</dt>
+                    <dd className="tabular-nums">
+                      {formatCurrency(selected.net, activeCurrency)}
+                    </dd>
                   </div>
                 </dl>
               </section>
             ) : null}
           </div>
         )}
+
+        {previewUrl && selected ? (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Pratinjau slip gaji PDF"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          >
+            <div className="flex h-[85vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-border bg-card shadow-lg">
+              <div className="flex items-center justify-between border-b border-border px-4 py-3">
+                <h2 className="text-sm font-semibold text-foreground">
+                  Pratinjau Slip Gaji · {selected.period_start.slice(0, 7)} ({activeCurrency})
+                </h2>
+                <div className="flex items-center gap-2">
+                  <Button
+                    size="sm"
+                    onClick={() => downloadPayslipPdf(selected, activeCurrency)}
+                  >
+                    <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                    Unduh PDF
+                  </Button>
+                  <button
+                    type="button"
+                    aria-label="Tutup pratinjau PDF"
+                    onClick={handleClosePreview}
+                    className="rounded-md p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground"
+                  >
+                    <X className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+              <iframe
+                title="Pratinjau Slip Gaji PDF"
+                src={previewUrl}
+                className="h-full w-full flex-1 bg-white"
+              />
+            </div>
+          </div>
+        ) : null}
       </div>
     </AppShell>
   );

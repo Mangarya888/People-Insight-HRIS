@@ -1,22 +1,26 @@
 import * as React from 'react';
-import { Pencil, Plus, Search, UserX, X } from 'lucide-react';
+import { CalendarRange, FileSignature, MailCheck, Pencil, Plus, Search, UserX, X } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { PageHeader } from '@/components/common/PageHeader';
-import { StatusChip } from '@/components/common/StatusChip';
+import { StatusChip, type StatusTone } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useAuth } from '@/features/auth/useAuth';
 import {
   departmentSchema,
   employeeSchema,
 } from '@/features/employees/employeeSchemas';
 import {
   deactivateEmployee,
+  type EmployeeLifecycleDetail,
+  getEmployeeLifecycle,
   listDepartments,
   listEmployees,
   listProvisionedProfiles,
   upsertDepartment,
   upsertEmployee,
 } from '@/features/employees/employeeService';
+import { usePermission } from '@/features/rbac/usePermission';
 import { formatDateID, getInitials, maskNikDemo } from '@/lib/format';
 import type {
   Department,
@@ -31,7 +35,30 @@ const EMPLOYMENT_LABEL: Record<EmploymentType, string> = {
   intern: 'Magang',
 };
 
+const CONTRACT_STATUS_META: Record<string, { label: string; tone: StatusTone }> = {
+  active: { label: 'Aktif', tone: 'success' },
+  scheduled: { label: 'Terjadwal', tone: 'info' },
+  expired: { label: 'Berakhir', tone: 'neutral' },
+  terminated: { label: 'Dihentikan', tone: 'danger' },
+};
+
+const INVITATION_STATUS_META: Record<string, { label: string; tone: StatusTone }> = {
+  created: { label: 'Dibuat', tone: 'neutral' },
+  sent: { label: 'Terkirim', tone: 'info' },
+  linked: { label: 'Tertaut', tone: 'success' },
+  failed: { label: 'Gagal', tone: 'danger' },
+  expired: { label: 'Kedaluwarsa', tone: 'warning' },
+  superseded: { label: 'Digantikan', tone: 'neutral' },
+};
+
 export function AdminEmployeesPage() {
+  const { activeCompanyId } = useAuth();
+  const canCreateEmployee = usePermission('employee.create', 'any').allowed;
+  const canManageEmployee = usePermission('employee.manage', 'any').allowed;
+  const canUpdateEmployee =
+    usePermission('employee.update', 'any').allowed || canManageEmployee;
+  const canManageOrg = usePermission('organization.manage', 'any').allowed;
+
   const [activeTab, setActiveTab] = React.useState<'employees' | 'departments'>('employees');
   const [loading, setLoading] = React.useState(true);
   const [loadError, setLoadError] = React.useState<string | null>(null);
@@ -45,6 +72,8 @@ export function AdminEmployeesPage() {
   const [statusFilter, setStatusFilter] = React.useState('all');
 
   const [selectedEmployee, setSelectedEmployee] = React.useState<Employee | null>(null);
+  const [lifecycleLoading, setLifecycleLoading] = React.useState(false);
+  const [lifecycleDetail, setLifecycleDetail] = React.useState<EmployeeLifecycleDetail | null>(null);
   const [editingEmployee, setEditingEmployee] = React.useState<Employee | null>(null);
   const [employeeModalOpen, setEmployeeModalOpen] = React.useState(false);
 
@@ -65,6 +94,7 @@ export function AdminEmployeesPage() {
   const [empEndDate, setEmpEndDate] = React.useState('');
   const [empType, setEmpType] = React.useState<EmploymentType>('permanent');
   const [empProfileId, setEmpProfileId] = React.useState('');
+  const [empManagerId, setEmpManagerId] = React.useState('');
 
   // Department form state
   const [deptCode, setDeptCode] = React.useState('');
@@ -74,9 +104,11 @@ export function AdminEmployeesPage() {
   const loadData = React.useCallback(async () => {
     setLoading(true);
     setLoadError(null);
+    setEmployees([]);
+    setSelectedEmployee(null);
     try {
       const [empData, deptData, profData] = await Promise.all([
-        listEmployees(),
+        listEmployees(activeCompanyId),
         listDepartments(),
         listProvisionedProfiles(),
       ]);
@@ -88,11 +120,37 @@ export function AdminEmployeesPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [activeCompanyId]);
 
   React.useEffect(() => {
     void loadData();
   }, [loadData]);
+
+  React.useEffect(() => {
+    if (!selectedEmployee) {
+      setLifecycleDetail(null);
+      setLifecycleLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setLifecycleLoading(true);
+    setLifecycleDetail(null);
+    void getEmployeeLifecycle(selectedEmployee.id)
+      .then((detail) => {
+        if (!cancelled) setLifecycleDetail(detail);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setLifecycleDetail({ contracts: [], assignments: [], invitations: [] });
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLifecycleLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedEmployee]);
 
   const filteredEmployees = React.useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -116,6 +174,19 @@ export function AdminEmployeesPage() {
     );
   }, [profiles, editingEmployee]);
 
+  const availableManagers = React.useMemo(() => {
+    return employees.filter(
+      (emp) =>
+        emp.status === 'active' &&
+        Boolean(emp.profile_id) &&
+        emp.id !== editingEmployee?.id,
+    );
+  }, [employees, editingEmployee]);
+
+  const employeeById = React.useMemo(() => {
+    return new Map(employees.map((e) => [e.id, e]));
+  }, [employees]);
+
   const openCreateEmployee = () => {
     setEditingEmployee(null);
     setFormError(null);
@@ -127,6 +198,7 @@ export function AdminEmployeesPage() {
     setEmpEndDate('');
     setEmpType('permanent');
     setEmpProfileId('');
+    setEmpManagerId('');
     setEmployeeModalOpen(true);
   };
 
@@ -141,6 +213,7 @@ export function AdminEmployeesPage() {
     setEmpEndDate(emp.end_date ?? '');
     setEmpType(emp.employment_type);
     setEmpProfileId(emp.profile_id ?? '');
+    setEmpManagerId(emp.manager_id ?? '');
     setEmployeeModalOpen(true);
   };
 
@@ -157,6 +230,7 @@ export function AdminEmployeesPage() {
       end_date: empEndDate,
       employment_type: empType,
       profile_id: empProfileId,
+      manager_id: empManagerId,
     });
 
     if (!parsed.success) {
@@ -176,6 +250,7 @@ export function AdminEmployeesPage() {
         end_date: parsed.data.end_date || null,
         employment_type: parsed.data.employment_type,
         profile_id: parsed.data.profile_id || null,
+        manager_id: parsed.data.manager_id || null,
       });
       setEmployeeModalOpen(false);
       setToastMessage(
@@ -263,23 +338,25 @@ export function AdminEmployeesPage() {
           description="Kelola data master karyawan, penautan akun terprovision, dan departemen."
           action={
             activeTab === 'employees' ? (
-              <Button onClick={openCreateEmployee}>
-                <Plus className="h-4 w-4" aria-hidden="true" />
-                Tambah karyawan
-              </Button>
-            ) : (
+              canCreateEmployee ? (
+                <Button onClick={openCreateEmployee}>
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  Tambah karyawan
+                </Button>
+              ) : undefined
+            ) : canManageOrg ? (
               <Button onClick={openCreateDepartment}>
                 <Plus className="h-4 w-4" aria-hidden="true" />
                 Tambah departemen
               </Button>
-            )
+            ) : undefined
           }
         />
 
         {toastMessage ? (
           <div
             role="status"
-            className="flex items-center justify-between rounded-lg border border-[#BBF7D0] bg-[var(--success-bg)] px-4 py-2.5 text-sm text-[var(--success-text)]"
+            className="flex items-center justify-between rounded-lg border border-[var(--success-border)] bg-[var(--success-bg)] px-4 py-2.5 text-sm text-[var(--success-text)]"
           >
             <span>{toastMessage}</span>
             <button
@@ -296,7 +373,7 @@ export function AdminEmployeesPage() {
         {loadError ? (
           <div
             role="alert"
-            className="flex items-center justify-between rounded-lg border border-[#FECACA] bg-[var(--danger-bg)] px-4 py-3 text-sm text-[var(--danger-text)]"
+            className="flex items-center justify-between rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-4 py-3 text-sm text-[var(--danger-text)]"
           >
             <span>{loadError}</span>
             <Button variant="outline" size="sm" onClick={() => void loadData()}>
@@ -557,12 +634,20 @@ export function AdminEmployeesPage() {
                   <dd className="font-medium text-right">{selectedEmployee.department?.name ?? '—'}</dd>
                 </div>
                 <div className="flex justify-between gap-4 border-b border-border pb-2">
+                  <dt className="text-muted-foreground">Atasan langsung</dt>
+                  <dd className="font-medium text-right">
+                    {selectedEmployee.manager_id && employeeById.get(selectedEmployee.manager_id)
+                      ? `${employeeById.get(selectedEmployee.manager_id)!.employee_code} · ${employeeById.get(selectedEmployee.manager_id)!.full_name}`
+                      : 'Tidak ada'}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-4 border-b border-border pb-2">
                   <dt className="text-muted-foreground">Tanggal bergabung</dt>
-                  <dd className="font-medium text-right">{formatDateID(selectedEmployee.hire_date)}</dd>
+                  <dd className="font-medium text-right tabular-nums">{formatDateID(selectedEmployee.hire_date)}</dd>
                 </div>
                 <div className="flex justify-between gap-4 border-b border-border pb-2">
                   <dt className="text-muted-foreground">Tanggal selesai</dt>
-                  <dd className="font-medium text-right">{formatDateID(selectedEmployee.end_date)}</dd>
+                  <dd className="font-medium text-right tabular-nums">{formatDateID(selectedEmployee.end_date)}</dd>
                 </div>
                 <div className="flex justify-between gap-4 border-b border-border pb-2">
                   <dt className="text-muted-foreground">Jenis kerja</dt>
@@ -593,26 +678,162 @@ export function AdminEmployeesPage() {
                 </div>
               </dl>
 
-              {selectedEmployee.status === 'active' ? (
+              {/* EXP-1: Timeline Kontrak & Penempatan Efektif */}
+              <section className="mt-6 border-t border-border pt-4 space-y-3" aria-label="Timeline kontrak dan penempatan">
+                <div className="flex items-center gap-2">
+                  <FileSignature className="h-4 w-4 text-primary" aria-hidden="true" />
+                  <h3 className="text-sm font-semibold text-foreground">
+                    Timeline Kontrak Efektif
+                  </h3>
+                </div>
+                {lifecycleLoading ? (
+                  <div className="space-y-2" aria-busy="true">
+                    <div className="skeleton-shimmer h-12 w-full rounded-lg" />
+                    <div className="skeleton-shimmer h-12 w-full rounded-lg" />
+                  </div>
+                ) : (lifecycleDetail?.contracts.length ?? 0) === 0 ? (
+                  <p className="rounded-lg border border-dashed border-border px-3 py-3 text-xs text-muted-foreground">
+                    Belum ada kontrak bertanggal efektif yang tercatat.
+                  </p>
+                ) : (
+                  <ul className="space-y-2">
+                    {lifecycleDetail?.contracts.map((ctr) => {
+                      const meta = CONTRACT_STATUS_META[ctr.status] ?? {
+                        label: ctr.status,
+                        tone: 'neutral' as StatusTone,
+                      };
+                      return (
+                        <li
+                          key={ctr.id}
+                          className="rounded-lg border border-border bg-secondary/30 p-3 text-xs space-y-1"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-semibold text-foreground tabular-nums">
+                              {ctr.contract_number}
+                            </span>
+                            <StatusChip label={meta.label} tone={meta.tone} />
+                          </div>
+                          <p className="text-muted-foreground tabular-nums">
+                            {formatDateID(ctr.valid_from)} –{' '}
+                            {ctr.valid_to ? formatDateID(ctr.valid_to) : 'Berlaku'}
+                            {ctr.is_rehire ? ' · Rehire' : ''}
+                          </p>
+                          <p className="text-muted-foreground capitalize">
+                            Jenis: {ctr.contract_type}
+                          </p>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </section>
+
+              <section className="mt-5 border-t border-border pt-4 space-y-3" aria-label="Riwayat penempatan efektif">
+                <div className="flex items-center gap-2">
+                  <CalendarRange className="h-4 w-4 text-primary" aria-hidden="true" />
+                  <h3 className="text-sm font-semibold text-foreground">
+                    Riwayat Penempatan
+                  </h3>
+                </div>
+                {lifecycleLoading ? (
+                  <div className="skeleton-shimmer h-12 w-full rounded-lg" aria-busy="true" />
+                ) : (lifecycleDetail?.assignments.length ?? 0) === 0 ? (
+                  <p className="rounded-lg border border-dashed border-border px-3 py-3 text-xs text-muted-foreground">
+                    Belum ada riwayat penugasan tambahan.
+                  </p>
+                ) : (
+                  <ul className="space-y-2">
+                    {lifecycleDetail?.assignments.map((asg) => (
+                      <li
+                        key={asg.id}
+                        className="rounded-lg border border-border bg-secondary/30 p-3 text-xs space-y-1"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-medium text-foreground">
+                            {asg.position_title_snapshot}
+                          </span>
+                          <StatusChip
+                            label={asg.is_active ? 'Aktif' : 'Selesai'}
+                            tone={asg.is_active ? 'success' : 'neutral'}
+                          />
+                        </div>
+                        <p className="text-muted-foreground tabular-nums">
+                          {formatDateID(asg.effective_from)} –{' '}
+                          {asg.effective_to ? formatDateID(asg.effective_to) : 'Sekarang'} ·{' '}
+                          {asg.allocation_pct}% ({asg.assignment_type})
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+
+              {/* EXP-3: Status Lifecycle & Undangan */}
+              <section className="mt-5 border-t border-border pt-4 space-y-3" aria-label="Status lifecycle dan undangan">
+                <div className="flex items-center gap-2">
+                  <MailCheck className="h-4 w-4 text-primary" aria-hidden="true" />
+                  <h3 className="text-sm font-semibold text-foreground">
+                    Status Lifecycle &amp; Undangan
+                  </h3>
+                </div>
+                {lifecycleLoading ? (
+                  <div className="skeleton-shimmer h-10 w-full rounded-lg" aria-busy="true" />
+                ) : (lifecycleDetail?.invitations.length ?? 0) === 0 ? (
+                  <p className="rounded-lg border border-dashed border-border px-3 py-3 text-xs text-muted-foreground">
+                    {selectedEmployee.profile_id
+                      ? 'Akun sudah tertaut secara langsung (tanpa riwayat undangan).'
+                      : 'Belum ada undangan akun yang dikirim.'}
+                  </p>
+                ) : (
+                  <ul className="space-y-2">
+                    {lifecycleDetail?.invitations.map((inv) => {
+                      const meta = INVITATION_STATUS_META[inv.status] ?? {
+                        label: inv.status,
+                        tone: 'neutral' as StatusTone,
+                      };
+                      return (
+                        <li
+                          key={inv.id}
+                          className="flex items-center justify-between gap-2 rounded-lg border border-border bg-secondary/30 p-3 text-xs"
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate font-medium text-foreground">{inv.email}</p>
+                            <p className="text-muted-foreground tabular-nums">
+                              Versi v{inv.version} · Exp {formatDateID(inv.expires_at)}
+                            </p>
+                          </div>
+                          <StatusChip label={meta.label} tone={meta.tone} />
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </section>
+
+              {selectedEmployee.status === 'active' && (canUpdateEmployee || canManageEmployee) ? (
                 <div className="mt-6 border-t border-border pt-4 flex gap-2">
-                  <Button
-                    variant="outline"
-                    className="flex-1"
-                    onClick={() => {
-                      openEditEmployee(selectedEmployee);
-                      setSelectedEmployee(null);
-                    }}
-                  >
-                    Edit master
-                  </Button>
-                  <Button
-                    variant="destructive"
-                    className="flex-1"
-                    onClick={() => setDeactivatingEmployee(selectedEmployee)}
-                  >
-                    <UserX className="h-4 w-4" aria-hidden="true" />
-                    Nonaktifkan
-                  </Button>
+                  {canUpdateEmployee ? (
+                    <Button
+                      variant="outline"
+                      className="flex-1"
+                      onClick={() => {
+                        openEditEmployee(selectedEmployee);
+                        setSelectedEmployee(null);
+                      }}
+                    >
+                      Edit master
+                    </Button>
+                  ) : null}
+                  {canManageEmployee ? (
+                    <Button
+                      variant="destructive"
+                      className="flex-1"
+                      onClick={() => setDeactivatingEmployee(selectedEmployee)}
+                    >
+                      <UserX className="h-4 w-4" aria-hidden="true" />
+                      Nonaktifkan
+                    </Button>
+                  ) : null}
                 </div>
               ) : null}
             </div>
@@ -646,7 +867,7 @@ export function AdminEmployeesPage() {
                 {formError ? (
                   <div
                     role="alert"
-                    className="rounded-lg border border-[#FECACA] bg-[var(--danger-bg)] px-3 py-2 text-xs text-[var(--danger-text)]"
+                    className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3 py-2 text-xs text-[var(--danger-text)]"
                   >
                     {formError}
                   </div>
@@ -769,6 +990,25 @@ export function AdminEmployeesPage() {
                   </select>
                 </div>
 
+                <div className="space-y-1">
+                  <label htmlFor="emp-manager" className="text-xs font-medium text-foreground">
+                    Atasan langsung (opsional)
+                  </label>
+                  <select
+                    id="emp-manager"
+                    value={empManagerId}
+                    onChange={(e) => setEmpManagerId(e.target.value)}
+                    className="min-h-[40px] w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"
+                  >
+                    <option value="">Tanpa atasan langsung (langsung ke HR)</option>
+                    {availableManagers.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.employee_code} · {m.full_name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
                 <div className="flex justify-end gap-2 border-t border-border pt-4">
                   <Button
                     variant="outline"
@@ -852,7 +1092,7 @@ export function AdminEmployeesPage() {
                 {formError ? (
                   <div
                     role="alert"
-                    className="rounded-lg border border-[#FECACA] bg-[var(--danger-bg)] px-3 py-2 text-xs text-[var(--danger-text)]"
+                    className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3 py-2 text-xs text-[var(--danger-text)]"
                   >
                     {formError}
                   </div>

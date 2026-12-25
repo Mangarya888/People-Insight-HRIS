@@ -1,9 +1,11 @@
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/features/auth/useAuth';
+import { hasOperationalConsoleAccess } from '@/features/rbac/usePermission';
 
 export function ForbiddenPage() {
-  const { context } = useAuth();
+  const { context, permissions } = useAuth();
+  const canUseOperationalConsole = hasOperationalConsoleAccess(permissions, context?.role);
   const backPath =
     context?.role === 'admin'
       ? '/admin/dashboard'
@@ -21,11 +23,18 @@ export function ForbiddenPage() {
           Anda tidak memiliki akses ke halaman ini
         </h1>
         <p className="text-sm text-muted-foreground">
-          Halaman yang Anda tuju dibatasi untuk peran akun tertentu.
+          Halaman yang Anda tuju memerlukan hak akses atau cakupan (scope) RBAC tertentu.
         </p>
-        <Link to={backPath} className="inline-block">
-          <Button>Kembali ke beranda</Button>
-        </Link>
+        <div className="flex flex-wrap justify-center gap-2">
+          <Link to={backPath} className="inline-block">
+            <Button>Kembali ke beranda</Button>
+          </Link>
+          {context?.role === 'employee' && canUseOperationalConsole ? (
+            <Link to="/admin/dashboard" className="inline-block">
+              <Button variant="outline">Buka konsol operasional</Button>
+            </Link>
+          ) : null}
+        </div>
       </div>
     </main>
   );

@@ -37,4 +37,23 @@ describe('format utilities', () => {
     expect(maskNikDemo('7371010101990001')).toBe('••••••••••••0001');
     expect(getInitials('Andi Pratama')).toBe('AP');
   });
+
+  it('normalizes parenthetical suffixes and edge cases in getInitials (DEF-G15A-09)', () => {
+    const rawName = 'Raka Mahendra (Demo)';
+    expect(getInitials(rawName)).toBe('RM');
+    expect(rawName).toBe('Raka Mahendra (Demo)');
+    expect(getInitials('Daniel Lim (Demo)')).toBe('DL');
+    expect(getInitials('Evelyn Tan (Demo)')).toBe('ET');
+    expect(getInitials('Andi (Lead) Pratama')).toBe('AP');
+    expect(getInitials('Siti (Demo)')).toBe('SI');
+    expect(getInitials('Sukarno')).toBe('SU');
+    expect(getInitials('A')).toBe('A');
+    expect(getInitials('(Demo)')).toBe('DE');
+    expect(getInitials('')).toBe('PI');
+    expect(getInitials('   ')).toBe('PI');
+    expect(getInitials('()')).toBe('PI');
+    expect(getInitials('---')).toBe('PI');
+    expect(getInitials(null)).toBe('PI');
+    expect(getInitials(undefined)).toBe('PI');
+  });
 });

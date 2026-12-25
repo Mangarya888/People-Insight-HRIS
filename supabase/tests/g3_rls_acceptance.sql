@@ -28,6 +28,24 @@ SELECT public.admin_upsert_employee(
   NULL, '33333333-3333-3333-3333-333333333333', 'G3-002', 'Karyawan G3 B', d.id, 'Analyst', '2026-01-01', NULL, 'contract'
 ) FROM d;
 
+-- G7+ compatibility: assign an active annual_leave policy + opening balance for G3-001
+DO $$
+DECLARE
+  v_emp_a_id uuid;
+  v_lt_annual uuid;
+  v_pol public.leave_policies;
+BEGIN
+  SELECT id INTO v_emp_a_id FROM public.employees WHERE employee_code = 'G3-001';
+  SELECT id INTO v_lt_annual FROM public.leave_types WHERE code = 'annual_leave' LIMIT 1;
+  v_pol := public.admin_upsert_leave_policy(
+    NULL, 'g3_annual_test', v_lt_annual, 'Kebijakan Tahunan Uji G3', '2026-01-01', '2027-12-31',
+    12.00, 'upfront_annual', 15, true, 'half_up_2dp', false, 0.00, NULL, false, true,
+    '[{"employment_types":["permanent","contract"],"min_tenure_months":0}]'::jsonb
+  );
+  PERFORM public.admin_assign_employee_leave_policy(v_emp_a_id, v_pol.id, '2026-01-01', '2027-12-31');
+  PERFORM public.admin_adjust_leave_balance(v_emp_a_id, v_lt_annual, 'opening_balance', 12.00, '2026-01-01', 'Saldo awal uji G3', '2027-12-31', 'g3-open-a');
+END $$;
+
 -- T12: Haversine accuracy & boundary check
 DO $$
 DECLARE
@@ -73,7 +91,7 @@ BEGIN
 
   -- Overlapping pending leave must fail
   BEGIN
-    PERFORM public.create_leave_request('sick', v_next_mon, v_next_mon, 'Bentrok tanggal yang sama', NULL);
+    PERFORM public.create_leave_request('permission', v_next_mon, v_next_mon, 'Bentrok tanggal yang sama', NULL);
     RAISE EXCEPTION 'T16 FAILED: overlapping leave accepted';
   EXCEPTION WHEN OTHERS THEN
     IF SQLERRM NOT LIKE '%LEAVE_CONFLICT%' THEN RAISE; END IF;

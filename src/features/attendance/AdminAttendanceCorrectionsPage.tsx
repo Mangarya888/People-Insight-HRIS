@@ -1,0 +1,439 @@
+import * as React from 'react';
+import { Download, ExternalLink, ShieldAlert, X } from 'lucide-react';
+import { AppShell } from '@/app/layouts/AppShell';
+import { PageHeader } from '@/components/common/PageHeader';
+import { StatusChip } from '@/components/common/StatusChip';
+import { Button } from '@/components/ui/button';
+import { AttendanceCorrectionTimeline } from '@/features/attendance/AttendanceCorrectionTimeline';
+import {
+  createCorrectionEvidenceSignedUrl,
+  getAttendanceCorrectionLogs,
+  listAdminAttendanceCorrections,
+  reviewAttendanceCorrection,
+} from '@/features/attendance/attendanceCorrectionService';
+import { getLeaveDisplayStatus } from '@/features/leaves/leaveService';
+import { usePermission } from '@/features/rbac/usePermission';
+import { buildSafeCsv, triggerCsvDownload } from '@/lib/csv';
+import { formatDateID } from '@/lib/format';
+import { formatTimeWita } from '@/lib/geo';
+import type {
+  AttendanceCorrectionLog,
+  AttendanceCorrectionRequest,
+  CorrectionType,
+} from '@/types/domain';
+
+const TYPE_LABEL: Record<CorrectionType, string> = {
+  missing_checkin: 'Lupa Check-in',
+  missing_checkout: 'Lupa Check-out',
+  incorrect_checkin: 'Koreksi Jam Masuk',
+  incorrect_checkout: 'Koreksi Jam Pulang',
+  both_times: 'Koreksi Masuk & Pulang',
+};
+
+export function AdminAttendanceCorrectionsPage() {
+  const canManageAttendance = usePermission('attendance.manage', 'any').allowed;
+  const canExportCsv = usePermission('reports.export', 'any').allowed;
+  const [tab, setTab] = React.useState<'pending_hr' | 'pending_manager' | 'history'>('pending_hr');
+  const [loading, setLoading] = React.useState(true);
+  const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
+  const [toastMsg, setToastMsg] = React.useState<string | null>(null);
+  const [items, setItems] = React.useState<AttendanceCorrectionRequest[]>([]);
+
+  const [selected, setSelected] = React.useState<AttendanceCorrectionRequest | null>(null);
+  const [evidenceUrl, setEvidenceUrl] = React.useState<string | null>(null);
+  const [logs, setLogs] = React.useState<AttendanceCorrectionLog[]>([]);
+  const [logsLoading, setLogsLoading] = React.useState(false);
+  const [note, setNote] = React.useState('');
+  const [reviewError, setReviewError] = React.useState<string | null>(null);
+  const [submitting, setSubmitting] = React.useState(false);
+
+  const loadAll = React.useCallback(async () => {
+    setLoading(true);
+    setErrorMsg(null);
+    try {
+      const data = await listAdminAttendanceCorrections();
+      setItems(data);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Gagal memuat daftar koreksi absensi.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  React.useEffect(() => {
+    void loadAll();
+  }, [loadAll]);
+
+  // Flag employees with >= 3 correction requests for anomaly awareness
+  const countByEmployee = React.useMemo(() => {
+    const map = new Map<string, number>();
+    for (const item of items) {
+      if (item.status !== 'cancelled') {
+        map.set(item.employee_id, (map.get(item.employee_id) ?? 0) + 1);
+      }
+    }
+    return map;
+  }, [items]);
+
+  const pendingHr = React.useMemo(
+    () => items.filter((r) => r.status === 'pending' && r.approval_stage === 'hr'),
+    [items],
+  );
+  const pendingMgr = React.useMemo(
+    () =>
+      items.filter(
+        (r) => r.status === 'pending' && (r.approval_stage === 'manager' || r.approval_stage === 'returned'),
+      ),
+    [items],
+  );
+  const historyList = React.useMemo(
+    () => items.filter((r) => r.status !== 'pending'),
+    [items],
+  );
+
+  const visible =
+    tab === 'pending_hr' ? pendingHr : tab === 'pending_manager' ? pendingMgr : historyList;
+
+  const openDetail = async (req: AttendanceCorrectionRequest) => {
+    setSelected(req);
+    setEvidenceUrl(null);
+    setNote('');
+    setReviewError(null);
+    setLogs([]);
+    setLogsLoading(true);
+
+    const logPromise = getAttendanceCorrectionLogs(req.id)
+      .then((res) => setLogs(res))
+      .catch(() => setLogs([]))
+      .finally(() => setLogsLoading(false));
+
+    const urlPromise = req.evidence_path
+      ? createCorrectionEvidenceSignedUrl(req.evidence_path)
+          .then((u) => setEvidenceUrl(u))
+          .catch(() => setEvidenceUrl(null))
+      : Promise.resolve();
+
+    await Promise.all([logPromise, urlPromise]);
+  };
+
+  const handleDecision = async (decision: 'approved' | 'returned' | 'rejected') => {
+    if (!selected) return;
+    setReviewError(null);
+    if ((decision === 'returned' || decision === 'rejected') && note.trim().length < 3) {
+      setReviewError('Alasan pengembalian atau penolakan wajib diisi minimal 3 karakter.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      await reviewAttendanceCorrection({
+        correctionId: selected.id,
+        decision,
+        note: note.trim() || undefined,
+      });
+      setToastMsg(
+        decision === 'approved'
+          ? 'Koreksi absensi disetujui dan langsung diperbarui ke catatan absensi.'
+          : decision === 'returned'
+            ? 'Pengajuan dikembalikan ke karyawan untuk revisi.'
+            : 'Pengajuan koreksi ditolak.',
+      );
+      setSelected(null);
+      await loadAll();
+    } catch (err) {
+      setReviewError(err instanceof Error ? err.message : 'Gagal memproses keputusan HR.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleExportCsv = () => {
+    const csv = buildSafeCsv(
+      ['employee_code', 'full_name', 'work_date', 'correction_type', 'status', 'approval_stage', 'reason'],
+      items.map((r) => ({
+        employee_code: r.employee?.employee_code ?? '',
+        full_name: r.employee?.full_name ?? '',
+        work_date: r.work_date,
+        correction_type: r.correction_type,
+        status: r.status,
+        approval_stage: r.approval_stage,
+        reason: r.reason,
+      })),
+    );
+    triggerCsvDownload(`laporan-koreksi-absensi-${new Date().toISOString().slice(0, 10)}.csv`, csv);
+  };
+
+  return (
+    <AppShell role="admin" pageTitle="Koreksi Absensi">
+      <div className="space-y-6">
+        <PageHeader
+          title="Manajemen Koreksi Absensi"
+          description="Tinjau perbaikan check-in/check-out karyawan beserta bukti lampiran dan riwayat audit."
+          action={
+            canExportCsv ? (
+              <Button variant="outline" size="sm" onClick={handleExportCsv} disabled={items.length === 0}>
+                <Download className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                Ekspor CSV
+              </Button>
+            ) : undefined
+          }
+        />
+
+        {errorMsg ? (
+          <div
+            role="alert"
+            className="rounded-lg border border-[#FECACA] bg-[var(--danger-bg)] px-4 py-3 text-sm text-[var(--danger-text)]"
+          >
+            {errorMsg}
+          </div>
+        ) : null}
+        {toastMsg ? (
+          <div
+            role="status"
+            className="rounded-lg border border-[#BBF7D0] bg-[var(--success-bg)] px-4 py-3 text-sm text-[var(--success-text)]"
+          >
+            {toastMsg}
+          </div>
+        ) : null}
+
+        <div className="flex flex-wrap gap-4 border-b border-border" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'pending_hr'}
+            onClick={() => setTab('pending_hr')}
+            className={`border-b-2 pb-2 text-sm font-medium ${
+              tab === 'pending_hr'
+                ? 'border-primary text-foreground'
+                : 'border-transparent text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            Menunggu HR ({pendingHr.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'pending_manager'}
+            onClick={() => setTab('pending_manager')}
+            className={`border-b-2 pb-2 text-sm font-medium ${
+              tab === 'pending_manager'
+                ? 'border-primary text-foreground'
+                : 'border-transparent text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            Menunggu Atasan / Revisi ({pendingMgr.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'history'}
+            onClick={() => setTab('history')}
+            className={`border-b-2 pb-2 text-sm font-medium ${
+              tab === 'history'
+                ? 'border-primary text-foreground'
+                : 'border-transparent text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            Riwayat ({historyList.length})
+          </button>
+        </div>
+
+        <div className="overflow-x-auto rounded-xl border border-border bg-card">
+          <table className="w-full text-left text-sm">
+            <thead className="border-b border-border bg-secondary/40 text-xs uppercase text-muted-foreground">
+              <tr>
+                <th className="px-4 py-3">Karyawan</th>
+                <th className="px-4 py-3">Tanggal &amp; Jenis</th>
+                <th className="px-4 py-3">Asal vs Usulan</th>
+                <th className="px-4 py-3">Status</th>
+                <th className="px-4 py-3 text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {loading ? (
+                <tr>
+                  <td colSpan={5} className="px-4 py-8 text-center text-muted-foreground">
+                    Memuat pengajuan koreksi absensi…
+                  </td>
+                </tr>
+              ) : visible.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="px-4 py-8 text-center text-muted-foreground">
+                    Tidak ada pengajuan koreksi pada tab ini.
+                  </td>
+                </tr>
+              ) : (
+                visible.map((req) => {
+                  const st = getLeaveDisplayStatus(req.status, req.approval_stage);
+                  const repeated = (countByEmployee.get(req.employee_id) ?? 0) >= 3;
+                  return (
+                    <tr key={req.id} className="hover:bg-secondary/20">
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-1.5 font-medium text-foreground">
+                          <span>{req.employee?.full_name ?? req.employee_id}</span>
+                          {repeated ? (
+                            <span title="Frekuensi koreksi >= 3 kali" className="text-[var(--warning-text)]">
+                              <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
+                            </span>
+                          ) : null}
+                        </div>
+                        <div className="text-xs text-muted-foreground">
+                          {req.employee?.employee_code}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 text-xs">
+                        <div className="font-medium text-foreground">{TYPE_LABEL[req.correction_type]}</div>
+                        <div className="text-muted-foreground">{formatDateID(req.work_date)}</div>
+                      </td>
+                      <td className="px-4 py-3 text-xs text-muted-foreground tabular-nums">
+                        <div>
+                          Asal: {formatTimeWita(req.original_check_in_at)}–
+                          {formatTimeWita(req.original_check_out_at)}
+                        </div>
+                        <div className="font-medium text-foreground">
+                          Usulan: {formatTimeWita(req.proposed_check_in_at)}–
+                          {formatTimeWita(req.proposed_check_out_at)}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <StatusChip label={st.label} tone={st.tone} />
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <Button variant="outline" size="sm" onClick={() => void openDetail(req)}>
+                          Tinjau
+                        </Button>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {selected ? (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Detail koreksi absensi"
+            className="fixed inset-0 z-50 flex justify-end bg-black/40"
+          >
+            <div className="h-full w-full max-w-md overflow-y-auto bg-card p-6 shadow-lg space-y-4">
+              <div className="flex items-start justify-between border-b border-border pb-3">
+                <div>
+                  <h3 className="text-base font-semibold text-foreground">
+                    {selected.employee?.full_name ?? 'Karyawan'}
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    {TYPE_LABEL[selected.correction_type]} · {formatDateID(selected.work_date)}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelected(null)}
+                  className="rounded-lg p-1.5 text-muted-foreground hover:bg-secondary"
+                  aria-label="Tutup detail koreksi"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <dl className="grid grid-cols-2 gap-2 rounded-lg border border-border bg-secondary/30 p-3 text-xs tabular-nums">
+                <div>
+                  <dt className="text-muted-foreground">Jam Asal</dt>
+                  <dd className="font-medium text-foreground">
+                    {formatTimeWita(selected.original_check_in_at)}–
+                    {formatTimeWita(selected.original_check_out_at)}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">Jam Usulan</dt>
+                  <dd className="font-semibold text-foreground">
+                    {formatTimeWita(selected.proposed_check_in_at)}–
+                    {formatTimeWita(selected.proposed_check_out_at)}
+                  </dd>
+                </div>
+              </dl>
+
+              <div className="text-xs space-y-1">
+                <p className="text-muted-foreground">Alasan:</p>
+                <p className="rounded border border-border p-2.5 text-foreground">{selected.reason}</p>
+              </div>
+
+              {selected.evidence_path && evidenceUrl ? (
+                <a
+                  href={evidenceUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                  Lihat bukti koreksi (60 detik)
+                </a>
+              ) : null}
+
+              <div className="border-t border-border pt-3 space-y-2">
+                <p className="text-xs font-semibold text-foreground">Linimasa Audit</p>
+                <AttendanceCorrectionTimeline logs={logs} loading={logsLoading} />
+              </div>
+
+              {selected.status === 'pending' && selected.approval_stage === 'hr' ? (
+                <div className="space-y-3 border-t border-border pt-4">
+                  {reviewError ? (
+                    <div
+                      role="alert"
+                      className="rounded-lg border border-[#FECACA] bg-[var(--danger-bg)] px-3 py-2 text-xs text-[var(--danger-text)]"
+                    >
+                      {reviewError}
+                    </div>
+                  ) : null}
+                  <div className="space-y-1">
+                    <label htmlFor="corr-hr-note" className="text-xs font-medium text-foreground">
+                      Catatan HR (wajib minimal 3 karakter untuk tolak/kembalikan)
+                    </label>
+                    <textarea
+                      id="corr-hr-note"
+                      rows={2}
+                      value={note}
+                      onChange={(e) => setNote(e.target.value)}
+                      className="w-full rounded-lg border border-input bg-card p-2 text-sm text-foreground"
+                    />
+                  </div>
+                  {canManageAttendance ? (
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        className="flex-1"
+                        onClick={() => void handleDecision('approved')}
+                        disabled={submitting}
+                      >
+                        {submitting ? 'Memproses…' : 'Setujui & Terapkan'}
+                      </Button>
+                      <Button
+                        variant="outline"
+                        onClick={() => void handleDecision('returned')}
+                        disabled={submitting}
+                      >
+                        Kembalikan
+                      </Button>
+                      <Button
+                        variant="destructive"
+                        onClick={() => void handleDecision('rejected')}
+                        disabled={submitting}
+                      >
+                        Tolak
+                      </Button>
+                    </div>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">
+                      Persetujuan akhir koreksi absensi memerlukan hak akses <code>attendance.manage</code>.
+                    </p>
+                  )}
+                </div>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
+      </div>
+    </AppShell>
+  );
+}

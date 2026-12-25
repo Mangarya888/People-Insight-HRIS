@@ -1,0 +1,721 @@
+import * as React from 'react';
+import { AlertTriangle, RefreshCw, X } from 'lucide-react';
+import { AppShell } from '@/app/layouts/AppShell';
+import { MetricCard } from '@/components/common/MetricCard';
+import { PageHeader } from '@/components/common/PageHeader';
+import { StatusChip } from '@/components/common/StatusChip';
+import { Button } from '@/components/ui/button';
+import {
+  APPROVAL_MODULE_LABELS,
+  escalateOverdueApprovals,
+  getApprovalInstanceHistory,
+  getApprovalMonitoring,
+  getMyApprovalInbox,
+  processApprovalAction,
+} from '@/features/approvals/approvalEngineService';
+import { getMyApprovalHistory } from '@/features/approvals/approvalHistoryService';
+import { useAuth } from '@/features/auth/useAuth';
+import { listDepartments } from '@/features/employees/employeeService';
+import { usePermission } from '@/features/rbac/usePermission';
+import { formatDateID } from '@/lib/format';
+import { formatTimeWita } from '@/lib/geo';
+import type {
+  ApprovalInboxItem,
+  ApprovalModuleType,
+  ApprovalMonitoringRow,
+  ApprovalStepDecisionRow,
+  Department,
+  MyApprovalHistoryRow,
+} from '@/types/domain';
+
+export function AdminApprovalMonitoringPage() {
+  const { activeCompanyId, companySwitchNonce } = useAuth();
+  const canEscalateAccess = usePermission('access_control.manage', 'any').allowed;
+  const canEscalateLeave = usePermission('leave.manage', 'any').allowed;
+  const canEscalateAttendance = usePermission('attendance.manage', 'any').allowed;
+  const canEscalatePayroll = usePermission('payroll.approve', 'any').allowed;
+  const canEscalate =
+    canEscalateAccess || canEscalateLeave || canEscalateAttendance || canEscalatePayroll;
+
+  const [activeTab, setActiveTab] = React.useState<'monitoring' | 'inbox' | 'history'>('monitoring');
+  const [rows, setRows] = React.useState<ApprovalMonitoringRow[]>([]);
+  const [inboxRows, setInboxRows] = React.useState<ApprovalInboxItem[]>([]);
+  const [myHistoryRows, setMyHistoryRows] = React.useState<MyApprovalHistoryRow[]>([]);
+  const [departments, setDepartments] = React.useState<Department[]>([]);
+  const [moduleFilter, setModuleFilter] = React.useState<ApprovalModuleType | ''>('');
+  const [statusFilter, setStatusFilter] = React.useState('');
+  const [departmentFilter, setDepartmentFilter] = React.useState('');
+  const [onlyOverdue, setOnlyOverdue] = React.useState(false);
+  const [loading, setLoading] = React.useState(true);
+  const [escalating, setEscalating] = React.useState(false);
+  const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
+  const [toastMsg, setToastMsg] = React.useState<string | null>(null);
+
+  const [decisionModal, setDecisionModal] = React.useState<{
+    instanceId: string;
+    stepId: string;
+    requesterName: string;
+    action: 'approved' | 'returned' | 'rejected';
+  } | null>(null);
+  const [decisionNote, setDecisionNote] = React.useState('');
+  const [decisionError, setDecisionError] = React.useState<string | null>(null);
+  const [processingDecision, setProcessingDecision] = React.useState(false);
+
+  const [historyId, setHistoryId] = React.useState<string | null>(null);
+  const [historyLoading, setHistoryLoading] = React.useState(false);
+  const [historyRows, setHistoryRows] = React.useState<ApprovalStepDecisionRow[]>([]);
+
+  const loadMonitoring = React.useCallback(async () => {
+    setLoading(true);
+    setErrorMsg(null);
+    try {
+      const [data, depts, inbox, myHist] = await Promise.all([
+        getApprovalMonitoring({
+          moduleType: moduleFilter || null,
+          status: statusFilter || null,
+          onlyOverdue,
+          departmentId: departmentFilter || null,
+        }),
+        Promise.resolve(listDepartments()).catch(() => [] as Department[]),
+        Promise.resolve(getMyApprovalInbox()).catch(() => [] as ApprovalInboxItem[]),
+        Promise.resolve(getMyApprovalHistory(50)).catch(() => [] as MyApprovalHistoryRow[]),
+      ]);
+      setRows(data);
+      setDepartments(depts ?? []);
+      setInboxRows(inbox ?? []);
+      setMyHistoryRows(myHist ?? []);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'Gagal memuat pemantauan persetujuan.',
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [moduleFilter, statusFilter, onlyOverdue, departmentFilter]);
+
+  React.useEffect(() => {
+    void loadMonitoring();
+  }, [loadMonitoring, activeCompanyId, companySwitchNonce]);
+
+  const handleEscalate = async (instanceId?: string) => {
+    setEscalating(true);
+    setErrorMsg(null);
+    setToastMsg(null);
+    try {
+      const res = await escalateOverdueApprovals({
+        instanceId: instanceId ?? null,
+        note: instanceId
+          ? 'Eskalasi manual dari panel monitoring SLA'
+          : 'Eskalasi massal pengajuan melewati SLA',
+      });
+      setToastMsg(`${res.escalated_count} pengajuan berhasil dieskalasi.`);
+      await loadMonitoring();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Gagal mengeksekusi eskalasi SLA.');
+    } finally {
+      setEscalating(false);
+    }
+  };
+
+  const openHistory = async (instanceId: string) => {
+    setHistoryId(instanceId);
+    setHistoryLoading(true);
+    try {
+      setHistoryRows(await getApprovalInstanceHistory(instanceId));
+    } catch {
+      setHistoryRows([]);
+    } finally {
+      setHistoryLoading(false);
+    }
+  };
+
+  const handleConfirmDecision = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!decisionModal) return;
+    setDecisionError(null);
+    if (
+      (decisionModal.action === 'returned' || decisionModal.action === 'rejected') &&
+      decisionNote.trim().length < 3
+    ) {
+      setDecisionError('Catatan wajib diisi minimal 3 karakter.');
+      return;
+    }
+    setProcessingDecision(true);
+    try {
+      await processApprovalAction({
+        instanceId: decisionModal.instanceId,
+        action: decisionModal.action,
+        note: decisionNote.trim() || undefined,
+        stepId: decisionModal.stepId,
+      });
+      setDecisionModal(null);
+      setDecisionNote('');
+      setToastMsg('Keputusan persetujuan berhasil dicatat.');
+      await loadMonitoring();
+    } catch (err) {
+      setDecisionError(
+        err instanceof Error ? err.message : 'Gagal memproses keputusan persetujuan.',
+      );
+    } finally {
+      setProcessingDecision(false);
+    }
+  };
+
+  const pendingCount = rows.filter((r) => r.overall_status === 'pending').length;
+  const overdueCount = rows.filter((r) => r.is_overdue).length;
+  const escalatedCount = rows.filter((r) => r.escalated_count > 0).length;
+
+  return (
+    <AppShell role="admin" pageTitle="Monitoring Persetujuan & SLA">
+      <div className="space-y-6">
+        <PageHeader
+          title="Monitoring Persetujuan & SLA"
+          description="Pantau antrean persetujuan lintas modul, deteksi pelanggaran SLA, dan kelola riwayat eskalasi secara terkontrol."
+          action={
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => void loadMonitoring()}
+                disabled={loading}
+              >
+                <RefreshCw className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                Muat ulang
+              </Button>
+              {canEscalate ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => void handleEscalate()}
+                  disabled={escalating || overdueCount === 0}
+                >
+                  <AlertTriangle className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                  {escalating ? 'Mengeskalasi…' : `Eskalasi Melewati SLA (${overdueCount})`}
+                </Button>
+              ) : null}
+            </div>
+          }
+        />
+
+        {errorMsg ? (
+          <div
+            role="alert"
+            className="rounded-lg border border-[#FECACA] bg-[var(--danger-bg)] px-4 py-3 text-xs text-[var(--danger-text)]"
+          >
+            {errorMsg}
+          </div>
+        ) : null}
+
+        {toastMsg ? (
+          <div
+            role="status"
+            className="rounded-lg border border-[#BBF7D0] bg-[var(--success-bg)] px-4 py-2.5 text-xs text-[var(--success-text)]"
+          >
+            {toastMsg}
+          </div>
+        ) : null}
+
+        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <MetricCard label="Total Instance" value={String(rows.length)} helper="Sesuai filter & scope" />
+          <MetricCard label="Menunggu" value={String(pendingCount)} helper="Status pending aktif" />
+          <MetricCard label="Melewati SLA" value={String(overdueCount)} helper="Perlu perhatian / eskalasi" />
+          <MetricCard label="Pernah Dieskalasi" value={String(escalatedCount)} helper="Tercatat di log audit" />
+        </section>
+
+        <div className="flex flex-wrap gap-6 border-b border-border" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'monitoring'}
+            onClick={() => setActiveTab('monitoring')}
+            className={`border-b-2 pb-2.5 text-sm font-medium ${
+              activeTab === 'monitoring'
+                ? 'border-primary text-foreground'
+                : 'border-transparent text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            Monitoring &amp; SLA ({rows.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'inbox'}
+            onClick={() => setActiveTab('inbox')}
+            className={`border-b-2 pb-2.5 text-sm font-medium ${
+              activeTab === 'inbox'
+                ? 'border-primary text-foreground'
+                : 'border-transparent text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            Inbox Persetujuan Saya ({inboxRows.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'history'}
+            onClick={() => setActiveTab('history')}
+            className={`border-b-2 pb-2.5 text-sm font-medium ${
+              activeTab === 'history'
+                ? 'border-primary text-foreground'
+                : 'border-transparent text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            Riwayat Keputusan ({myHistoryRows.length})
+          </button>
+        </div>
+
+        {activeTab === 'inbox' ? (
+          inboxRows.length === 0 ? (
+            <div className="rounded-[10px] border border-border bg-card p-8 text-center text-sm text-muted-foreground">
+              Tidak ada pengajuan yang menunggu tindakan Anda pada perusahaan aktif.
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {inboxRows.map((item) => (
+                <article
+                  key={`${item.instance_id}-${item.step_id}`}
+                  className="rounded-[10px] border border-border bg-card p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-semibold text-foreground">
+                        {APPROVAL_MODULE_LABELS[item.module_type]} · {item.requester_name} ({item.requester_code})
+                      </span>
+                      <StatusChip
+                        label={`Tahap ${item.step_order}: ${item.step_name}`}
+                        tone={item.is_overdue ? 'danger' : 'info'}
+                      />
+                      {item.via_delegation_id ? (
+                        <StatusChip label="Via Delegasi" tone="warning" />
+                      ) : null}
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      Workflow: {item.workflow_name} (v{item.workflow_version})
+                      {item.department_name ? ` · ${item.department_name}` : ''}
+                      {item.current_step_due_at
+                        ? ` · Batas SLA: ${formatDateID(item.current_step_due_at)} ${formatTimeWita(item.current_step_due_at)}`
+                        : ''}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => void openHistory(item.instance_id)}
+                    >
+                      Linimasa
+                    </Button>
+                    <Button
+                      size="sm"
+                      onClick={() => {
+                        setDecisionError(null);
+                        setDecisionNote('');
+                        setDecisionModal({
+                          instanceId: item.instance_id,
+                          stepId: item.step_id,
+                          requesterName: item.requester_name,
+                          action: 'approved',
+                        });
+                      }}
+                    >
+                      Setujui
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setDecisionError(null);
+                        setDecisionNote('');
+                        setDecisionModal({
+                          instanceId: item.instance_id,
+                          stepId: item.step_id,
+                          requesterName: item.requester_name,
+                          action: 'returned',
+                        });
+                      }}
+                    >
+                      Kembalikan
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setDecisionError(null);
+                        setDecisionNote('');
+                        setDecisionModal({
+                          instanceId: item.instance_id,
+                          stepId: item.step_id,
+                          requesterName: item.requester_name,
+                          action: 'rejected',
+                        });
+                      }}
+                    >
+                      Tolak
+                    </Button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )
+        ) : activeTab === 'history' ? (
+          myHistoryRows.length === 0 ? (
+            <div className="rounded-[10px] border border-border bg-card p-8 text-center text-sm text-muted-foreground">
+              Belum ada riwayat keputusan persetujuan Anda pada perusahaan aktif.
+            </div>
+          ) : (
+            <div className="rounded-[10px] border border-border bg-card overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[680px] text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-border bg-secondary/50 text-muted-foreground">
+                      <th className="p-3">Waktu (WITA)</th>
+                      <th className="p-3">Modul &amp; Pemohon</th>
+                      <th className="p-3">Tahap</th>
+                      <th className="p-3">Aksi &amp; Transisi</th>
+                      <th className="p-3">Catatan</th>
+                      <th className="p-3 text-right">Linimasa</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {myHistoryRows.map((h) => (
+                      <tr key={h.decision_id}>
+                        <td className="p-3 text-muted-foreground tabular-nums">
+                          {formatDateID(h.created_at)} · {formatTimeWita(h.created_at)}
+                        </td>
+                        <td className="p-3">
+                          <p className="font-medium text-foreground">
+                            {APPROVAL_MODULE_LABELS[h.module_type]} · {h.requester_name}
+                          </p>
+                          <p className="text-[11px] text-muted-foreground">
+                            {h.workflow_name} (v{h.workflow_version})
+                          </p>
+                        </td>
+                        <td className="p-3">
+                          Tahap {h.step_order}: {h.step_name}
+                        </td>
+                        <td className="p-3">
+                          <StatusChip
+                            label={h.action}
+                            tone={
+                              h.action === 'approved'
+                                ? 'success'
+                                : h.action === 'rejected'
+                                  ? 'danger'
+                                  : 'warning'
+                            }
+                          />
+                          {h.previous_status || h.new_status ? (
+                            <span className="block mt-0.5 text-[10px] text-muted-foreground">
+                              {h.previous_status ?? '—'} → {h.new_status ?? '—'}
+                            </span>
+                          ) : null}
+                        </td>
+                        <td className="p-3 text-muted-foreground">{h.note ?? '—'}</td>
+                        <td className="p-3 text-right">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => void openHistory(h.instance_id)}
+                          >
+                            Linimasa
+                          </Button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )
+        ) : (
+        <>
+        <div className="flex flex-wrap items-center gap-3 rounded-[10px] border border-border bg-card p-4">
+          <select
+            aria-label="Filter modul monitoring"
+            value={moduleFilter}
+            onChange={(e) => setModuleFilter(e.target.value as ApprovalModuleType | '')}
+            className="min-h-[38px] rounded-lg border border-input bg-card px-3 text-xs text-foreground"
+          >
+            <option value="">Semua modul</option>
+            <option value="leave">Izin &amp; Cuti</option>
+            <option value="overtime">Lembur</option>
+            <option value="attendance_correction">Koreksi Absensi</option>
+            <option value="payroll">Payroll</option>
+          </select>
+
+          <select
+            aria-label="Filter status monitoring"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="min-h-[38px] rounded-lg border border-input bg-card px-3 text-xs text-foreground"
+          >
+            <option value="">Semua status</option>
+            <option value="pending">Pending</option>
+            <option value="returned">Dikembalikan</option>
+            <option value="approved">Disetujui</option>
+            <option value="rejected">Ditolak</option>
+            <option value="cancelled">Dibatalkan</option>
+          </select>
+
+          <select
+            aria-label="Filter departemen monitoring"
+            value={departmentFilter}
+            onChange={(e) => setDepartmentFilter(e.target.value)}
+            className="min-h-[38px] rounded-lg border border-input bg-card px-3 text-xs text-foreground"
+          >
+            <option value="">Semua departemen</option>
+            {departments.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.name}
+              </option>
+            ))}
+          </select>
+
+          <label className="flex items-center gap-2 text-xs text-foreground">
+            <input
+              type="checkbox"
+              checked={onlyOverdue}
+              onChange={(e) => setOnlyOverdue(e.target.checked)}
+            />
+            Hanya melewati SLA
+          </label>
+        </div>
+
+        <div className="rounded-[10px] border border-border bg-card overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[760px] text-left text-sm">
+              <thead>
+                <tr className="border-b border-border bg-secondary/50 text-xs font-medium text-muted-foreground">
+                  <th className="h-11 px-4">Modul &amp; Workflow</th>
+                  <th className="h-11 px-4">Pemohon</th>
+                  <th className="h-11 px-4">Tahap</th>
+                  <th className="h-11 px-4">Batas SLA (WITA)</th>
+                  <th className="h-11 px-4">Status</th>
+                  <th className="h-11 px-4 text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {loading ? (
+                  <tr>
+                    <td colSpan={6} className="px-4 py-8 text-center text-sm text-muted-foreground">
+                      Memuat data monitoring…
+                    </td>
+                  </tr>
+                ) : rows.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="px-4 py-8 text-center text-sm text-muted-foreground">
+                      Tidak ada instance persetujuan yang cocok.
+                    </td>
+                  </tr>
+                ) : (
+                  rows.map((row) => (
+                    <tr key={row.instance_id}>
+                      <td className="px-4 py-3">
+                        <p className="font-medium text-foreground">
+                          {APPROVAL_MODULE_LABELS[row.module_type]}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {row.workflow_name} (v{row.workflow_version})
+                        </p>
+                      </td>
+                      <td className="px-4 py-3">
+                        <p className="font-medium">{row.requester_name}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {row.requester_code}
+                          {row.department_name ? ` · ${row.department_name}` : ''}
+                        </p>
+                      </td>
+                      <td className="px-4 py-3 text-xs tabular-nums">
+                        Tahap {row.current_step_order}
+                        {row.escalated_count > 0 ? (
+                          <span className="ml-1.5 rounded bg-[var(--warning-bg)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--warning-text)]">
+                            Eskalasi ×{row.escalated_count}
+                          </span>
+                        ) : null}
+                      </td>
+                      <td className="px-4 py-3 text-xs tabular-nums">
+                        {row.current_step_due_at ? (
+                          <span className={row.is_overdue ? 'font-semibold text-[var(--danger-text)]' : ''}>
+                            {formatDateID(row.current_step_due_at)} · {formatTimeWita(row.current_step_due_at)}
+                            {row.is_overdue ? ' (Melewati SLA)' : ''}
+                          </span>
+                        ) : (
+                          '—'
+                        )}
+                      </td>
+                      <td className="px-4 py-3">
+                        <StatusChip
+                          label={row.overall_status}
+                          tone={
+                            row.overall_status === 'approved'
+                              ? 'success'
+                              : row.overall_status === 'rejected'
+                                ? 'danger'
+                                : row.is_overdue
+                                  ? 'warning'
+                                  : 'info'
+                          }
+                        />
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <div className="flex justify-end gap-2">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => void openHistory(row.instance_id)}
+                          >
+                            Linimasa
+                          </Button>
+                          {canEscalate && row.overall_status === 'pending' ? (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              disabled={escalating}
+                              onClick={() => void handleEscalate(row.instance_id)}
+                            >
+                              Eskalasi
+                            </Button>
+                          ) : null}
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+        </>
+        )}
+
+        {decisionModal ? (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Konfirmasi keputusan persetujuan"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          >
+            <form
+              onSubmit={handleConfirmDecision}
+              className="w-full max-w-md rounded-xl border border-border bg-card p-6 shadow-lg space-y-4"
+            >
+              <div className="flex items-center justify-between border-b border-border pb-2">
+                <h2 className="text-base font-semibold text-foreground">
+                  {decisionModal.action === 'approved'
+                    ? 'Setujui Pengajuan'
+                    : decisionModal.action === 'returned'
+                      ? 'Kembalikan untuk Revisi'
+                      : 'Tolak Pengajuan'}
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setDecisionModal(null)}
+                  className="rounded-lg p-1 text-muted-foreground hover:bg-secondary"
+                  aria-label="Tutup dialog keputusan"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Pemohon: <strong className="text-foreground">{decisionModal.requesterName}</strong>
+              </p>
+              {decisionError ? (
+                <div
+                  role="alert"
+                  className="rounded-lg border border-[#FECACA] bg-[var(--danger-bg)] px-3 py-2 text-xs text-[var(--danger-text)]"
+                >
+                  {decisionError}
+                </div>
+              ) : null}
+              <div className="space-y-1">
+                <label htmlFor="admin-decision-note" className="text-xs font-medium text-foreground">
+                  Catatan {decisionModal.action === 'approved' ? '(opsional)' : '(wajib min. 3 karakter) *'}
+                </label>
+                <textarea
+                  id="admin-decision-note"
+                  rows={3}
+                  value={decisionNote}
+                  onChange={(e) => setDecisionNote(e.target.value)}
+                  className="w-full rounded-lg border border-input bg-card px-3 py-2 text-sm text-foreground"
+                  placeholder="Tulis catatan keputusan…"
+                />
+              </div>
+              <div className="flex justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setDecisionModal(null)}
+                >
+                  Batal
+                </Button>
+                <Button type="submit" size="sm" disabled={processingDecision}>
+                  {processingDecision ? 'Memproses…' : 'Konfirmasi'}
+                </Button>
+              </div>
+            </form>
+          </div>
+        ) : null}
+
+        {historyId ? (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Riwayat keputusan dan eskalasi"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          >
+            <div className="w-full max-w-lg rounded-xl border border-border bg-card p-6 shadow-lg space-y-4">
+              <div className="flex items-center justify-between border-b border-border pb-2">
+                <h2 className="text-base font-semibold text-foreground">
+                  Linimasa Keputusan &amp; Eskalasi
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setHistoryId(null)}
+                  className="rounded-lg p-1 text-muted-foreground hover:bg-secondary"
+                  aria-label="Tutup linimasa"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              {historyLoading ? (
+                <p className="text-xs text-muted-foreground">Memuat riwayat…</p>
+              ) : historyRows.length === 0 ? (
+                <p className="text-xs text-muted-foreground">Belum ada catatan keputusan.</p>
+              ) : (
+                <ul className="space-y-2 text-xs max-h-80 overflow-y-auto">
+                  {historyRows.map((h) => (
+                    <li key={h.id} className="rounded-lg border border-border p-3 space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-foreground">
+                          Tahap {h.step_order} · {h.step_name} ({h.action})
+                        </span>
+                        <span className="text-muted-foreground tabular-nums">
+                          {formatDateID(h.created_at)} {formatTimeWita(h.created_at)}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-muted-foreground">
+                        Aktor: <span className="font-medium text-foreground">{h.actor_name ?? h.actor_profile_id.slice(0, 8)}</span>
+                        {h.previous_status || h.new_status
+                          ? ` · Transisi: ${h.previous_status ?? '—'} → ${h.new_status ?? '—'}`
+                          : ''}
+                      </p>
+                      {h.acted_via_delegation_id ? (
+                        <p className="text-[11px] text-primary">
+                          Diproses melalui delegasi aktif
+                          {h.on_behalf_of_name ? ` (atas nama ${h.on_behalf_of_name})` : ''}
+                        </p>
+                      ) : null}
+                      {h.note ? <p className="text-muted-foreground">{h.note}</p> : null}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        ) : null}
+      </div>
+    </AppShell>
+  );
+}

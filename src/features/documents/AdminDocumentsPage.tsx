@@ -9,6 +9,7 @@ import {
   listAllDocuments,
   reviewDocument,
 } from '@/features/documents/documentService';
+import { usePermission } from '@/features/rbac/usePermission';
 import { formatDateID } from '@/lib/format';
 import type { DocumentStatus, DocumentType, EmployeeDocument } from '@/types/domain';
 
@@ -26,6 +27,7 @@ const DOC_STATUS_MAP: Record<DocumentStatus, { label: string; tone: StatusTone }
 };
 
 export function AdminDocumentsPage() {
+  const canManageDocuments = usePermission('employee.manage', 'any').allowed;
   const [loading, setLoading] = React.useState(true);
   const [loadError, setLoadError] = React.useState<string | null>(null);
   const [documents, setDocuments] = React.useState<EmployeeDocument[]>([]);
@@ -130,7 +132,7 @@ export function AdminDocumentsPage() {
         {toastMsg ? (
           <div
             role="status"
-            className="flex items-center justify-between rounded-lg border border-[#BBF7D0] bg-[var(--success-bg)] px-4 py-2.5 text-sm text-[var(--success-text)]"
+            className="flex items-center justify-between rounded-lg border border-[var(--success-border)] bg-[var(--success-bg)] px-4 py-2.5 text-sm text-[var(--success-text)]"
           >
             <span>{toastMsg}</span>
             <button
@@ -147,7 +149,7 @@ export function AdminDocumentsPage() {
         {loadError ? (
           <div
             role="alert"
-            className="flex items-center justify-between rounded-lg border border-[#FECACA] bg-[var(--danger-bg)] px-4 py-3 text-sm text-[var(--danger-text)]"
+            className="flex items-center justify-between rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-4 py-3 text-sm text-[var(--danger-text)]"
           >
             <span>{loadError}</span>
             <Button variant="outline" size="sm" onClick={() => void loadDocs()}>
@@ -277,7 +279,7 @@ export function AdminDocumentsPage() {
               </div>
 
               {previewError ? (
-                <div className="rounded-lg border border-[#FECACA] bg-[var(--danger-bg)] p-3 text-xs text-[var(--danger-text)]">
+                <div className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] p-3 text-xs text-[var(--danger-text)]">
                   {previewError}
                 </div>
               ) : previewUrl ? (
@@ -308,7 +310,7 @@ export function AdminDocumentsPage() {
                   {reviewError ? (
                     <div
                       role="alert"
-                      className="rounded-lg border border-[#FECACA] bg-[var(--danger-bg)] px-3 py-2 text-xs text-[var(--danger-text)]"
+                      className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3 py-2 text-xs text-[var(--danger-text)]"
                     >
                       {reviewError}
                     </div>
@@ -328,23 +330,29 @@ export function AdminDocumentsPage() {
                     />
                   </div>
 
-                  <div className="flex gap-2">
-                    <Button
-                      className="flex-1"
-                      onClick={() => void handleDecision('verified')}
-                      disabled={submitting}
-                    >
-                      Verifikasi
-                    </Button>
-                    <Button
-                      variant="destructive"
-                      className="flex-1"
-                      onClick={() => void handleDecision('rejected')}
-                      disabled={submitting}
-                    >
-                      Tolak
-                    </Button>
-                  </div>
+                  {canManageDocuments ? (
+                    <div className="flex gap-2">
+                      <Button
+                        className="flex-1"
+                        onClick={() => void handleDecision('verified')}
+                        disabled={submitting}
+                      >
+                        Verifikasi
+                      </Button>
+                      <Button
+                        variant="destructive"
+                        className="flex-1"
+                        onClick={() => void handleDecision('rejected')}
+                        disabled={submitting}
+                      >
+                        Tolak
+                      </Button>
+                    </div>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">
+                      Verifikasi dokumen memerlukan hak akses <code>employee.manage</code>.
+                    </p>
+                  )}
                 </div>
               ) : (
                 <div className="border-t border-border pt-4 text-xs text-muted-foreground space-y-1">

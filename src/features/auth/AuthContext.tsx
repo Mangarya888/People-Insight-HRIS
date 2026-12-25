@@ -1,12 +1,75 @@
 import * as React from 'react';
 import { AuthContext, type AuthState } from '@/features/auth/useAuth';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
-import type { SessionContext } from '@/types/domain';
+import type {
+  CompanySummary,
+  MyCompaniesResponse,
+  MyPermissionsResponse,
+  SessionContext,
+} from '@/types/domain';
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = React.useState(true);
+  const [permissionsLoading, setPermissionsLoading] = React.useState(false);
   const [context, setContext] = React.useState<SessionContext | null>(null);
+  const [permissions, setPermissions] = React.useState<MyPermissionsResponse | null>(null);
+  const [permissionsError, setPermissionsError] = React.useState<string | null>(null);
+  const [companies, setCompanies] = React.useState<CompanySummary[]>([]);
+  const [activeCompanyId, setActiveCompanyId] = React.useState<string | null>(null);
+  const [companySwitchNonce, setCompanySwitchNonce] = React.useState(0);
+  const [switchingCompany, setSwitchingCompany] = React.useState(false);
+  const switchSeqRef = React.useRef(0);
   const [authNotice, setAuthNotice] = React.useState<string | null>(null);
+
+  const fetchCompaniesSafe = React.useCallback(async () => {
+    if (!supabase || !isSupabaseConfigured) {
+      setCompanies([]);
+      setActiveCompanyId(null);
+      return;
+    }
+    try {
+      const { data, error } = await supabase.rpc('get_my_companies');
+      if (error || !data) {
+        setCompanies([]);
+        setActiveCompanyId(null);
+        return;
+      }
+      const parsed = data as MyCompaniesResponse;
+      setCompanies(parsed.companies ?? []);
+      setActiveCompanyId(parsed.active_company_id ?? null);
+    } catch {
+      setCompanies([]);
+      setActiveCompanyId(null);
+    }
+  }, []);
+
+  const fetchPermissionsSafe = React.useCallback(async () => {
+    if (!supabase || !isSupabaseConfigured) {
+      setPermissions(null);
+      setPermissionsError(null);
+      setPermissionsLoading(false);
+      return;
+    }
+    setPermissionsLoading(true);
+    try {
+      const { data, error } = await supabase.rpc('get_my_permissions');
+      if (error || !data) {
+        // Additive & backward-compatible if migration 0013 is not applied yet
+        setPermissions(null);
+        setPermissionsError(error ? error.message : null);
+        return;
+      }
+      setPermissions(data as MyPermissionsResponse);
+      setPermissionsError(null);
+    } catch (err) {
+      setPermissions(null);
+      setPermissionsError(
+        err instanceof Error ? err.message : 'Gagal memuat hak akses pengguna.',
+      );
+    } finally {
+      setPermissionsLoading(false);
+    }
+  }, []);
 
   const loadSessionContext = React.useCallback(async () => {
     if (!supabase || !isSupabaseConfigured) {
@@ -41,9 +104,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     setContext(parsed);
+    await Promise.all([fetchPermissionsSafe(), fetchCompaniesSafe()]);
     setLoading(false);
     return parsed;
-  }, []);
+  }, [fetchPermissionsSafe, fetchCompaniesSafe]);
 
   React.useEffect(() => {
     let mounted = true;
@@ -55,6 +119,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!mounted) return;
       if (event === 'SIGNED_OUT') {
         setContext(null);
+        setPermissions(null);
+        setPermissionsError(null);
+        setCompanies([]);
+        setActiveCompanyId(null);
+        setPermissionsLoading(false);
         setLoading(false);
       } else if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
         void loadSessionContext();
@@ -106,22 +175,79 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await supabase.auth.signOut();
     }
     setContext(null);
+    setPermissions(null);
+    setPermissionsError(null);
+    setCompanies([]);
+    setActiveCompanyId(null);
     setAuthNotice(null);
   }, []);
+
+  const switchCompany = React.useCallback(
+    async (companyId: string) => {
+      if (!supabase || !isSupabaseConfigured) {
+        return { ok: false, error: 'Supabase belum dikonfigurasi.' };
+      }
+      const seq = ++switchSeqRef.current;
+      setSwitchingCompany(true);
+      try {
+        const { error } = await supabase.rpc('switch_active_company', {
+          p_company_id: companyId,
+        });
+        // Discard stale response if another switch started after this one
+        if (seq !== switchSeqRef.current) {
+          return { ok: false, error: 'Permintaan perpindahan perusahaan tergantikan.' };
+        }
+        if (error) {
+          // Refresh authorized companies in case target company was deactivated or membership revoked (F11)
+          void fetchCompaniesSafe();
+          return { ok: false, error: error.message };
+        }
+        await Promise.all([fetchCompaniesSafe(), fetchPermissionsSafe()]);
+        if (seq !== switchSeqRef.current) {
+          return { ok: false, error: 'Permintaan perpindahan perusahaan tergantikan.' };
+        }
+        setCompanySwitchNonce((n) => n + 1);
+        return { ok: true };
+      } catch (err) {
+        return {
+          ok: false,
+          error: err instanceof Error ? err.message : 'Gagal berpindah perusahaan.',
+        };
+      } finally {
+        if (seq === switchSeqRef.current) {
+          setSwitchingCompany(false);
+        }
+      }
+    },
+    [fetchCompaniesSafe, fetchPermissionsSafe],
+  );
 
   const refreshContext = React.useCallback(async () => {
     await loadSessionContext();
   }, [loadSessionContext]);
 
+  const refreshPermissions = React.useCallback(async () => {
+    await fetchPermissionsSafe();
+  }, [fetchPermissionsSafe]);
+
   const clearNotice = React.useCallback(() => setAuthNotice(null), []);
 
   const value: AuthState = {
     loading,
+    permissionsLoading,
     context,
+    permissions,
+    permissionsError,
+    companies,
+    activeCompanyId,
+    companySwitchNonce,
+    switchingCompany,
     authNotice,
     signIn,
     signOut,
     refreshContext,
+    refreshPermissions,
+    switchCompany,
     clearNotice,
   };
 
