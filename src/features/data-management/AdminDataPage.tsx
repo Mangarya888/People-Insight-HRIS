@@ -542,7 +542,7 @@ export function AdminDataPage() {
           rows,
           [
             `PeopleInsight — ${def.title} (${activeCompany?.display_name ?? 'Perusahaan Aktif'})`,
-            `Rentang: ${repStart || 'Semua'} s.d. ${repEnd || 'Semua'} · Mata uang: ${activeCurrency} · Simulasi akademik`,
+            `Rentang: ${repStart || 'Semua'} s.d. ${repEnd || 'Semua'} · Mata uang: ${activeCurrency} · Data sintetis (non-filing)`,
           ],
         );
         triggerXlsxDownload(`${def.fileBase}.xlsx`, bytes);

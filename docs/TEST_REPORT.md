@@ -476,3 +476,21 @@ Catatan: Status masih **local isolated dev, belum production-ready / belum didep
 | **Defect Status & Cleanup** | **`0` defect terbuka** (`DEF-G15C-01` & `DEF-G15C-02` CLOSED) | 20 tabel DB kembali persis ke baseline pra-UAT; port `5175`/`9222` bersih (`0 Listen`). |
 
 Rujukan lengkap: `docs/G15_C_FULL_SYSTEM_UAT_REPORT.md` dan `docs/G15_C_UAT_SIGNOFF_REPORT.md`.
+
+
+---
+
+## Seksi G15-D — Staging & Production Readiness Audit (`v2.0-rc1` — Local RC Ready, NOT Deployed)
+
+**Ringkasan Status:** **G15-D COMPLETE** *(Local Release Candidate `v2.0-rc1` Ready for Staging Provisioning — NOT Deployed to Production)*
+
+| Audit / Gate | Hasil Aktual | Catatan |
+|---|---|---|
+| **Static Security & Bundle Scan (`src/` + `dist/`)** | `service_role=0`, `jwt=0`, `xss_eval=0`, `akademik=0`, `supabase_local_fallback=0` | 4 teks `"akademik"` sisa dibersihkan (`AdminDataPage`, `EmployeeProfilePage`, `SettingsPage`, `reportPdf`). |
+| **Dependency Audit (`npm audit --omit=dev`)** | **`0` vulnerabilities** (`0` info/low/moderate/high/critical) | Tanpa upgrade mayor berisiko. |
+| **Production Build & Bundle Size** | `vite build` EXIT 0 (`index.js` `1.102 kB` / `260,6 kB` gzip; `vendor-charts` `434,8 kB`; `vendor-pdf` `386,9 kB`; `vendor-supabase` `228,6 kB`; `index.css` `50,1 kB`) | Code-splitting route-level dicatat sebagai optimasi opsional pasca-RC. |
+| **DB DR (`pg_dump --schema-only`) & Catalog** | `pg_dump` `EXIT=0` (`2.515.982` bytes, `78` tabel, temp removed); `35/35` migrasi, `78/78` RLS, `203/203` safe `SECURITY DEFINER`, `4/4` Storage privat, `0` unvalidated | Non-destructive; Nov 2026 final utuh (`28.250.000`). |
+| **Reliability Audit (`PI-HQ` & `PI-SG`)** | `overall_status = healthy`, `rls = 100.00%`, `secdef = 100.00%`, `dlq = 0` (`ROLLBACK` bersih) | `audits_left_after_rollback = 0`. |
+| **Final Gate Re-Verification** | `PASS STATIC` (`3/3`: `lint`, `typecheck`, `build` EXIT 0) · `PASS MOCKED UNIT` (`28/28` file, `133/133` tes PASS) | `0` open defects; `0` temp dump/log/screenshot in repo. |
+
+Rujukan lengkap: `docs/G15_D_PRODUCTION_READINESS_AUDIT.md`, `docs/G15_D_STAGING_DEPLOYMENT_RUNBOOK.md`, dan `docs/G15_D_FINAL_RELEASE_CANDIDATE_REPORT.md`.

@@ -413,7 +413,7 @@ export function SettingsPage({ role }: SettingsPageProps) {
         <section className="rounded-[10px] border border-border bg-card p-5 space-y-1.5">
           <h2 className="text-sm font-semibold text-foreground">Pemberitahuan privasi &amp; simulasi</h2>
           <p className="text-xs text-muted-foreground">
-            PeopleInsight adalah aplikasi demonstrasi akademik dengan data sintetis. Kamera dan
+            PeopleInsight HRIS 2.0 menggunakan data sintetis pada lingkungan uji ini. Kamera dan
             lokasi hanya digunakan saat absensi mandiri dan tidak melakukan pelacakan latar
             belakang. Lokasi dan kamera browser bukan bukti anti-fraud atau verifikasi biometrik.
           </p>

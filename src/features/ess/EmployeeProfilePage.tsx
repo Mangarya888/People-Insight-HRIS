@@ -314,7 +314,7 @@ export function EmployeeProfilePage() {
                   <div>
                     <h3 className="text-base font-semibold text-foreground">Biodata pribadi</h3>
                     <p className="mt-0.5 text-xs text-muted-foreground">
-                      Seluruh biodata bersifat simulasi akademik. Jangan masukkan data sensitif asli.
+                      Seluruh biodata bersifat data sintetis (non-produksi). Jangan masukkan data sensitif asli.
                     </p>
                   </div>
 

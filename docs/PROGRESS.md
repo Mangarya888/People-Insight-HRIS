@@ -253,3 +253,25 @@ Migrasi `0024_g9_3h_multi_company_master_data_hardening.sql` diterapkan lokal (2
    - `DEF-G15C-02` (P1, CLOSED): Penggantian label `WITA` statis ke timezone dinamis di `AdminApprovalMonitoringPage.tsx`.
 4. **Cleanup & Sign-Off (Phase C–D):**
    - Seluruh 20 tabel DB kembali persis ke row count pra-UAT (`nov2026_hq_net=28250000`), port sementara `5175` & `9222` bersih (`0 Listen`), `0` defect terbuka. Laporan: `docs/G15_C_FULL_SYSTEM_UAT_REPORT.md` & `docs/G15_C_UAT_SIGNOFF_REPORT.md`.
+
+
+---
+
+## Milestone G15-D — Staging & Production Readiness Audit, Runbook & RC Sign-Off (COMPLETE — `v2.0-rc1`)
+
+**Status:** **G15-D COMPLETE** *(Local Release Candidate `v2.0-rc1` Ready for Staging Provisioning — **NOT Deployed to Production**)*  
+**Baseline Masuk:** Git `0c00b40` (`v2.0-g15-c-uat-complete`, `35/35` migrasi, `78/78` RLS, `203/203` safe `SECURITY DEFINER`, `133/133` Vitest)
+
+### Ringkasan Hasil Audit & Deliverables (Phase A–D)
+1. **Security, Bundle, Env Contract & Dependency Audit (Phase A):**
+   - Scan `src/` & `dist/`: `0` `service_role`, `0` hardcoded JWT (`eyJ...`), `0` `dangerouslySetInnerHTML`/`eval`, `0` `"akademik"` (4 teks sisa dibersihkan di `AdminDataPage.tsx`, `EmployeeProfilePage.tsx`, `SettingsPage.tsx`, `reportPdf.ts`), `0` fallback URL lokal pada klien Supabase.
+   - `npm audit --omit=dev`: **`0` vulnerabilities** (`0` total across all severities).
+   - `.env.example` diperbarui dengan kontrak dokumentasi placeholder-only (`VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, 0 secret).
+   - Bundle build tercatat (`index-*.js`: `1.102,07 kB` raw / `260,58 kB` gzip; `index.css`: `50,13 kB` / `9,51 kB` gzip).
+2. **Database DR & Reliability Audit (Phase B):**
+   - Verifikasi katalog: `35/35` migrasi (`0001–0035`), `78/78` RLS, `203/203` safe `SECURITY DEFINER`, `4/4` Storage privat, `0` unvalidated constraints, Nov 2026 final utuh (`28.250.000`).
+   - Uji `pg_dump --schema=public --schema-only` ke OS temp: `EXIT=0`, `2.515.982` bytes, `78` tabel `CREATE TABLE`, file temp dihapus bersih (`temp_dump_removed=True`).
+   - `run_system_reliability_audit` (dalam `BEGIN ... ROLLBACK`): **`healthy`** (`rls=100.00%`, `secdef=100.00%`, `buckets=4`, `unval=0`, `dlq=0`) untuk `PI-HQ` dan `PI-SG`.
+3. **Production Readiness Kit (Phase C):**
+   - Dibuat: `docs/G15_D_PRODUCTION_READINESS_AUDIT.md`, `docs/G15_D_STAGING_DEPLOYMENT_RUNBOOK.md`, dan `docs/G15_D_FINAL_RELEASE_CANDIDATE_REPORT.md`.
+4. **Final Gate Re-Verification (Phase D):** `PASS STATIC` (`3/3`) & `PASS MOCKED UNIT` (`28/28` file, `133/133` tes PASS), `0` defect terbuka, `0` file dump/scratch di repo, `0` port sementara terbuka.

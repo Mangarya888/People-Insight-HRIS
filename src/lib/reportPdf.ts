@@ -84,7 +84,7 @@ export function buildReportPdfDoc(opts: PdfReportOptions): jsPDF {
     doc.setFontSize(7.5);
     doc.setTextColor(120, 130, 122);
     doc.text(
-      `SIMULASI AKADEMIK · Zona waktu Asia/Makassar (WITA) · Total baris: ${opts.rows.length} · Bebas NIK & koordinat GPS mentah`,
+      `SIMULASI - BUKAN DOKUMEN PAJAK/BANK RIIL · Total baris: ${opts.rows.length} · Bebas NIK & koordinat GPS mentah`,
       marginX,
       pageH - 8,
     );

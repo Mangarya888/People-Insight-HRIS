@@ -17,18 +17,27 @@ export function NotificationBell() {
   const [items, setItems] = React.useState<NotificationItem[]>([]);
   const [loading, setLoading] = React.useState(false);
   const containerRef = React.useRef<HTMLDivElement>(null);
+  const mountedRef = React.useRef(true);
+
+  React.useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const loadNotifications = React.useCallback(async () => {
     if (!context?.user_id) return;
-    setLoading(true);
+    if (mountedRef.current) setLoading(true);
     try {
       const res = await getMyNotifications(false, 20);
+      if (!mountedRef.current) return;
       setUnreadCount(res.unread_count);
       setItems(res.items);
     } catch {
       // Silently ignore if notifications table/RPC is not yet available in mocked tests
     } finally {
-      setLoading(false);
+      if (mountedRef.current) setLoading(false);
     }
   }, [context?.user_id]);
 
@@ -56,6 +65,7 @@ export function NotificationBell() {
   const handleReadOne = async (id: string) => {
     try {
       await markNotificationRead(id);
+      if (!mountedRef.current) return;
       setItems((prev) => prev.map((it) => (it.id === id ? { ...it, is_read: true } : it)));
       setUnreadCount((c) => Math.max(0, c - 1));
     } catch {
@@ -66,6 +76,7 @@ export function NotificationBell() {
   const handleReadAll = async () => {
     try {
       await markAllNotificationsRead();
+      if (!mountedRef.current) return;
       setItems((prev) => prev.map((it) => ({ ...it, is_read: true })));
       setUnreadCount(0);
     } catch {
