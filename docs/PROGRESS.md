@@ -232,3 +232,24 @@ Migrasi `0024_g9_3h_multi_company_master_data_hardening.sql` diterapkan lokal (2
    - `PASS BROWSER E2E & VISUAL QA`: `5/5` E2E + `9/9` Visual QA (`1440/1280/768/390px`, `0` overflow, `0` header overflow, `0` console/page/unexpected HTTP errors, `0` remote `supabase.co`).
    - `PERFORMANCE BENCHMARK`: `4/4` `EXPLAIN (ANALYZE, BUFFERS)` sub-ms (`0.031–0.066 ms`, `0` disk read).
 4. **Defect Register:** `3/3` (`DEF-G15B4-UI-MINOR-01`, `DEF-G15B4-UI-MINOR-02`, `DEF-G15B6-01`) **CLOSED**; **`0` P0/P1/P2/P3 terbuka**. Rujukan: `docs/G15_B6_INTEGRATION_RELIABILITY_REPORT.md`, `docs/G15_B6_DEFECT_REGISTER.md`, `docs/G15_B6_FINAL_ACCEPTANCE_REPORT.md`.
+
+
+---
+
+## Milestone G15-C — Full System UAT & Sign-Off (COMPLETE — Local UAT Lulus, Siap G15-D)
+
+**Status:** **G15-C COMPLETE** *(local UAT lulus penuh pada lingkungan lokal terisolasi; belum dideploy ke produksi; siap masuk G15-D Staging & Production Readiness)*  
+**Baseline Masuk:** Git `16dce97` (`v2.0-g15-b6-complete`)
+
+### Ringkasan Eksekusi & Hasil Aktual (Phase A–D)
+1. **Full Cross-Milestone Regression (Phase A):**
+   - `8/8` skrip SQL acceptance `G15-B.1` s.d. `G15-B.6` lulus `EXIT=0` (`BEGIN ... ROLLBACK`, 0 regresi).
+   - `PASS STATIC` (`3/3`: `lint`, `typecheck`, `build` EXIT 0) & `PASS MOCKED UNIT` (`28/28` file, `133/133` tes PASS).
+2. **8 Cross-Domain UAT Journeys & Visual QA (Phase B):**
+   - **`8/8` UAT PASS** (`UAT-01` Hire-to-Pay HQ IDR, `UAT-02` Multi-Country SG & Dual `P9`, `UAT-03` Delegation/Leave/SoD, `UAT-04` Bulk Transfer/Anti-Cycle/Offboarding-to-Settlement, `UAT-05` Controlled Revision + ETL/Headcount, `UAT-06` Outbox/DLQ/API Key/Reliability Audit, `UAT-07` Security & Storage Negative Penetration Matrix, `UAT-08` Full-App Visual QA Sweep 4 viewport `24/24`).
+   - Meliputi seluruh 9 persona aktif (`P0, P1, P3, P4, P5, P6, P7, P8, P9`) + `ANON` menggunakan HS256 JWT nyata + `ANON_KEY`, `0` request ke `supabase.co`, `0` console/page/unexpected HTTP errors, `0` horizontal/header overflow, `0` `"akademik"`, `0` static `WITA`.
+3. **2 Perbaikan Bugfix-Only P1 Ditemukan & Ditutup Saat UAT:**
+   - `DEF-G15C-01` (P1, CLOSED): Migrasi aditif bugfix `0035_g15c_uat_p1_employee_contract_autosync.sql` (`AFTER INSERT` trigger untuk auto-provision `person` & kontrak awal saat onboarding karyawan baru; `0001–0034` tidak diubah). Baseline aktual: `35/35` migrasi, `78/78` RLS, `203/203` safe `SECURITY DEFINER`, `4/4` bucket privat, `0` unvalidated constraints.
+   - `DEF-G15C-02` (P1, CLOSED): Penggantian label `WITA` statis ke timezone dinamis di `AdminApprovalMonitoringPage.tsx`.
+4. **Cleanup & Sign-Off (Phase C–D):**
+   - Seluruh 20 tabel DB kembali persis ke row count pra-UAT (`nov2026_hq_net=28250000`), port sementara `5175` & `9222` bersih (`0 Listen`), `0` defect terbuka. Laporan: `docs/G15_C_FULL_SYSTEM_UAT_REPORT.md` & `docs/G15_C_UAT_SIGNOFF_REPORT.md`.

@@ -458,3 +458,21 @@ Catatan: Status masih **local isolated dev, belum production-ready / belum didep
 
 - **Defect Register G15-B.6:** `DEF-G15B4-UI-MINOR-01` (P3), `DEF-G15B4-UI-MINOR-02` (P3), dan `DEF-G15B6-01` (P2) — seluruhnya **CLOSED** (`0` P0/P1/P2/P3 terbuka).
 - Rujukan lengkap: `docs/G15_B6_INTEGRATION_RELIABILITY_REPORT.md`, `docs/G15_B6_DEFECT_REGISTER.md`, `docs/G15_B6_FINAL_ACCEPTANCE_REPORT.md`.
+
+
+---
+
+## Seksi G15-C — Full System UAT & Sign-Off (COMPLETE — Local UAT Lulus, Siap G15-D)
+
+**Ringkasan Status:** **G15-C COMPLETE** *(local isolated dev UAT lulus penuh; belum dideploy ke produksi; siap masuk G15-D Staging & Production Readiness)*
+
+| Gate | Hasil Aktual | Rincian |
+|---|---|---|
+| **Full Cross-Milestone SQL Regression (`B.1–B.6`)** | **8 / 8** skrip `EXIT=0` (`BEGIN ... ROLLBACK`) | `g15b1`, `g15b2`, `g15b3`, `g15b4_core_hr`, `g15b4_attendance`, `g15b5_prorata`, `g15b5_offcycle`, `g15b6` lulus 100% pasca-`0035`. |
+| **Live DB Invariants** | **35/35** migrasi · **78/78** RLS · **203/203** safe `SECURITY DEFINER` · **4/4** Storage privat · **0** unvalidated | `0001–0034` utuh + `0035` bugfix P1 `DEF-G15C-01`; Nov 2026 final utuh (`28.250.000`). |
+| **PASS STATIC & MOCKED UNIT** | **3/3** static (`lint`, `typecheck`, `build`) · **133/133** Vitest (`28/28` file) | 0 failed, 0 errors. |
+| **Cross-Domain UAT (`UAT-01..UAT-08`)** | **8 / 8 PASS** lintas `ANON, P0, P1, P3, P4, P5, P6, P7, P8, P9` | Real HS256 JWT + `ANON_KEY` + isolated Vite `5175` → `54321` + Chrome CDP `9222`; `0` remote `supabase.co`. |
+| **Full-App Visual QA & Diagnostics (`UAT-08`)** | **24 / 24** cek (`1440/1280/768/390px`) | `0` horizontal overflow, `0` header overflow, `0` console/page/unexpected HTTP errors, `0` `"akademik"`, `0` static `WITA`. |
+| **Defect Status & Cleanup** | **`0` defect terbuka** (`DEF-G15C-01` & `DEF-G15C-02` CLOSED) | 20 tabel DB kembali persis ke baseline pra-UAT; port `5175`/`9222` bersih (`0 Listen`). |
+
+Rujukan lengkap: `docs/G15_C_FULL_SYSTEM_UAT_REPORT.md` dan `docs/G15_C_UAT_SIGNOFF_REPORT.md`.

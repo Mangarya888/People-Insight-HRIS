@@ -18,7 +18,7 @@ import { useAuth } from '@/features/auth/useAuth';
 import { listDepartments } from '@/features/employees/employeeService';
 import { usePermission } from '@/features/rbac/usePermission';
 import { formatDateID } from '@/lib/format';
-import { formatTimeWita } from '@/lib/geo';
+import { formatTimeInTimezone } from '@/lib/geo';
 import type {
   ApprovalInboxItem,
   ApprovalModuleType,
@@ -29,7 +29,9 @@ import type {
 } from '@/types/domain';
 
 export function AdminApprovalMonitoringPage() {
-  const { activeCompanyId, companySwitchNonce } = useAuth();
+  const { activeCompanyId, companies, companySwitchNonce } = useAuth();
+  const activeTimezone =
+    (companies ?? []).find((c) => c.id === activeCompanyId)?.timezone || 'Asia/Makassar';
   const canEscalateAccess = usePermission('access_control.manage', 'any').allowed;
   const canEscalateLeave = usePermission('leave.manage', 'any').allowed;
   const canEscalateAttendance = usePermission('attendance.manage', 'any').allowed;
@@ -294,7 +296,7 @@ export function AdminApprovalMonitoringPage() {
                       Workflow: {item.workflow_name} (v{item.workflow_version})
                       {item.department_name ? ` · ${item.department_name}` : ''}
                       {item.current_step_due_at
-                        ? ` · Batas SLA: ${formatDateID(item.current_step_due_at)} ${formatTimeWita(item.current_step_due_at)}`
+                        ? ` · Batas SLA: ${formatDateID(item.current_step_due_at)} ${formatTimeInTimezone(item.current_step_due_at, activeTimezone)}`
                         : ''}
                     </p>
                   </div>
@@ -369,7 +371,7 @@ export function AdminApprovalMonitoringPage() {
                 <table className="w-full min-w-[680px] text-left text-xs">
                   <thead>
                     <tr className="border-b border-border bg-secondary/50 text-muted-foreground">
-                      <th className="p-3">Waktu (WITA)</th>
+                      <th className="p-3">Waktu ({activeTimezone})</th>
                       <th className="p-3">Modul &amp; Pemohon</th>
                       <th className="p-3">Tahap</th>
                       <th className="p-3">Aksi &amp; Transisi</th>
@@ -381,7 +383,7 @@ export function AdminApprovalMonitoringPage() {
                     {myHistoryRows.map((h) => (
                       <tr key={h.decision_id}>
                         <td className="p-3 text-muted-foreground tabular-nums">
-                          {formatDateID(h.created_at)} · {formatTimeWita(h.created_at)}
+                          {formatDateID(h.created_at)} · {formatTimeInTimezone(h.created_at, activeTimezone)}
                         </td>
                         <td className="p-3">
                           <p className="font-medium text-foreground">
@@ -490,7 +492,7 @@ export function AdminApprovalMonitoringPage() {
                   <th className="h-11 px-4">Modul &amp; Workflow</th>
                   <th className="h-11 px-4">Pemohon</th>
                   <th className="h-11 px-4">Tahap</th>
-                  <th className="h-11 px-4">Batas SLA (WITA)</th>
+                  <th className="h-11 px-4">Batas SLA ({activeTimezone})</th>
                   <th className="h-11 px-4">Status</th>
                   <th className="h-11 px-4 text-right">Aksi</th>
                 </tr>
@@ -537,7 +539,7 @@ export function AdminApprovalMonitoringPage() {
                       <td className="px-4 py-3 text-xs tabular-nums">
                         {row.current_step_due_at ? (
                           <span className={row.is_overdue ? 'font-semibold text-[var(--danger-text)]' : ''}>
-                            {formatDateID(row.current_step_due_at)} · {formatTimeWita(row.current_step_due_at)}
+                            {formatDateID(row.current_step_due_at)} · {formatTimeInTimezone(row.current_step_due_at, activeTimezone)}
                             {row.is_overdue ? ' (Melewati SLA)' : ''}
                           </span>
                         ) : (
@@ -692,7 +694,7 @@ export function AdminApprovalMonitoringPage() {
                           Tahap {h.step_order} · {h.step_name} ({h.action})
                         </span>
                         <span className="text-muted-foreground tabular-nums">
-                          {formatDateID(h.created_at)} {formatTimeWita(h.created_at)}
+                          {formatDateID(h.created_at)} {formatTimeInTimezone(h.created_at, activeTimezone)}
                         </span>
                       </div>
                       <p className="text-[11px] text-muted-foreground">
