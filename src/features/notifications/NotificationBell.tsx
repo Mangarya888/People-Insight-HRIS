@@ -6,6 +6,7 @@ import {
   markAllNotificationsRead,
   markNotificationRead,
 } from '@/features/notifications/notificationService';
+import { useCompanyRealtimeSync } from '@/hooks/useCompanyRealtimeSync';
 import { formatDateID } from '@/lib/format';
 import { formatTimeWita } from '@/lib/geo';
 import type { NotificationItem } from '@/types/domain';
@@ -26,24 +27,41 @@ export function NotificationBell() {
     };
   }, []);
 
-  const loadNotifications = React.useCallback(async () => {
-    if (!context?.user_id) return;
-    if (mountedRef.current) setLoading(true);
-    try {
-      const res = await getMyNotifications(false, 20);
-      if (!mountedRef.current) return;
-      setUnreadCount(res.unread_count);
-      setItems(res.items);
-    } catch {
-      // Silently ignore if notifications table/RPC is not yet available in mocked tests
-    } finally {
-      if (mountedRef.current) setLoading(false);
-    }
-  }, [context?.user_id]);
+  const loadNotifications = React.useCallback(
+    async (silent = false) => {
+      if (!context?.user_id) return;
+      if (!silent && mountedRef.current) setLoading(true);
+      try {
+        const res = await getMyNotifications(false, 20);
+        if (!mountedRef.current) return;
+        setUnreadCount(res.unread_count);
+        setItems(res.items);
+      } catch {
+        // Silently ignore if notifications table/RPC is not yet available in mocked tests
+      } finally {
+        if (!silent && mountedRef.current) setLoading(false);
+      }
+    },
+    [context?.user_id],
+  );
 
   React.useEffect(() => {
     void loadNotifications();
   }, [loadNotifications, activeCompanyId, companySwitchNonce]);
+
+  const realtimeTables = React.useMemo(() => ['notifications'] as const, []);
+  const handleRealtimeRefresh = React.useCallback(() => {
+    void loadNotifications(true);
+  }, [loadNotifications]);
+  useCompanyRealtimeSync({
+    companyId: activeCompanyId,
+    tables: realtimeTables,
+    onEvent: handleRealtimeRefresh,
+    enabled: Boolean(context?.user_id && activeCompanyId),
+    filterColumn: 'recipient_profile_id',
+    filterValue: context?.user_id,
+    channelKey: 'notifications',
+  });
 
   React.useEffect(() => {
     if (!open) return;

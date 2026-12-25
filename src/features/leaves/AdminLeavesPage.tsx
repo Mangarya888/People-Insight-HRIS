@@ -2,6 +2,7 @@ import * as React from 'react';
 import { ExternalLink, X } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { PageHeader } from '@/components/common/PageHeader';
+import { RealtimeLiveBadge } from '@/components/common/RealtimeLiveBadge';
 import { StatusChip } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
 import { processApprovalAction } from '@/features/approvals/approvalEngineService';
@@ -16,6 +17,7 @@ import {
   reviewLeaveRequest,
 } from '@/features/leaves/leaveService';
 import { usePermission } from '@/features/rbac/usePermission';
+import { useCompanyRealtimeSync } from '@/hooks/useCompanyRealtimeSync';
 import { formatDateID } from '@/lib/format';
 import type { LeaveApprovalLog, LeaveRequest, LeaveType } from '@/types/domain';
 
@@ -46,22 +48,39 @@ export function AdminLeavesPage() {
   const [toastMsg, setToastMsg] = React.useState<string | null>(null);
   const [confirmEscalate, setConfirmEscalate] = React.useState(false);
 
-  const loadLeaves = React.useCallback(async () => {
-    setLoading(true);
-    setErrorMsg(null);
+  const loadLeaves = React.useCallback(async (silent = false) => {
+    if (!silent) {
+      setLoading(true);
+      setErrorMsg(null);
+    }
     try {
       const data = await listAdminLeaves();
       setLeaves(data);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Gagal memuat pengajuan izin.');
+      if (!silent) {
+        setErrorMsg(err instanceof Error ? err.message : 'Gagal memuat pengajuan izin.');
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, []);
 
   React.useEffect(() => {
     void loadLeaves();
   }, [loadLeaves, activeCompanyId, companySwitchNonce]);
+
+  const realtimeTables = React.useMemo(() => ['leave_requests'] as const, []);
+  const handleRealtimeRefresh = React.useCallback(() => {
+    void loadLeaves(true);
+  }, [loadLeaves]);
+  const realtimeStatus = useCompanyRealtimeSync({
+    companyId: activeCompanyId,
+    tables: realtimeTables,
+    onEvent: handleRealtimeRefresh,
+    channelKey: 'admin-leaves',
+  });
 
   const pendingHrList = React.useMemo(
     () => leaves.filter((l) => l.status === 'pending' && l.approval_stage === 'hr'),
@@ -184,6 +203,7 @@ export function AdminLeavesPage() {
         <PageHeader
           title="Pengajuan izin"
           description="Kelola persetujuan akhir HR serta pantau tahap persetujuan atasan langsung."
+          action={<RealtimeLiveBadge status={realtimeStatus} />}
         />
 
         {toastMsg ? (

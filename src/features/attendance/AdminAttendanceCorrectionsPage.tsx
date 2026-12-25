@@ -2,6 +2,7 @@ import * as React from 'react';
 import { Download, ExternalLink, ShieldAlert, X } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { PageHeader } from '@/components/common/PageHeader';
+import { RealtimeLiveBadge } from '@/components/common/RealtimeLiveBadge';
 import { StatusChip } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
 import { AttendanceCorrectionTimeline } from '@/features/attendance/AttendanceCorrectionTimeline';
@@ -11,8 +12,10 @@ import {
   listAdminAttendanceCorrections,
   reviewAttendanceCorrection,
 } from '@/features/attendance/attendanceCorrectionService';
+import { useAuth } from '@/features/auth/useAuth';
 import { getLeaveDisplayStatus } from '@/features/leaves/leaveService';
 import { usePermission } from '@/features/rbac/usePermission';
+import { useCompanyRealtimeSync } from '@/hooks/useCompanyRealtimeSync';
 import { buildSafeCsv, triggerCsvDownload } from '@/lib/csv';
 import { formatDateID } from '@/lib/format';
 import { formatTimeWita } from '@/lib/geo';
@@ -31,6 +34,7 @@ const TYPE_LABEL: Record<CorrectionType, string> = {
 };
 
 export function AdminAttendanceCorrectionsPage() {
+  const { activeCompanyId } = useAuth();
   const canManageAttendance = usePermission('attendance.manage', 'any').allowed;
   const canExportCsv = usePermission('reports.export', 'any').allowed;
   const [tab, setTab] = React.useState<'pending_hr' | 'pending_manager' | 'history'>('pending_hr');
@@ -47,22 +51,42 @@ export function AdminAttendanceCorrectionsPage() {
   const [reviewError, setReviewError] = React.useState<string | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
 
-  const loadAll = React.useCallback(async () => {
-    setLoading(true);
-    setErrorMsg(null);
+  const loadAll = React.useCallback(async (silent = false) => {
+    if (!silent) {
+      setLoading(true);
+      setErrorMsg(null);
+    }
     try {
       const data = await listAdminAttendanceCorrections();
       setItems(data);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Gagal memuat daftar koreksi absensi.');
+      if (!silent) {
+        setErrorMsg(err instanceof Error ? err.message : 'Gagal memuat daftar koreksi absensi.');
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, []);
 
   React.useEffect(() => {
     void loadAll();
   }, [loadAll]);
+
+  const realtimeTables = React.useMemo(
+    () => ['attendance_correction_requests'] as const,
+    [],
+  );
+  const handleRealtimeRefresh = React.useCallback(() => {
+    void loadAll(true);
+  }, [loadAll]);
+  const realtimeStatus = useCompanyRealtimeSync({
+    companyId: activeCompanyId,
+    tables: realtimeTables,
+    onEvent: handleRealtimeRefresh,
+    channelKey: 'admin-attendance-corrections',
+  });
 
   // Flag employees with >= 3 correction requests for anomaly awareness
   const countByEmployee = React.useMemo(() => {
@@ -170,12 +194,15 @@ export function AdminAttendanceCorrectionsPage() {
           title="Manajemen Koreksi Absensi"
           description="Tinjau perbaikan check-in/check-out karyawan beserta bukti lampiran dan riwayat audit."
           action={
-            canExportCsv ? (
-              <Button variant="outline" size="sm" onClick={handleExportCsv} disabled={items.length === 0}>
-                <Download className="mr-1.5 h-4 w-4" aria-hidden="true" />
-                Ekspor CSV
-              </Button>
-            ) : undefined
+            <div className="flex flex-wrap items-center gap-2.5">
+              <RealtimeLiveBadge status={realtimeStatus} />
+              {canExportCsv ? (
+                <Button variant="outline" size="sm" onClick={handleExportCsv} disabled={items.length === 0}>
+                  <Download className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                  Ekspor CSV
+                </Button>
+              ) : null}
+            </div>
           }
         />
 

@@ -17,6 +17,7 @@ import { ChartCard } from '@/components/common/ChartCard';
 import { FreshnessBanner } from '@/components/common/FreshnessBanner';
 import { MetricCard } from '@/components/common/MetricCard';
 import { PageHeader } from '@/components/common/PageHeader';
+import { RealtimeLiveBadge } from '@/components/common/RealtimeLiveBadge';
 import { StatusChip } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
 import {
@@ -31,6 +32,7 @@ import { useAuth } from '@/features/auth/useAuth';
 import { listEmployees } from '@/features/employees/employeeService';
 import { listAdminLeaves } from '@/features/leaves/leaveService';
 import { usePermission } from '@/features/rbac/usePermission';
+import { useCompanyRealtimeSync } from '@/hooks/useCompanyRealtimeSync';
 import { formatDateID, formatPercent } from '@/lib/format';
 import { formatTimeInTimezone, getTodayWitaISO } from '@/lib/geo';
 import type { AttendanceRecord, LeaveRequest } from '@/types/domain';
@@ -96,9 +98,11 @@ export function AdminDashboardPage() {
   const [analytics, setAnalytics] = React.useState<HrAnalyticsResponse | null>(null);
   const [headcountRows, setHeadcountRows] = React.useState<GroupWorkforceHeadcountRow[]>([]);
 
-  const loadAll = React.useCallback(async () => {
-    setLoading(true);
-    setErrorMsg(null);
+  const loadAll = React.useCallback(async (silent = false) => {
+    if (!silent) {
+      setLoading(true);
+      setErrorMsg(null);
+    }
     try {
       const [emps, atts, leaves, ana, hc] = await Promise.allSettled([
         canViewEmployees ? listEmployees(activeCompanyId) : Promise.resolve([]),
@@ -135,9 +139,13 @@ export function AdminDashboardPage() {
         setHeadcountRows(hc.value);
       }
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Gagal memuat ringkasan.');
+      if (!silent) {
+        setErrorMsg(err instanceof Error ? err.message : 'Gagal memuat ringkasan.');
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, [
     activeCompanyId,
@@ -153,6 +161,21 @@ export function AdminDashboardPage() {
   React.useEffect(() => {
     void loadAll();
   }, [loadAll]);
+
+  const realtimeTables = React.useMemo(
+    () => ['attendances', 'attendance_correction_requests', 'leave_requests'] as const,
+    [],
+  );
+  const handleRealtimeRefresh = React.useCallback(() => {
+    void loadAll(true);
+  }, [loadAll]);
+  const realtimeStatus = useCompanyRealtimeSync({
+    companyId: activeCompanyId,
+    tables: realtimeTables,
+    onEvent: handleRealtimeRefresh,
+    enabled: Boolean(activeCompanyId && (canViewAttendance || canViewLeaves)),
+    channelKey: 'admin-dashboard',
+  });
 
   const handleRefreshEtl = async () => {
     setRefreshing(true);
@@ -206,11 +229,14 @@ export function AdminDashboardPage() {
           title="Ringkasan SDM"
           description={`${formatDateID(todayLocal)} · ${activeTimezone} — Ringkasan operasional dari database.`}
           action={
-            canViewReports ? (
-              <Link to="/admin/analytics">
-                <Button>Buka analitik</Button>
-              </Link>
-            ) : undefined
+            <div className="flex flex-wrap items-center gap-2.5">
+              <RealtimeLiveBadge status={realtimeStatus} />
+              {canViewReports ? (
+                <Link to="/admin/analytics">
+                  <Button>Buka analitik</Button>
+                </Link>
+              ) : null}
+            </div>
           }
         />
 

@@ -2,7 +2,9 @@ import * as React from 'react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { MetricCard } from '@/components/common/MetricCard';
 import { PageHeader } from '@/components/common/PageHeader';
+import { RealtimeLiveBadge } from '@/components/common/RealtimeLiveBadge';
 import { useAuth } from '@/features/auth/useAuth';
+import { useCompanyRealtimeSync } from '@/hooks/useCompanyRealtimeSync';
 import { listDepartments, listEmployees } from '@/features/employees/employeeService';
 import { EmployeeAssignmentsPanel } from '@/features/leaves/components/EmployeeAssignmentsPanel';
 import { LeaveOperationsPanel } from '@/features/leaves/components/LeaveOperationsPanel';
@@ -56,9 +58,11 @@ export function AdminLeaveManagementPage() {
   const [departments, setDepartments] = React.useState<Department[]>([]);
   const [leaves, setLeaves] = React.useState<LeaveRequest[]>([]);
 
-  const loadAll = React.useCallback(async () => {
-    setLoading(true);
-    setErrorMsg(null);
+  const loadAll = React.useCallback(async (silent = false) => {
+    if (!silent) {
+      setLoading(true);
+      setErrorMsg(null);
+    }
     try {
       const [lt, pol, assign, emp, dept, lv] = await Promise.all([
         listLeaveTypes(),
@@ -75,17 +79,32 @@ export function AdminLeaveManagementPage() {
       setDepartments(dept);
       setLeaves(lv);
     } catch (err) {
-      setErrorMsg(
-        err instanceof Error ? err.message : 'Gagal memuat konfigurasi manajemen cuti.',
-      );
+      if (!silent) {
+        setErrorMsg(
+          err instanceof Error ? err.message : 'Gagal memuat konfigurasi manajemen cuti.',
+        );
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, [activeCompanyId]);
 
   React.useEffect(() => {
     void loadAll();
   }, [loadAll]);
+
+  const realtimeTables = React.useMemo(() => ['leave_requests'] as const, []);
+  const handleRealtimeRefresh = React.useCallback(() => {
+    void loadAll(true);
+  }, [loadAll]);
+  const realtimeStatus = useCompanyRealtimeSync({
+    companyId: activeCompanyId,
+    tables: realtimeTables,
+    onEvent: handleRealtimeRefresh,
+    channelKey: 'admin-leave-management',
+  });
 
   const legacyPendingCount = React.useMemo(() => {
     const deductsCodes = new Set(
@@ -102,6 +121,7 @@ export function AdminLeaveManagementPage() {
         <PageHeader
           title="Manajemen Kebijakan & Saldo Cuti"
           description="Konfigurasi jenis izin, kebijakan berversi, penugasan karyawan, accrual, carry-forward, dan buku besar saldo."
+          action={<RealtimeLiveBadge status={realtimeStatus} />}
         />
 
         {errorMsg ? (

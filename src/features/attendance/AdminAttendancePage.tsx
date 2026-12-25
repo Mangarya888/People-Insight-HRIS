@@ -2,6 +2,7 @@ import * as React from 'react';
 import { X } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { PageHeader } from '@/components/common/PageHeader';
+import { RealtimeLiveBadge } from '@/components/common/RealtimeLiveBadge';
 import { StatusChip } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -9,6 +10,8 @@ import {
   createAttendancePhotoSignedUrl,
   listAdminAttendances,
 } from '@/features/attendance/attendanceService';
+import { useAuth } from '@/features/auth/useAuth';
+import { useCompanyRealtimeSync } from '@/hooks/useCompanyRealtimeSync';
 import { formatDateID } from '@/lib/format';
 import { formatTimeWita, getTodayWitaISO } from '@/lib/geo';
 import type { AttendanceRecord } from '@/types/domain';
@@ -28,6 +31,7 @@ function isRecordIncomplete(rec: AttendanceRecord): boolean {
 }
 
 export function AdminAttendancePage() {
+  const { activeCompanyId } = useAuth();
   const [dateFilter, setDateFilter] = React.useState(getTodayWitaISO());
   const [loading, setLoading] = React.useState(true);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
@@ -37,22 +41,42 @@ export function AdminAttendancePage() {
   const [inPhotoUrl, setInPhotoUrl] = React.useState<string | null>(null);
   const [outPhotoUrl, setOutPhotoUrl] = React.useState<string | null>(null);
 
-  const loadRecords = React.useCallback(async (dateVal: string) => {
-    setLoading(true);
-    setErrorMsg(null);
+  const loadRecords = React.useCallback(async (dateVal: string, silent = false) => {
+    if (!silent) {
+      setLoading(true);
+      setErrorMsg(null);
+    }
     try {
       const data = await listAdminAttendances(dateVal || undefined);
       setRecords(data);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Gagal memuat catatan absensi.');
+      if (!silent) {
+        setErrorMsg(err instanceof Error ? err.message : 'Gagal memuat catatan absensi.');
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, []);
 
   React.useEffect(() => {
     void loadRecords(dateFilter);
   }, [dateFilter, loadRecords]);
+
+  const realtimeTables = React.useMemo(
+    () => ['attendances', 'attendance_correction_requests'] as const,
+    [],
+  );
+  const handleRealtimeRefresh = React.useCallback(() => {
+    void loadRecords(dateFilter, true);
+  }, [dateFilter, loadRecords]);
+  const realtimeStatus = useCompanyRealtimeSync({
+    companyId: activeCompanyId,
+    tables: realtimeTables,
+    onEvent: handleRealtimeRefresh,
+    channelKey: 'admin-attendance',
+  });
 
   const openDetail = async (rec: AttendanceRecord) => {
     setSelected(rec);
@@ -75,7 +99,8 @@ export function AdminAttendancePage() {
       <div className="space-y-5">
         <PageHeader
           title="Absensi karyawan"
-          description="Pantau waktu server WITA, keterlambatan, dan bukti foto privat (read-only)."
+          description="Pantau waktu server, keterlambatan, dan bukti foto privat (read-only)."
+          action={<RealtimeLiveBadge status={realtimeStatus} />}
         />
 
         <div className="flex flex-wrap items-center gap-3">
@@ -97,7 +122,7 @@ export function AdminAttendancePage() {
         {errorMsg ? (
           <div
             role="alert"
-            className="flex items-center justify-between rounded-lg border border-[#FECACA] bg-[var(--danger-bg)] px-4 py-3 text-sm text-[var(--danger-text)]"
+            className="flex items-center justify-between rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-4 py-3 text-sm text-[var(--danger-text)]"
           >
             <span>{errorMsg}</span>
             <Button variant="outline" size="sm" onClick={() => void loadRecords(dateFilter)}>
