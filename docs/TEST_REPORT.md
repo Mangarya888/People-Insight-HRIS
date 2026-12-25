@@ -418,3 +418,23 @@ Migrasi `0024_g9_3h_multi_company_master_data_hardening.sql` diterapkan lokal (2
 | `PERFORMANCE BENCHMARK` | **`4/4` sub-ms** | Q1 `0.583 ms`, Q2 `0.092 ms`, Q3 `0.214 ms`, Q4 `0.036 ms` (`0` disk read / `100% shared hit`) |
 
 Catatan: Status masih **local isolated dev, belum production-ready / belum dideploy**. Defect register lengkap: [G15_B4_DEFECT_REGISTER.md](G15_B4_DEFECT_REGISTER.md) (`0` P0/P1/P2 terbuka, `2` minor P3 non-blocker).
+
+
+---
+
+## Seksi G15-B.5 — Payroll Expansion & Compensation (COMPLETE — Local Isolated Dev)
+
+**Ringkasan Status:** **G15-B.5 COMPLETE** *(local isolated dev; belum production-ready / belum dideploy; non-filing simulation only)*
+
+| Gate | Hasil Aktual | Artefak / Skrip Uji |
+|---|---|---|
+| **PASS STATIC** | **3 / 3** (`lint`, `typecheck`, `build` EXIT 0) | `npm run lint`, `npm run typecheck`, `npm run build` |
+| **PASS MOCKED UNIT** | **129 / 129** (`27 / 27` file) | `npx vitest run` (termasuk `tests/unit/g15b5-payroll-expansion-ui.test.tsx` `4/4` & `g15b1-payroll-e2e.test.tsx` `3/3`) |
+| **PASS LIVE DATABASE** | **25 / 25** SQL Acceptance (`33/33` migrasi, `73/73` RLS, `192/192` safe `SECURITY DEFINER`, `4/4` Storage privat, `0` unvalidated constraints) | `supabase/tests/g15b5_prorata_statutory_acceptance.sql` (`15/15`), `supabase/tests/g15b5_offcycle_revision_bank_acceptance.sql` (`10/10`), `supabase/tests/g15b1_payroll_e2e_acceptance.sql` (PASS) |
+| **PASS AUTHENTICATED** | **22 / 22** HS256 JWT + `ANON_KEY` lintas `ANON, P0, P1, P3, P4, P5, P7, P8, P9` | `b5_b1_security.cjs` (`12/12`) & `b5_phase_a_security.cjs` (`10/10`) — SoD `P1` blocked `400 SOD_VIOLATION` → `P3` approved `200`, zero cross-company leak |
+| **PASS CONCURRENCY** | **6 / 6** 2-sesi paralel PostgreSQL dengan bukti `pg_locks` (`advisory:ExclusiveLock`, `waiting=1`) | `b5_phase_a_concurrency.cjs` (`C1`–`C6`: 0 duplikat, 0 lost update, 0 deadlock) |
+| **PASS BROWSER E2E & VISUAL QA** | **6 / 6** E2E (`E2E-1..E2E-6`) + **12 / 12** Visual QA (`1440/1280/768/390px`) | `b5_phase_c_e2e_visual.cjs` pada isolated Vite `5175` → `54321` + Chrome CDP `9222`: `0` remote `supabase.co`, `0` console/page/unexpected HTTP errors (`1` expected negative `400` SoD), `0` horizontal overflow, `0` `"simulasi akademik"`, `0` `"(WITA)"` |
+| **PERFORMANCE BENCHMARK** | **4 / 4** sub-ms (`0` disk read) | `EXPLAIN (ANALYZE, BUFFERS)`: `Q1` `0.268 ms` (`idx_psb_company_period`), `Q2` `0.133 ms` (`idx_offcycle_runs_company_date`), `Q3` `0.020 ms` (`idx_revision_runs_company_period`), `Q4` `0.025 ms` (`idx_bank_batches_company_source`) |
+
+- **Defect Register G15-B.5:** `DEF-G15B5-01` (P1), `DEF-G15B5-02` (P0), `DEF-G15B5-03` (P1), `DEF-G15B5-04` (P2) — seluruhnya **CLOSED** (`0` P0/P1/P2 terbuka).
+- Rujukan lengkap: `docs/G15_B5_PAYROLL_EXPANSION_REPORT.md`, `docs/G15_B5_DEFECT_REGISTER.md`, `docs/G15_B5_FINAL_ACCEPTANCE_REPORT.md`.

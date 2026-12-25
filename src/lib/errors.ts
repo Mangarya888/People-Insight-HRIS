@@ -42,6 +42,15 @@ const ERROR_CODE_MESSAGES: Record<string, string> = {
   CORRECTION_DUPLICATE: 'Masih terdapat pengajuan koreksi absensi aktif untuk tanggal tersebut.',
   CORRECTION_LOG_IMMUTABLE: 'Riwayat koreksi absensi bersifat permanen dan tidak boleh diubah.',
   RBAC_AUDIT_IMMUTABLE: 'Log audit kontrol akses bersifat permanen dan tidak boleh diubah.',
+  UNAUTHENTICATED: 'Sesi Anda berakhir. Silakan masuk kembali.',
+  SOD_VIOLATION: 'Pemohon revisi payroll tidak diperbolehkan menyetujui revisinya sendiri (Segregation of Duties).',
+  SOURCE_NOT_FINALIZED: 'Aksi ini hanya tersedia untuk periode atau run payroll berstatus final.',
+  RUN_FINALIZED: 'Off-cycle payroll run telah final dan bersifat immutable.',
+  REVISION_FINALIZED: 'Revision payroll run telah final dan bersifat immutable.',
+  BANK_BATCH_IMMUTABLE: 'Log batch transfer bank simulasi bersifat permanen dan append-only.',
+  DUPLICATE_SETTLEMENT: 'Data offboarding ini sudah memiliki run final settlement.',
+  INVALID_IDEMPOTENCY_KEY: 'Kunci idempotensi transaksi minimal 4 karakter.',
+  RULE_SET_MISSING: 'Aturan tarif statutory aktif tidak ditemukan untuk periode ini.',
 };
 
 /**

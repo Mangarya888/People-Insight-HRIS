@@ -630,3 +630,19 @@ Ekstensi pasca-G6 tetap mempertahankan anggaran Rp0, batas 5 akun demo, timezone
 - **Sistem Desain Resmi Aktif:** Palet **Prussian & Celadon** (`#13222E` sidebar Prussian, `#2F6660` primary Deep Teal, `#F4F7F6` canvas Warm Celadon, `#98C4BA` Celadon accent, `#C58A34` amber chart accent, token border semantik CSS variable, ikon Lucide SVG pada `StatusChip`, `overflow-x: clip`, skeleton shimmer `MetricCard`, timezone dinamis per entitas aktif).
 - **Batasan Cakupan & Status Produksi:** Fitur kepatuhan/kompensasi lanjutan seperti **PPh 21/TER, BPJS, prorata, THR, pesangon, dan transfer bank riil tetap di luar cakupan G15-B.4 (masuk perencanaan G15-B.5+)**. Aplikasi berstatus **local isolated dev, belum production-ready / belum dideploy**.
 - **Laporan Resmi:** `docs/G15_B4_FINAL_ACCEPTANCE_REPORT.md` & 9 laporan pendamping `docs/G15_B4_*.md`.
+
+
+---
+
+## Addendum G15-B.5 — Payroll Expansion & Compensation (COMPLETE — Local Isolated Dev)
+
+Pada milestone **G15-B.5**, modul penggajian (`Payroll`) diperluas secara aditif (`0032` & `0033`) dengan tetap mempertahankan kebijakan **simulasi non-filing & Rp0 infrastruktur** (tanpa integrasi DJP/BPJS/CPF riil maupun transfer bank riil):
+
+1. **Prorata & Integrasi Attendance Lock (`0032`):** Perhitungan gaji pokok & tunjangan tetap kini mendukung prorata otomatis berbasis irisan kontrak efektif (`employee_contracts` & `employee_offboardings` dari `0030`) serta tautan deterministik ke `attendance_locked_periods` dan konsumsi teraudit `post_lock_adjustment_queue` (`0031`).
+2. **Multi-Country Statutory Simulation Engine (`0032`):**
+   - Entitas Indonesia (`PI-HQ`, IDR, `Asia/Makassar`): Simulasi PPh 21 TER berbasis tabel bracket PP 58/2023 (Kategori A/B/C, metode `gross` & `gross_up`) serta simulasi BPJS Kesehatan (plafon upah `Rp12.000.000`) & BPJS Ketenagakerjaan (JHT, JP plafon `Rp10.042.300`, JKK, JKM).
+   - Entitas Singapura (`PI-SG`, SGD, `Asia/Singapore`): Terisolasi penuh pada aturan simulasi SG (`CPF_SG_SIM_2025`, wage ceiling `SGD 7.400`), dengan PPh 21 dan BPJS Indonesia dijamin `0`.
+3. **Off-Cycle Payroll (`0033`):** Mendukung simulasi **THR proporsional** berbasis masa kerja (`<1 bln = 0`, `1..11 bln = m/12`, `>=12 bln = 1.0`) dan **Final Settlement** yang terhubung ke offboarding tereksekusi serta sisa saldo cuti, seluruhnya idempoten dan immutable saat difinalisasi.
+4. **Controlled Revision Runs & Bank Batch CSV Sintetis (`0033`):** Revisi pasca-finalisasi hanya dilakukan secara append-only (`payroll_revision_runs`) dengan penegakan Segregation of Duties (`approved_by <> requested_by`) di PostgreSQL tanpa mengubah snapshot periode final asal. Ekspor CSV bank transfer hanya menerima sumber `finalized` dan wajib berlabel `SIMULATION_ONLY` + checksum `SHA-256`.
+5. **Payslip PDF v2 & UI Payroll Prussian & Celadon:** Seluruh antarmuka Payroll Admin/ESS dan Payslip PDF v2 telah diselaraskan ke sistem desain resmi **Prussian & Celadon** (`#13222E`, `#2F6660`, `#F4F7F6`), menggunakan timezone perusahaan aktif secara dinamis, dan membawa disclaimer netral `SIMULASI - BUKAN DOKUMEN PAJAK/BANK RIIL` (0 teks `"simulasi akademik"`).
+6. **Status Kesiapan:** **G15-B.5 COMPLETE pada local isolated dev** (`33/33` migrasi, `73/73` RLS, `192/192` safe `SECURITY DEFINER`, `129/129` Vitest, `25/25` SQL acceptance, `22/22` authenticated JWT, `6/6` concurrency `pg_locks`, `6/6` E2E + `12/12` Visual QA, `4/4` sub-ms `EXPLAIN ANALYZE`). Belum production-ready dan belum dideploy.

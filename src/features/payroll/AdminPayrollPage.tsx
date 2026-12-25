@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Download, Eye, Search, Send, X } from 'lucide-react';
+import { Calculator, Download, Eye, Lock, Search, Send, X } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { MetricCard } from '@/components/common/MetricCard';
 import { PageHeader } from '@/components/common/PageHeader';
@@ -12,16 +12,12 @@ import {
 } from '@/features/approvals/approvalEngineService';
 import { useAuth } from '@/features/auth/useAuth';
 import { listEmployees } from '@/features/employees/employeeService';
+import * as payrollService from '@/features/payroll/payrollService';
 import {
-  finalizePayroll,
-  generatePayroll,
-  listPayrollPeriods,
-  listPayrollRecordsByPeriod,
-  listSalaryComponents,
-  markPayrollPaid,
-  setSalaryComponent,
-  updatePayrollDraft,
-} from '@/features/payroll/payrollService';
+  PayrollBankBatchPanel,
+  PayrollOffcyclePanel,
+  PayrollRevisionPanel,
+} from '@/features/payroll/PayrollExpansionPanels';
 import {
   createPayslipPdfPreviewUrl,
   downloadPayslipPdf,
@@ -31,14 +27,28 @@ import { formatCurrency, formatDateID } from '@/lib/format';
 import type {
   ApprovalStepDecisionRow,
   Employee,
+  EmployeeOffboardingSummary,
   EmployeePayslip,
+  EmployeeTaxProfile,
+  PayrollBankBatch,
+  PayrollOffcycleRun,
   PayrollPeriod,
   PayrollRecord,
+  PayrollRevisionRun,
+  PayrollStatutoryBreakdown,
   SalaryComponent,
 } from '@/types/domain';
 
 const MAX_COMPONENT_AMOUNT = 1_000_000_000;
 const PAGE_SIZE = 10;
+
+async function callOptional<T>(invoke: () => Promise<T>, fallback: T): Promise<T> {
+  try {
+    return await invoke();
+  } catch {
+    return fallback;
+  }
+}
 
 function parseNonNegativeInt(raw: string, label: string): { value: number; error: string | null } {
   const trimmed = raw.trim();
@@ -81,25 +91,37 @@ function toPayslipView(rec: PayrollRecord, period: PayrollPeriod): EmployeePaysl
 }
 
 export function AdminPayrollPage() {
-  const { activeCompanyId, companies } = useAuth();
+  const { activeCompanyId, companies, context } = useAuth();
   const activeCompany = (companies ?? []).find((c) => c.id === activeCompanyId) ?? null;
   const activeCurrency = activeCompany?.currency ?? 'IDR';
+  const activeTimezone = activeCompany?.timezone ?? 'Asia/Makassar';
 
   const canManagePayroll = usePermission('payroll.manage', 'any').allowed;
   const canApprovePayroll = usePermission('payroll.approve', 'any').allowed;
 
-  const [tab, setTab] = React.useState<'periods' | 'components'>('periods');
+  const [tab, setTab] = React.useState<
+    'periods' | 'components' | 'offcycle' | 'revisions' | 'bank_batches'
+  >('periods');
   const [loading, setLoading] = React.useState(true);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
   const [toastMsg, setToastMsg] = React.useState<string | null>(null);
 
   const [employees, setEmployees] = React.useState<Employee[]>([]);
   const [components, setComponents] = React.useState<SalaryComponent[]>([]);
+  const [taxProfiles, setTaxProfiles] = React.useState<EmployeeTaxProfile[]>([]);
   const [periods, setPeriods] = React.useState<PayrollPeriod[]>([]);
   const [selectedPeriod, setSelectedPeriod] = React.useState<PayrollPeriod | null>(null);
   const [records, setRecords] = React.useState<PayrollRecord[]>([]);
+  const [breakdowns, setBreakdowns] = React.useState<PayrollStatutoryBreakdown[]>([]);
   const [selectedRecord, setSelectedRecord] = React.useState<PayrollRecord | null>(null);
   const [approvalHistory, setApprovalHistory] = React.useState<ApprovalStepDecisionRow[]>([]);
+  const [computingStatutory, setComputingStatutory] = React.useState(false);
+
+  // G15-B.5 expansion collections
+  const [offcycleRuns, setOffcycleRuns] = React.useState<PayrollOffcycleRun[]>([]);
+  const [offboardings, setOffboardings] = React.useState<EmployeeOffboardingSummary[]>([]);
+  const [revisionRuns, setRevisionRuns] = React.useState<PayrollRevisionRun[]>([]);
+  const [bankBatches, setBankBatches] = React.useState<PayrollBankBatch[]>([]);
 
   // Search, filter & pagination for records
   const [searchQuery, setSearchQuery] = React.useState('');
@@ -145,32 +167,68 @@ export function AdminPayrollPage() {
   const loadPeriodRecords = React.useCallback(async (period: PayrollPeriod | null) => {
     if (!period) {
       setRecords([]);
+      setBreakdowns([]);
       setSelectedRecord(null);
       setApprovalHistory([]);
       return;
     }
-    const [recs, hist] = await Promise.all([
-      listPayrollRecordsByPeriod(period.id),
+    const [recs, hist, statList] = await Promise.all([
+      payrollService.listPayrollRecordsByPeriod(period.id),
       period.approval_instance_id
         ? getApprovalInstanceHistory(period.approval_instance_id).catch(
             () => [] as ApprovalStepDecisionRow[],
           )
         : Promise.resolve([] as ApprovalStepDecisionRow[]),
+      callOptional(
+        () => payrollService.listPayrollStatutoryBreakdowns(period.id),
+        [] as PayrollStatutoryBreakdown[],
+      ),
     ]);
     setRecords(recs);
+    setBreakdowns(statList);
     setApprovalHistory(hist);
     setSelectedRecord((prev) => recs.find((r) => r.id === prev?.id) ?? recs[0] ?? null);
     setCurrentPage(1);
   }, []);
 
-  const loadAll = React.useCallback(async () => {
+  const loadExpansionData = React.useCallback(async () => {
+    const [taxVal, offVal, offbVal, revVal, bankVal] = await Promise.all([
+      callOptional(
+        () => payrollService.listEmployeeTaxProfiles(activeCompanyId),
+        [] as EmployeeTaxProfile[],
+      ),
+      callOptional(
+        () => payrollService.listOffcycleRuns(activeCompanyId),
+        [] as PayrollOffcycleRun[],
+      ),
+      callOptional(
+        () => payrollService.listExecutedOffboardings(activeCompanyId),
+        [] as EmployeeOffboardingSummary[],
+      ),
+      callOptional(
+        () => payrollService.listRevisionRuns(activeCompanyId),
+        [] as PayrollRevisionRun[],
+      ),
+      callOptional(
+        () => payrollService.listBankBatches(activeCompanyId),
+        [] as PayrollBankBatch[],
+      ),
+    ]);
+    setTaxProfiles(taxVal);
+    setOffcycleRuns(offVal);
+    setOffboardings(offbVal);
+    setRevisionRuns(revVal);
+    setBankBatches(bankVal);
+  }, [activeCompanyId]);
+
+  const loadAll = React.useCallback(async (preferredPeriodId?: string) => {
     setLoading(true);
     setErrorMsg(null);
     try {
       const [empRes, compRes, periodRes] = await Promise.allSettled([
         canManagePayroll ? listEmployees(activeCompanyId) : Promise.resolve([] as Employee[]),
-        canManagePayroll ? listSalaryComponents() : Promise.resolve([] as SalaryComponent[]),
-        listPayrollPeriods(),
+        canManagePayroll ? payrollService.listSalaryComponents() : Promise.resolve([] as SalaryComponent[]),
+        payrollService.listPayrollPeriods(),
       ]);
 
       const errors: string[] = [];
@@ -199,8 +257,9 @@ export function AdminPayrollPage() {
 
       if (periodRes.status === 'fulfilled') {
         setPeriods(periodRes.value);
+        const targetId = preferredPeriodId ?? selectedPeriod?.id;
         const activePer =
-          periodRes.value.find((p) => p.id === selectedPeriod?.id) ?? periodRes.value[0] ?? null;
+          periodRes.value.find((p) => p.id === targetId) ?? periodRes.value[0] ?? null;
         setSelectedPeriod(activePer);
         await loadPeriodRecords(activePer);
       } else {
@@ -211,6 +270,8 @@ export function AdminPayrollPage() {
         );
       }
 
+      await loadExpansionData();
+
       if (errors.length > 0) {
         setErrorMsg(errors[0]);
       }
@@ -219,7 +280,7 @@ export function AdminPayrollPage() {
     } finally {
       setLoading(false);
     }
-  }, [activeCompanyId, canManagePayroll, compEmpId, loadPeriodRecords, selectedPeriod?.id]);
+  }, [activeCompanyId, canManagePayroll, compEmpId, loadExpansionData, loadPeriodRecords, selectedPeriod?.id]);
 
   React.useEffect(() => {
     void loadAll();
@@ -245,10 +306,10 @@ export function AdminPayrollPage() {
     setShowRegenerateConfirm(false);
     setGenerating(true);
     try {
-      const per = await generatePayroll(`${monthInput}-01`);
+      const per = await payrollService.generatePayroll(`${monthInput}-01`);
       setSelectedPeriod(per);
       setToastMsg(`Draft payroll periode ${monthInput} berhasil di-generate.`);
-      await loadAll();
+      await loadAll(per.id);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Gagal generate payroll.');
     } finally {
@@ -329,7 +390,7 @@ export function AdminPayrollPage() {
 
     setSavingDraft(true);
     try {
-      const updated = await updatePayrollDraft({
+      const updated = await payrollService.updatePayrollDraft({
         recordId: selectedRecord.id,
         overtime: otParsed.value,
         bonus: bonusParsed.value,
@@ -350,11 +411,11 @@ export function AdminPayrollPage() {
     setErrorMsg(null);
     setFinalizing(true);
     try {
-      const finalized = await finalizePayroll(selectedPeriod.id);
+      const finalized = await payrollService.finalizePayroll(selectedPeriod.id);
       setShowFinalizeConfirm(false);
       setSelectedPeriod(finalized);
       setToastMsg('Periode payroll berhasil difinalisasi dan dipublikasikan ke karyawan.');
-      await loadAll();
+      await loadAll(finalized.id);
     } catch (err) {
       setShowFinalizeConfirm(false);
       setErrorMsg(err instanceof Error ? err.message : 'Gagal memfinalisasi payroll.');
@@ -366,7 +427,7 @@ export function AdminPayrollPage() {
   const handleMarkPaid = async (rec: PayrollRecord) => {
     setErrorMsg(null);
     try {
-      await markPayrollPaid(rec.id);
+      await payrollService.markPayrollPaid(rec.id);
       setToastMsg(`Status pembayaran simulasi ${rec.name_snapshot} ditandai Dibayar.`);
       await loadPeriodRecords(selectedPeriod);
     } catch (err) {
@@ -393,7 +454,7 @@ export function AdminPayrollPage() {
 
     setSavingComp(true);
     try {
-      await setSalaryComponent({
+      await payrollService.setSalaryComponent({
         employeeId: compEmpId,
         effectiveFrom: `${compMonth}-01`,
         baseSalary: baseParsed.value,
@@ -409,13 +470,59 @@ export function AdminPayrollPage() {
     }
   };
 
+  const breakdownByRecordId = React.useMemo(() => {
+    const map = new Map<string, PayrollStatutoryBreakdown>();
+    for (const b of breakdowns) {
+      map.set(b.payroll_record_id, b);
+    }
+    return map;
+  }, [breakdowns]);
+
+  const selectedBreakdown = selectedRecord ? breakdownByRecordId.get(selectedRecord.id) ?? null : null;
+
+  const finalizedPeriods = React.useMemo(
+    () => periods.filter((p) => p.status === 'finalized'),
+    [periods],
+  );
+  const finalizedOffcycleRuns = React.useMemo(
+    () => offcycleRuns.filter((r) => r.status === 'finalized'),
+    [offcycleRuns],
+  );
+  const finalizedRevisions = React.useMemo(
+    () => revisionRuns.filter((r) => r.status === 'finalized'),
+    [revisionRuns],
+  );
+
+  const handleComputeStatutory = async () => {
+    if (!selectedPeriod || typeof payrollService.computePayrollPeriodStatutory !== 'function') {
+      return;
+    }
+    setErrorMsg(null);
+    setToastMsg(null);
+    setComputingStatutory(true);
+    try {
+      const res = await payrollService.computePayrollPeriodStatutory(selectedPeriod.id);
+      setToastMsg(
+        `Prorata & statutory selesai (${res.records_computed} karyawan · Potongan karyawan ${formatCurrency(res.total_employee_statutory, activeCurrency)} · Kontribusi perusahaan ${formatCurrency(res.total_employer_statutory, activeCurrency)}).`,
+      );
+      await loadPeriodRecords(selectedPeriod);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Gagal menghitung prorata & statutory.');
+    } finally {
+      setComputingStatutory(false);
+    }
+  };
+
   const handleOpenPreview = () => {
     if (!selectedRecord || !selectedPeriod) return;
     if (previewUrl && typeof URL.revokeObjectURL === 'function') {
       URL.revokeObjectURL(previewUrl);
     }
+    const slip = toPayslipView(selectedRecord, selectedPeriod);
     setPreviewUrl(
-      createPayslipPdfPreviewUrl(toPayslipView(selectedRecord, selectedPeriod), activeCurrency),
+      selectedBreakdown
+        ? createPayslipPdfPreviewUrl(slip, activeCurrency, selectedBreakdown)
+        : createPayslipPdfPreviewUrl(slip, activeCurrency),
     );
   };
 
@@ -485,13 +592,13 @@ export function AdminPayrollPage() {
       <div className="space-y-5">
         <PageHeader
           title="Payroll"
-          description={`Simulasi akademik (${activeCurrency}) — tidak melakukan pembayaran nyata atau pemotongan pajak/BPJS.`}
+          description={`Simulasi penggajian multi-entitas (${activeCurrency} · ${activeTimezone}) — non-filing & tanpa transfer bank riil.`}
         />
 
         {errorMsg ? (
           <div
             role="alert"
-            className="rounded-lg border border-[#FECACA] bg-[var(--danger-bg)] px-4 py-3 text-xs text-[var(--danger-text)]"
+            className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-4 py-3 text-xs text-[var(--danger-text)]"
           >
             {errorMsg}
           </div>
@@ -500,19 +607,22 @@ export function AdminPayrollPage() {
         {toastMsg ? (
           <div
             role="status"
-            className="rounded-lg border border-[#BBF7D0] bg-[var(--success-bg)] px-4 py-2.5 text-xs text-[var(--success-text)]"
+            className="rounded-lg border border-[var(--success-border)] bg-[var(--success-bg)] px-4 py-2.5 text-xs text-[var(--success-text)]"
           >
             {toastMsg}
           </div>
         ) : null}
 
-        <div className="border-b border-border flex gap-6" role="tablist">
+        <div
+          className="border-b border-border flex gap-5 overflow-x-auto whitespace-nowrap"
+          role="tablist"
+        >
           <button
             type="button"
             role="tab"
             aria-selected={tab === 'periods'}
             onClick={() => setTab('periods')}
-            className={`border-b-2 pb-2.5 text-sm font-medium ${
+            className={`shrink-0 border-b-2 pb-2.5 text-sm font-medium ${
               tab === 'periods'
                 ? 'border-primary text-foreground'
                 : 'border-transparent text-muted-foreground hover:text-foreground'
@@ -526,7 +636,7 @@ export function AdminPayrollPage() {
               role="tab"
               aria-selected={tab === 'components'}
               onClick={() => setTab('components')}
-              className={`border-b-2 pb-2.5 text-sm font-medium ${
+              className={`shrink-0 border-b-2 pb-2.5 text-sm font-medium ${
                 tab === 'components'
                   ? 'border-primary text-foreground'
                   : 'border-transparent text-muted-foreground hover:text-foreground'
@@ -535,6 +645,45 @@ export function AdminPayrollPage() {
               Komponen gaji ({components.length})
             </button>
           ) : null}
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'offcycle'}
+            onClick={() => setTab('offcycle')}
+            className={`shrink-0 border-b-2 pb-2.5 text-sm font-medium ${
+              tab === 'offcycle'
+                ? 'border-primary text-foreground'
+                : 'border-transparent text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            Off-Cycle ({offcycleRuns.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'revisions'}
+            onClick={() => setTab('revisions')}
+            className={`shrink-0 border-b-2 pb-2.5 text-sm font-medium ${
+              tab === 'revisions'
+                ? 'border-primary text-foreground'
+                : 'border-transparent text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            Revisi Terkontrol ({revisionRuns.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'bank_batches'}
+            onClick={() => setTab('bank_batches')}
+            className={`shrink-0 border-b-2 pb-2.5 text-sm font-medium ${
+              tab === 'bank_batches'
+                ? 'border-primary text-foreground'
+                : 'border-transparent text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            Bank Batch CSV ({bankBatches.length})
+          </button>
         </div>
 
         {loading ? (
@@ -546,26 +695,38 @@ export function AdminPayrollPage() {
           </div>
         ) : tab === 'periods' ? (
           <div className="space-y-5">
-            {/* Generate, Approval Submit & Finalize Toolbar */}
+            {/* Generate, Statutory Compute, Approval Submit & Finalize Toolbar */}
             {canManagePayroll || (canApprovePayroll && selectedPeriod?.status === 'draft') ? (
               <div className="flex flex-wrap items-end gap-3 rounded-[10px] border border-border bg-card p-4">
                 {canManagePayroll ? (
                   <>
                     <div className="space-y-1">
                       <label htmlFor="pay-month" className="text-xs font-medium text-foreground">
-                        Bulan kalender selesai (WITA)
+                        Bulan kalender selesai ({activeTimezone})
                       </label>
                       <Input
                         id="pay-month"
                         type="month"
                         value={monthInput}
                         onChange={(e) => setMonthInput(e.target.value)}
-                        className="w-44"
+                        className="w-full sm:w-44"
                       />
                     </div>
                     <Button onClick={handleGenerateClick} disabled={generating}>
                       {generating ? 'Memproses…' : 'Generate draft payroll'}
                     </Button>
+                    {selectedPeriod &&
+                    selectedPeriod.status === 'draft' &&
+                    records.length > 0 ? (
+                      <Button
+                        variant="outline"
+                        onClick={() => void handleComputeStatutory()}
+                        disabled={computingStatutory}
+                      >
+                        <Calculator className="h-3.5 w-3.5" aria-hidden="true" />
+                        {computingStatutory ? 'Menghitung…' : 'Hitung Prorata & Statutory'}
+                      </Button>
+                    ) : null}
                     {selectedPeriod &&
                     selectedPeriod.status === 'draft' &&
                     records.length > 0 &&
@@ -940,6 +1101,87 @@ export function AdminPayrollPage() {
                         </div>
                       </dl>
 
+                      {selectedBreakdown ? (
+                        <div className="rounded-lg border border-[var(--info-border)] bg-[var(--info-bg)]/50 p-3 space-y-2 text-xs">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-semibold text-[var(--info-text)] flex items-center gap-1.5">
+                              <Calculator className="h-3.5 w-3.5" aria-hidden="true" />
+                              {selectedBreakdown.country_code === 'SG'
+                                ? 'SG Statutory Sim (CPF)'
+                                : 'PPh 21 TER & BPJS (Simulasi)'}
+                            </span>
+                            <span className="text-muted-foreground tabular-nums">
+                              Prorata {selectedBreakdown.active_contract_days}/
+                              {selectedBreakdown.total_period_days} hr (
+                              {(Number(selectedBreakdown.prorata_factor) * 100).toFixed(1)}%)
+                            </span>
+                          </div>
+                          {selectedBreakdown.attendance_locked_period_id ? (
+                            <p className="flex items-center gap-1 text-[11px] text-[var(--info-text)]">
+                              <Lock className="h-3 w-3" aria-hidden="true" />
+                              Terkoneksi Attendance Locked Period · Antrean pasca-kunci:{' '}
+                              {selectedBreakdown.post_lock_adjustments_applied}
+                            </p>
+                          ) : null}
+                          <dl className="space-y-1">
+                            {selectedBreakdown.country_code === 'SG' ? (
+                              <>
+                                <div className="flex justify-between">
+                                  <dt className="text-muted-foreground">CPF Karyawan (Sim)</dt>
+                                  <dd className="tabular-nums text-[var(--danger-text)]">
+                                    -{formatCurrency(selectedBreakdown.sg_cpf_employee, activeCurrency)}
+                                  </dd>
+                                </div>
+                                <div className="flex justify-between">
+                                  <dt className="text-muted-foreground">CPF Perusahaan (Info)</dt>
+                                  <dd className="tabular-nums">
+                                    {formatCurrency(selectedBreakdown.sg_cpf_employer, activeCurrency)}
+                                  </dd>
+                                </div>
+                              </>
+                            ) : (
+                              <>
+                                <div className="flex justify-between">
+                                  <dt className="text-muted-foreground">
+                                    PPh 21 TER {selectedBreakdown.ter_category ?? 'A'} (
+                                    {Number(selectedBreakdown.tax_rate_pct).toFixed(2)}%)
+                                  </dt>
+                                  <dd className="tabular-nums text-[var(--danger-text)]">
+                                    -{formatCurrency(selectedBreakdown.pph21_amount, activeCurrency)}
+                                  </dd>
+                                </div>
+                                <div className="flex justify-between">
+                                  <dt className="text-muted-foreground">BPJS Kesehatan (1%)</dt>
+                                  <dd className="tabular-nums text-[var(--danger-text)]">
+                                    -{formatCurrency(selectedBreakdown.bpjs_kes_employee, activeCurrency)}
+                                  </dd>
+                                </div>
+                                <div className="flex justify-between">
+                                  <dt className="text-muted-foreground">BPJS TK JHT + JP</dt>
+                                  <dd className="tabular-nums text-[var(--danger-text)]">
+                                    -
+                                    {formatCurrency(
+                                      selectedBreakdown.bpjs_tk_jht_employee +
+                                        selectedBreakdown.bpjs_tk_jp_employee,
+                                      activeCurrency,
+                                    )}
+                                  </dd>
+                                </div>
+                                <div className="flex justify-between border-t border-border/70 pt-1">
+                                  <dt className="text-muted-foreground">Kontribusi Perusahaan</dt>
+                                  <dd className="tabular-nums font-medium">
+                                    {formatCurrency(
+                                      selectedBreakdown.total_employer_statutory,
+                                      activeCurrency,
+                                    )}
+                                  </dd>
+                                </div>
+                              </>
+                            )}
+                          </dl>
+                        </div>
+                      ) : null}
+
                       {selectedPeriod.status === 'draft' ? (
                         canManagePayroll ? (
                           <form
@@ -1022,12 +1264,14 @@ export function AdminPayrollPage() {
                             <Button
                               variant="outline"
                               size="sm"
-                              onClick={() =>
-                                downloadPayslipPdf(
-                                  toPayslipView(selectedRecord, selectedPeriod),
-                                  activeCurrency,
-                                )
-                              }
+                              onClick={() => {
+                                const slip = toPayslipView(selectedRecord, selectedPeriod);
+                                if (selectedBreakdown) {
+                                  downloadPayslipPdf(slip, activeCurrency, selectedBreakdown);
+                                } else {
+                                  downloadPayslipPdf(slip, activeCurrency);
+                                }
+                              }}
                             >
                               <Download className="h-3.5 w-3.5" aria-hidden="true" />
                               Unduh PDF
@@ -1045,7 +1289,8 @@ export function AdminPayrollPage() {
               </div>
             )}
           </div>
-        ) : (
+        ) : tab === 'components' ? (
+          <div className="space-y-6">
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
             <form
               onSubmit={handleSaveSalaryComponent}
@@ -1177,6 +1422,93 @@ export function AdminPayrollPage() {
               </div>
             </div>
           </div>
+
+          {taxProfiles.length > 0 ? (
+            <div className="rounded-[10px] border border-border bg-card overflow-hidden">
+              <div className="border-b border-border bg-secondary/40 px-4 py-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Profil Pajak &amp; Statutory Sintetis ({taxProfiles.length})
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[560px] text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-border bg-secondary/30 text-xs font-medium text-muted-foreground">
+                      <th className="h-10 px-4">Karyawan</th>
+                      <th className="h-10 px-4">Yurisdiksi</th>
+                      <th className="h-10 px-4">PTKP / Residensi</th>
+                      <th className="h-10 px-4">Metode Pajak</th>
+                      <th className="h-10 px-4">BPJS / CPF</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {taxProfiles.map((tp) => (
+                      <tr key={tp.id}>
+                        <td className="px-4 py-2.5 font-medium">
+                          {tp.employee?.full_name ?? '—'}{' '}
+                          <span className="text-xs text-muted-foreground">
+                            ({tp.employee?.employee_code ?? '—'})
+                          </span>
+                        </td>
+                        <td className="px-4 py-2.5">
+                          <StatusChip label={tp.country_code} tone="info" />
+                        </td>
+                        <td className="px-4 py-2.5 tabular-nums">
+                          {tp.country_code === 'SG'
+                            ? tp.sg_residency_status.toUpperCase()
+                            : tp.ptkp_status}
+                        </td>
+                        <td className="px-4 py-2.5">{tp.tax_method}</td>
+                        <td className="px-4 py-2.5 text-xs text-muted-foreground">
+                          {tp.country_code === 'SG'
+                            ? 'SG Statutory Sim'
+                            : `${tp.bpjs_kesehatan_active ? 'Kes' : '—'} · ${tp.bpjs_tk_active ? 'TK' : '—'}`}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ) : null}
+          </div>
+        ) : tab === 'offcycle' ? (
+          <PayrollOffcyclePanel
+            companyId={activeCompanyId ?? null}
+            currency={activeCurrency}
+            canManage={canManagePayroll}
+            canApprove={canApprovePayroll}
+            runs={offcycleRuns}
+            offboardings={offboardings}
+            onRefresh={loadExpansionData}
+            onError={setErrorMsg}
+            onToast={setToastMsg}
+          />
+        ) : tab === 'revisions' ? (
+          <PayrollRevisionPanel
+            companyId={activeCompanyId ?? null}
+            currency={activeCurrency}
+            currentUserId={context?.user_id ?? null}
+            canManage={canManagePayroll}
+            canApprove={canApprovePayroll}
+            finalizedPeriods={finalizedPeriods}
+            revisions={revisionRuns}
+            onRefresh={loadExpansionData}
+            onError={setErrorMsg}
+            onToast={setToastMsg}
+          />
+        ) : (
+          <PayrollBankBatchPanel
+            companyId={activeCompanyId ?? null}
+            currency={activeCurrency}
+            canManage={canManagePayroll}
+            canApprove={canApprovePayroll}
+            finalizedPeriods={finalizedPeriods}
+            finalizedOffcycleRuns={finalizedOffcycleRuns}
+            finalizedRevisions={finalizedRevisions}
+            batches={bankBatches}
+            onRefresh={loadExpansionData}
+            onError={setErrorMsg}
+            onToast={setToastMsg}
+          />
         )}
 
         {/* Regenerate Draft Confirmation Dialog (PAY-04) */}
@@ -1267,12 +1599,14 @@ export function AdminPayrollPage() {
                 <div className="flex items-center gap-2">
                   <Button
                     size="sm"
-                    onClick={() =>
-                      downloadPayslipPdf(
-                        toPayslipView(selectedRecord, selectedPeriod),
-                        activeCurrency,
-                      )
-                    }
+                    onClick={() => {
+                      const slip = toPayslipView(selectedRecord, selectedPeriod);
+                      if (selectedBreakdown) {
+                        downloadPayslipPdf(slip, activeCurrency, selectedBreakdown);
+                      } else {
+                        downloadPayslipPdf(slip, activeCurrency);
+                      }
+                    }}
                   >
                     <Download className="h-3.5 w-3.5" aria-hidden="true" />
                     Unduh PDF

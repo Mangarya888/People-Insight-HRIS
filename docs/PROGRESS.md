@@ -180,3 +180,29 @@ Migrasi `0024_g9_3h_multi_company_master_data_hardening.sql` diterapkan lokal (2
 - **UI/UX Prussian & Celadon + Gate Statis & Unit (`PASS STATIC` / `PASS MOCKED UNIT`):** Migrasi token resmi **Prussian & Celadon** (`#13222E`, `#2F6660`, `#F4F7F6`, `#98C4BA`), `overflow-x: clip`, single tombol `Keluar`, timezone dinamis entitas, ikon Lucide SVG pada `StatusChip`, skeleton shimmer `MetricCard`, grafik Recharts 2.15 + `EXP-1` di `AdminDashboardPage`, serta timeline `EXP-1`/`EXP-3` di drawer `AdminEmployeesPage`. `npm run lint` (`0`), `npm run typecheck` (`0`), `npm run build` (`0`), Vitest **`26/26` file / `125/125` tes** (termasuk perbaikan `g7-employee-leave-ess.test.tsx`).
 - **Browser E2E, Visual QA & Benchmark (`PASS BROWSER E2E` / `PERFORMANCE BENCHMARK`):** **`12/12` perjalanan `J1–J12` PASS** (`0` console/page/unexpected HTTP errors), **`16/16` Visual QA 4 viewport (`1440/1280/768/390` px, `18` PNG, `0` overflow)**, `EXPLAIN (ANALYZE, BUFFERS)` Q1–Q4 sub-ms (`0.036–0.583 ms`, `0` disk read).
 - **Laporan G15-B.4:** [G15_B4_CORE_HR_AUDIT_REPORT.md](G15_B4_CORE_HR_AUDIT_REPORT.md), [G15_B4_EMPLOYEE_LIFECYCLE_REPORT.md](G15_B4_EMPLOYEE_LIFECYCLE_REPORT.md), [G15_B4_ATTENDANCE_REPORT.md](G15_B4_ATTENDANCE_REPORT.md), [G15_B4_GPS_VALIDATION_REPORT.md](G15_B4_GPS_VALIDATION_REPORT.md), [G15_B4_SCHEDULING_REPORT.md](G15_B4_SCHEDULING_REPORT.md), [G15_B4_MULTI_COMPANY_SECURITY_REPORT.md](G15_B4_MULTI_COMPANY_SECURITY_REPORT.md), [G15_B4_CONCURRENCY_REPORT.md](G15_B4_CONCURRENCY_REPORT.md), [G15_B4_BROWSER_E2E_REPORT.md](G15_B4_BROWSER_E2E_REPORT.md), [G15_B4_DEFECT_REGISTER.md](G15_B4_DEFECT_REGISTER.md), [G15_B4_FINAL_ACCEPTANCE_REPORT.md](G15_B4_FINAL_ACCEPTANCE_REPORT.md).
+
+
+---
+
+## Milestone G15-B.5 — Payroll Expansion & Compensation (COMPLETE — Local Isolated Dev)
+
+**Status:** **G15-B.5 COMPLETE** *(local isolated dev, belum production-ready / belum dideploy; seluruh perhitungan statutory & bank batch CSV bersifat simulasi non-filing)*  
+**Baseline Sebelum G15-B.5:** Git `752f00d` (`v2.0-g15-b4-complete`, `31/31` migrasi, `64/64` RLS, `174/174` safe `SECURITY DEFINER`, `125/125` Vitest).
+
+### Ringkasan Penyelesaian (Batch 0–1 + Phase A–D)
+1. **Database Aditif (`0032` & `0033`):**
+   - `0032_g15b5_prorata_statutory_engine.sql`: Menambahkan `employee_tax_profiles`, `statutory_rule_sets` (`BPJS_ID_2024`, `CPF_SG_SIM_2025`), `pph21_ter_brackets` (125 tier PP 58/2023 TER A/B/C), `payroll_statutory_breakdowns` (immutable saat final), kolom tautan `post_lock_adjustment_queue.applied_payroll_period_id`, serta RPC `upsert_employee_tax_profile`, `calculate_employee_prorata`, `calculate_statutory_deductions`, `compute_payroll_period_statutory`, dan pembaruan kompatibel `finalize_payroll`.
+   - `0033_g15b5_offcycle_revision_bank_batch.sql`: Menambahkan `payroll_offcycle_runs`, `payroll_offcycle_items`, `payroll_revision_runs` (append-only + CHECK & RPC SoD `approved_by <> requested_by`), `payroll_revision_items`, `payroll_bank_batches` (`simulation_only = true`, append-only, SHA-256), serta RPC `generate_thr_offcycle_run`, `generate_final_settlement_run`, `finalize_offcycle_run`, `create_payroll_revision_run`, `approve_and_finalize_revision_run`, `generate_synthetic_bank_batch`.
+   - **Baseline Live DB Aktual:** **`33/33` migrasi**, **`73/73` tabel RLS aktif**, **`192/192` fungsi `SECURITY DEFINER` aman (`search_path = ''`)**, **`4/4` bucket Storage privat**, **`0` unvalidated constraints**, periode final Nov 2026 utuh (`PI-HQ` net `Rp28.250.000`, `PI-SG` `2` record SGD).
+2. **Frontend Payroll & Payslip PDF v2 (Prussian & Celadon):**
+   - Pembaruan `src/features/payroll/payrollService.ts`, `AdminPayrollPage.tsx`, `PayrollExpansionPanels.tsx`, `EmployeePayrollPage.tsx`, `payslipPdf.ts`, `src/types/domain.ts`, dan `src/lib/errors.ts`.
+   - Pembersihan penuh legacy (`#FECACA`/`#BBF7D0`/`#1C3829`, `"simulasi akademik"`, label statis `"(WITA)"` → timezone dinamis perusahaan aktif).
+3. **Bukti Terpisah 7 Gate:**
+   - `PASS STATIC`: `3/3` (`lint`, `typecheck`, `build` EXIT 0).
+   - `PASS MOCKED UNIT`: `129/129` (`27/27` file, termasuk `g15b5-payroll-expansion-ui.test.tsx`).
+   - `PASS LIVE DATABASE`: `25/25` SQL acceptance (`15/15` `0032` + `10/10` `0033` + backward-compat `g15b1`).
+   - `PASS AUTHENTICATED`: `22/22` HS256 JWT + `ANON_KEY` (`12/12` Batch 1 + `10/10` Phase A).
+   - `PASS CONCURRENCY`: `6/6` skenario 2-sesi PostgreSQL (`pg_locks`).
+   - `PASS BROWSER E2E & VISUAL QA`: `6/6` E2E + `12/12` Visual QA (`1440/1280/768/390px`, `0` horizontal overflow, `0` console/page/unexpected HTTP errors, `0` remote `supabase.co`).
+   - `PERFORMANCE BENCHMARK`: `4/4` `EXPLAIN (ANALYZE, BUFFERS)` sub-ms (`0.020–0.268 ms`, `0` disk read).
+4. **Defect Register:** `4/4` defect (`DEF-G15B5-01..04`) **CLOSED**; **`0` P0/P1/P2 terbuka**. Laporan lengkap tersedia di `docs/G15_B5_PAYROLL_EXPANSION_REPORT.md`, `docs/G15_B5_DEFECT_REGISTER.md`, dan `docs/G15_B5_FINAL_ACCEPTANCE_REPORT.md`.

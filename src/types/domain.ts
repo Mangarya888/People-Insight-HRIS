@@ -1192,3 +1192,221 @@ export interface GroupDashboardResponse {
     business_units: GroupDashboardFilterOption[];
   };
 }
+
+// ============================================================================
+// G15-B.5: Payroll Expansion & Compensation (0032 & 0033)
+// ============================================================================
+
+export type StatutoryCountryCode = 'ID' | 'SG';
+export type PtkpStatus = 'TK/0' | 'TK/1' | 'TK/2' | 'TK/3' | 'K/0' | 'K/1' | 'K/2' | 'K/3';
+export type TaxMethod = 'gross' | 'gross_up';
+export type SgResidencyStatus = 'citizen' | 'pr' | 'foreigner';
+export type TerCategory = 'A' | 'B' | 'C';
+export type OffcycleRunType = 'thr' | 'bonus' | 'final_settlement';
+export type OffcycleRunStatus = 'draft' | 'finalized';
+export type RevisionType = 'supplement' | 'reversal' | 'correction';
+export type RevisionRunStatus = 'draft' | 'finalized' | 'rejected';
+export type BankBatchSourceType = 'regular' | 'offcycle' | 'revision';
+
+export interface EmployeeTaxProfile {
+  id: string;
+  company_id: string;
+  employee_id: string;
+  country_code: StatutoryCountryCode;
+  ptkp_status: PtkpStatus;
+  tax_method: TaxMethod;
+  has_npwp: boolean;
+  bpjs_kesehatan_active: boolean;
+  bpjs_tk_active: boolean;
+  jkk_risk_rate: number;
+  sg_residency_status: SgResidencyStatus;
+  effective_from: string;
+  created_at?: string;
+  updated_at?: string;
+  employee?: {
+    id: string;
+    employee_code: string;
+    full_name: string;
+  } | null;
+}
+
+export interface PayrollStatutoryBreakdown {
+  id: string;
+  company_id: string;
+  period_id: string;
+  payroll_record_id: string;
+  employee_id: string;
+  prorata_factor: number;
+  active_contract_days: number;
+  total_period_days: number;
+  prorated_base_salary: number;
+  prorated_fixed_allowance: number;
+  attendance_locked_period_id: string | null;
+  post_lock_adjustments_applied: number;
+  country_code: StatutoryCountryCode;
+  ter_category: TerCategory | null;
+  tax_rate_pct: number;
+  pph21_amount: number;
+  bpjs_kes_employee: number;
+  bpjs_kes_employer: number;
+  bpjs_tk_jht_employee: number;
+  bpjs_tk_jht_employer: number;
+  bpjs_tk_jp_employee: number;
+  bpjs_tk_jp_employer: number;
+  bpjs_tk_jkk_employer: number;
+  bpjs_tk_jkm_employer: number;
+  sg_cpf_employee: number;
+  sg_cpf_employer: number;
+  total_employee_statutory: number;
+  total_employer_statutory: number;
+  calculation_snapshot?: Record<string, unknown>;
+}
+
+export interface ComputeStatutoryPeriodResult {
+  period_id: string;
+  company_id: string;
+  records_computed: number;
+  attendance_locked_period_id: string | null;
+  total_post_lock_adjustments_applied: number;
+  total_employee_statutory: number;
+  total_employer_statutory: number;
+}
+
+export interface PayrollOffcycleRun {
+  id: string;
+  company_id: string;
+  run_type: OffcycleRunType;
+  effective_date: string;
+  status: OffcycleRunStatus;
+  idempotency_key: string;
+  note: string | null;
+  total_gross: number;
+  total_tax: number;
+  total_net: number;
+  created_by: string;
+  finalized_by: string | null;
+  finalized_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PayrollOffcycleItem {
+  id: string;
+  company_id: string;
+  run_id: string;
+  employee_id: string;
+  offboarding_id: string | null;
+  employee_code_snapshot: string;
+  name_snapshot: string;
+  service_months: number;
+  prorata_ratio: number;
+  base_salary_basis: number;
+  severance_amount: number;
+  service_pay_amount: number;
+  unused_leave_payout: number;
+  gross_amount: number;
+  tax_amount: number;
+  net_amount: number;
+  calculation_snapshot?: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface OffcycleGenerateResult {
+  replayed: boolean;
+  run_id: string;
+  run_type: OffcycleRunType;
+  status: OffcycleRunStatus;
+  items_count?: number;
+  total_gross: number;
+  total_tax: number;
+  total_net: number;
+}
+
+export interface PayrollRevisionRun {
+  id: string;
+  company_id: string;
+  source_period_id: string;
+  revision_no: number;
+  revision_type: RevisionType;
+  reason: string;
+  status: RevisionRunStatus;
+  requested_by: string;
+  approved_by: string | null;
+  approved_at: string | null;
+  idempotency_key: string;
+  total_delta_gross: number;
+  total_delta_deduction: number;
+  total_delta_net: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PayrollRevisionItem {
+  id: string;
+  company_id: string;
+  revision_run_id: string;
+  source_record_id: string;
+  employee_id: string;
+  employee_code_snapshot: string;
+  name_snapshot: string;
+  delta_gross: number;
+  delta_deduction: number;
+  delta_net: number;
+  note: string | null;
+  created_at: string;
+}
+
+export interface RevisionGenerateResult {
+  replayed: boolean;
+  revision_run_id: string;
+  source_period_id?: string;
+  revision_no: number;
+  status: RevisionRunStatus;
+  items_count?: number;
+  total_delta_gross?: number;
+  total_delta_deduction?: number;
+  total_delta_net: number;
+}
+
+export interface PayrollBankBatch {
+  id: string;
+  company_id: string;
+  source_type: BankBatchSourceType;
+  source_id: string;
+  currency: string;
+  row_count: number;
+  total_transfer_amount: number;
+  csv_payload: string;
+  payload_sha256: string;
+  simulation_only: boolean;
+  idempotency_key: string;
+  generated_by: string;
+  created_at: string;
+}
+
+export interface BankBatchGenerateResult {
+  replayed: boolean;
+  batch_id: string;
+  source_type?: BankBatchSourceType;
+  source_id?: string;
+  currency?: string;
+  row_count: number;
+  total_transfer_amount: number;
+  payload_sha256: string;
+  simulation_only: boolean;
+  csv_payload: string;
+}
+
+export interface EmployeeOffboardingSummary {
+  id: string;
+  company_id: string;
+  employee_id: string;
+  effective_date: string;
+  reason: string;
+  status: string;
+  employee?: {
+    id: string;
+    employee_code: string;
+    full_name: string;
+  } | null;
+}

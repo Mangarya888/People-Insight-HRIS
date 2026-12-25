@@ -105,3 +105,24 @@ Total tabel `public` meningkat dari **`54` → `64`** (seluruhnya **`64/64` RLS 
 8. `public.attendance_reconciliation_batches` — Log batch rekonsiliasi idempoten dengan `CHECK (total_rows = accepted_rows + duplicate_rows + rejected_rows)`.
 9. `public.attendance_locked_periods` — Snapshot periode absensi terkunci (GiST anti-overlap + `snapshot_hash` SHA-256).
 10. `public.post_lock_adjustment_queue` — Antrean penyesuaian pasca-kunci terpisah agar periode terkunci & payroll finalized tetap immutable.
+
+
+---
+
+## Ekstensi Skema G15-B.5 — Payroll Expansion & Multi-Country Statutory (`0032` & `0033`)
+
+Total tabel `public` ber-RLS meningkat dari **64 → 73** (+9 tabel aditif, seluruhnya memiliki `company_id` atau scope global/company + composite FK + RLS aktif):
+
+| Tabel Baru | Migrasi | Kunci & Relasi Utama | Fungsi Bisnis |
+|---|---|---|---|
+| `employee_tax_profiles` | `0032` | `UNIQUE(employee_id)`, composite FK `(employee_id, company_id) → employees(id, company_id)` | Profil pajak & statutory sintetis per karyawan (`country_code` `'ID'|'SG'`, `ptkp_status`, `tax_method` `'gross'|'gross_up'`, flag BPJS, `jkk_risk_rate`, `sg_residency_status`). |
+| `statutory_rule_sets` | `0032` | `company_id` nullable (global default / company override), `UNIQUE(COALESCE(company_id,0), country_code, upper(rule_code), effective_from)` | Kumpulan tarif & plafon bertanggal efektif dalam `config jsonb` (`BPJS_ID_2024`, `CPF_SG_SIM_2025`, `is_simulation = true`). |
+| `pph21_ter_brackets` | `0032` | `ter_category IN ('A','B','C')`, `min_gross`, `max_gross`, `rate_pct`, `effective_from` | 125 tier bracket tarif PPh 21 TER PP 58/2023 berbasis data (TER A/B/C). |
+| `payroll_statutory_breakdowns` | `0032` | `UNIQUE(payroll_record_id)`, composite FK ke `payroll_records`, `payroll_periods`, `employees`, `attendance_locked_periods`; trigger `trg_psb_immutable_final` | Rincian 1-ke-1 prorata kontrak, tautan locked attendance & antrean pasca-kunci, PPh 21 TER, BPJS Kes/TK (`ID`), dan SG CPF Sim (`SG`), immutable setelah periode final. |
+| `payroll_offcycle_runs` | `0033` | `UNIQUE(id, company_id)`, `UNIQUE(company_id, idempotency_key)`, trigger `trg_offcycle_runs_immutable_final` | Header run payroll di luar siklus bulanan (`run_type IN ('thr','bonus','final_settlement')`, `status IN ('draft','finalized')`). |
+| `payroll_offcycle_items` | `0033` | `UNIQUE(run_id, employee_id)`, composite FK ke `payroll_offcycle_runs`, `employees`, `employee_offboardings`; trigger immutable saat final | Rincian per karyawan untuk THR (`service_months`, `prorata_ratio`) atau Final Settlement (`severance_amount`, `service_pay_amount`, `unused_leave_payout`, `gross`, `tax`, `net`). |
+| `payroll_revision_runs` | `0033` | `UNIQUE(source_period_id, revision_no)`, `UNIQUE(company_id, idempotency_key)`, `CHECK chk_revision_runs_sod (approved_by IS NULL OR approved_by <> requested_by)`, trigger immutable saat final | Run revisi terkontrol append-only pasca-finalisasi (`supplement`/`reversal`/`correction`) dengan penegakan SoD di level tabel & RPC. |
+| `payroll_revision_items` | `0033` | `UNIQUE(revision_run_id, employee_id)`, composite FK ke `payroll_revision_runs`, `payroll_records`, `employees`; trigger immutable saat final | Baris delta (`delta_gross`, `delta_deduction`, `delta_net = delta_gross - delta_deduction`) tanpa mengubah snapshot `payroll_records` asal. |
+| `payroll_bank_batches` | `0033` | `UNIQUE(company_id, idempotency_key)`, `CHECK (simulation_only = true)`, `CHECK (char_length(payload_sha256) = 64)`, trigger `trg_bank_batches_append_only` | Log append-only ekspor CSV transfer bank sintetis (`regular`/`offcycle`/`revision` berstatus final) lengkap dengan `csv_payload` dan checksum `SHA-256`. |
+
+*Catatan kolom tambahan pada tabel eksisting:* `post_lock_adjustment_queue` (`0031`) ditambah kolom audit `applied_payroll_period_id` (composite FK ke `payroll_periods(id, company_id)`) & `applied_at` untuk konsumsi teraudit saat kalkulasi statutory draft payroll.

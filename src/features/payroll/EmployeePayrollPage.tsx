@@ -1,35 +1,38 @@
 import * as React from 'react';
-import { Download, Eye, X } from 'lucide-react';
+import { Calculator, Download, Eye, ShieldCheck, X } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { PageHeader } from '@/components/common/PageHeader';
 import { StatusChip } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/features/auth/useAuth';
-import { getMyPayslips } from '@/features/payroll/payrollService';
+import * as payrollService from '@/features/payroll/payrollService';
 import {
   createPayslipPdfPreviewUrl,
   downloadPayslipPdf,
 } from '@/features/payroll/payslipPdf';
 import { formatCurrency, formatDateID } from '@/lib/format';
-import type { EmployeePayslip } from '@/types/domain';
+import type { EmployeePayslip, PayrollStatutoryBreakdown } from '@/types/domain';
 
 export function EmployeePayrollPage() {
   const { companies, activeCompanyId } = useAuth();
-  const activeCurrency =
-    (companies ?? []).find((c) => c.id === activeCompanyId)?.currency ?? 'IDR';
+  const activeCompany = (companies ?? []).find((c) => c.id === activeCompanyId) ?? null;
+  const activeCurrency = activeCompany?.currency ?? 'IDR';
+  const activeTimezone = activeCompany?.timezone ?? 'Asia/Makassar';
 
   const [loading, setLoading] = React.useState(true);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
   const [slips, setSlips] = React.useState<EmployeePayslip[]>([]);
   const [selected, setSelected] = React.useState<EmployeePayslip | null>(null);
+  const [breakdown, setBreakdown] = React.useState<PayrollStatutoryBreakdown | null>(null);
   const [previewUrl, setPreviewUrl] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     let active = true;
     async function load() {
       setLoading(true);
+      setErrorMsg(null);
       try {
-        const data = await getMyPayslips();
+        const data = await payrollService.getMyPayslips();
         if (active) {
           setSlips(data);
           setSelected(data[0] ?? null);
@@ -49,6 +52,31 @@ export function EmployeePayrollPage() {
   }, [activeCompanyId]);
 
   React.useEffect(() => {
+    let active = true;
+    async function loadBreakdown() {
+      if (!selected) {
+        setBreakdown(null);
+        return;
+      }
+      try {
+        const fn = payrollService.getMyStatutoryBreakdown;
+        if (typeof fn !== 'function') {
+          if (active) setBreakdown(null);
+          return;
+        }
+        const res = await fn(selected.id);
+        if (active) setBreakdown(res);
+      } catch {
+        if (active) setBreakdown(null);
+      }
+    }
+    void loadBreakdown();
+    return () => {
+      active = false;
+    };
+  }, [selected]);
+
+  React.useEffect(() => {
     return () => {
       if (previewUrl && typeof URL.revokeObjectURL === 'function') {
         URL.revokeObjectURL(previewUrl);
@@ -61,7 +89,19 @@ export function EmployeePayrollPage() {
     if (previewUrl && typeof URL.revokeObjectURL === 'function') {
       URL.revokeObjectURL(previewUrl);
     }
-    setPreviewUrl(createPayslipPdfPreviewUrl(selected, activeCurrency));
+    const url = breakdown
+      ? createPayslipPdfPreviewUrl(selected, activeCurrency, breakdown)
+      : createPayslipPdfPreviewUrl(selected, activeCurrency);
+    setPreviewUrl(url);
+  };
+
+  const handleDownload = () => {
+    if (!selected) return;
+    if (breakdown) {
+      downloadPayslipPdf(selected, activeCurrency, breakdown);
+    } else {
+      downloadPayslipPdf(selected, activeCurrency);
+    }
   };
 
   const handleClosePreview = () => {
@@ -76,7 +116,7 @@ export function EmployeePayrollPage() {
       <div className="space-y-5">
         <PageHeader
           title="Gaji & slip"
-          description={`Menampilkan slip gaji yang telah difinalisasi HR (Simulasi akademik · ${activeCurrency}).`}
+          description={`Menampilkan slip gaji final (${activeCurrency} · ${activeTimezone} · Simulasi non-filing).`}
           action={
             selected ? (
               <div className="flex flex-wrap gap-2">
@@ -84,7 +124,7 @@ export function EmployeePayrollPage() {
                   <Eye className="h-4 w-4" aria-hidden="true" />
                   Pratinjau PDF
                 </Button>
-                <Button onClick={() => downloadPayslipPdf(selected, activeCurrency)}>
+                <Button onClick={handleDownload}>
                   <Download className="h-4 w-4" aria-hidden="true" />
                   Unduh slip PDF
                 </Button>
@@ -96,7 +136,7 @@ export function EmployeePayrollPage() {
         {errorMsg ? (
           <div
             role="alert"
-            className="rounded-lg border border-[#FECACA] bg-[var(--danger-bg)] px-4 py-3 text-xs text-[var(--danger-text)]"
+            className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-4 py-3 text-xs text-[var(--danger-text)]"
           >
             {errorMsg}
           </div>
@@ -121,7 +161,7 @@ export function EmployeePayrollPage() {
                   key={s.id}
                   type="button"
                   onClick={() => setSelected(s)}
-                  className={`rounded-lg border px-3 py-1.5 text-xs font-medium ${
+                  className={`rounded-lg border px-3 py-1.5 text-xs font-medium tabular-nums ${
                     selected?.id === s.id
                       ? 'border-primary bg-accent text-foreground'
                       : 'border-border bg-card text-muted-foreground hover:text-foreground'
@@ -147,7 +187,7 @@ export function EmployeePayrollPage() {
                       {selected.department_name_snapshot}
                     </p>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <StatusChip label="Final" tone="info" />
                     <StatusChip
                       label={
@@ -201,7 +241,7 @@ export function EmployeePayrollPage() {
                     </dd>
                   </div>
                   <div className="flex justify-between gap-4 text-[var(--danger-text)]">
-                    <dt>Potongan simulasi</dt>
+                    <dt>Total potongan</dt>
                     <dd className="tabular-nums">
                       -{formatCurrency(selected.deduction, activeCurrency)}
                     </dd>
@@ -213,6 +253,83 @@ export function EmployeePayrollPage() {
                     </dd>
                   </div>
                 </dl>
+
+                {breakdown ? (
+                  <div className="rounded-lg border border-[var(--info-border)] bg-[var(--info-bg)]/50 p-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 text-xs font-semibold text-[var(--info-text)]">
+                        <Calculator className="h-4 w-4" aria-hidden="true" />
+                        <span>
+                          Rincian Prorata &amp; Statutory Simulasi (
+                          {breakdown.country_code === 'SG' ? 'SG Statutory Sim' : 'PPh 21 TER & BPJS'}
+                          )
+                        </span>
+                      </div>
+                      <span className="text-xs font-medium text-muted-foreground tabular-nums">
+                        Prorata: {breakdown.active_contract_days}/{breakdown.total_period_days} hr (
+                        {(Number(breakdown.prorata_factor) * 100).toFixed(1)}%)
+                      </span>
+                    </div>
+
+                    <dl className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
+                      {breakdown.country_code === 'SG' ? (
+                        <>
+                          <div className="flex justify-between gap-3 rounded-md bg-card px-3 py-2 border border-border">
+                            <dt className="text-muted-foreground">SG Statutory Sim (CPF Karyawan)</dt>
+                            <dd className="font-medium tabular-nums text-[var(--danger-text)]">
+                              -{formatCurrency(breakdown.sg_cpf_employee, activeCurrency)}
+                            </dd>
+                          </div>
+                          <div className="flex justify-between gap-3 rounded-md bg-card px-3 py-2 border border-border">
+                            <dt className="text-muted-foreground">SG Statutory Sim (CPF Perusahaan)</dt>
+                            <dd className="font-medium tabular-nums text-foreground">
+                              {formatCurrency(breakdown.sg_cpf_employer, activeCurrency)}
+                            </dd>
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          <div className="flex justify-between gap-3 rounded-md bg-card px-3 py-2 border border-border">
+                            <dt className="text-muted-foreground">
+                              PPh 21 TER {breakdown.ter_category ?? 'A'} (
+                              {Number(breakdown.tax_rate_pct).toFixed(2)}%)
+                            </dt>
+                            <dd className="font-medium tabular-nums text-[var(--danger-text)]">
+                              -{formatCurrency(breakdown.pph21_amount, activeCurrency)}
+                            </dd>
+                          </div>
+                          <div className="flex justify-between gap-3 rounded-md bg-card px-3 py-2 border border-border">
+                            <dt className="text-muted-foreground">BPJS Kesehatan (Karyawan)</dt>
+                            <dd className="font-medium tabular-nums text-[var(--danger-text)]">
+                              -{formatCurrency(breakdown.bpjs_kes_employee, activeCurrency)}
+                            </dd>
+                          </div>
+                          <div className="flex justify-between gap-3 rounded-md bg-card px-3 py-2 border border-border">
+                            <dt className="text-muted-foreground">BPJS TK JHT + JP (Karyawan)</dt>
+                            <dd className="font-medium tabular-nums text-[var(--danger-text)]">
+                              -
+                              {formatCurrency(
+                                breakdown.bpjs_tk_jht_employee + breakdown.bpjs_tk_jp_employee,
+                                activeCurrency,
+                              )}
+                            </dd>
+                          </div>
+                          <div className="flex justify-between gap-3 rounded-md bg-card px-3 py-2 border border-border">
+                            <dt className="text-muted-foreground">Kontribusi Perusahaan (Informatif)</dt>
+                            <dd className="font-medium tabular-nums text-foreground">
+                              {formatCurrency(breakdown.total_employer_statutory, activeCurrency)}
+                            </dd>
+                          </div>
+                        </>
+                      )}
+                    </dl>
+
+                    <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                      <ShieldCheck className="h-3.5 w-3.5 text-primary shrink-0" aria-hidden="true" />
+                      SIMULASI — BUKAN DOKUMEN PAJAK/BANK RIIL.
+                    </p>
+                  </div>
+                ) : null}
               </section>
             ) : null}
           </div>
@@ -231,10 +348,7 @@ export function EmployeePayrollPage() {
                   Pratinjau Slip Gaji · {selected.period_start.slice(0, 7)} ({activeCurrency})
                 </h2>
                 <div className="flex items-center gap-2">
-                  <Button
-                    size="sm"
-                    onClick={() => downloadPayslipPdf(selected, activeCurrency)}
-                  >
+                  <Button size="sm" onClick={handleDownload}>
                     <Download className="h-3.5 w-3.5" aria-hidden="true" />
                     Unduh PDF
                   </Button>
