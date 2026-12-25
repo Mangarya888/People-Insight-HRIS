@@ -244,13 +244,20 @@ describe('HRIS 2.0 G8 Task 08C — Overtime Management & Payroll Integration', (
   });
 
   it('surfaces OVERTIME_OVERLAP error cleanly in EmployeeOvertimePage and blocks employee from /admin/overtime', async () => {
-    mockFrom.mockImplementation(() => ({
-      select: () => ({
-        order: () => ({
-          order: () => Promise.resolve({ data: [], error: null }),
-        }),
-      }),
-    }));
+    mockFrom.mockImplementation(() => {
+      const chain = {
+        select: () => chain,
+        eq: () => chain,
+        order: () => chain,
+        range: () => chain,
+        limit: () => chain,
+        then: (
+          onFulfilled?: (v: { data: unknown[]; error: null; count: number }) => unknown,
+          onRejected?: (e: unknown) => unknown,
+        ) => Promise.resolve({ data: [], error: null, count: 0 }).then(onFulfilled, onRejected),
+      };
+      return chain;
+    });
     mockRpc.mockImplementation((fnName: string) => {
       if (fnName === 'get_manager_overtime_requests') {
         return Promise.resolve({ data: [], error: null });

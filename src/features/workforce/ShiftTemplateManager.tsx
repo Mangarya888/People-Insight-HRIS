@@ -3,11 +3,13 @@ import { CalendarPlus, Plus, X } from 'lucide-react';
 import { StatusChip } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useAuth } from '@/features/auth/useAuth';
 import { generateScheduleSchema, shiftTemplateSchema } from '@/features/workforce/workforceSchemas';
 import {
   generateSchedulesFromTemplate,
   upsertShiftTemplate,
 } from '@/features/workforce/workforceService';
+import { getTodayInTimezoneISO } from '@/lib/geo';
 import type { Department, Employee, Shift, ShiftTemplate } from '@/types/domain';
 
 interface ShiftTemplateManagerProps {
@@ -27,6 +29,9 @@ export function ShiftTemplateManager({
   loading,
   onRefresh,
 }: ShiftTemplateManagerProps) {
+  const { companies, activeCompanyId } = useAuth();
+  const activeCompany = (companies ?? []).find((c) => c.id === activeCompanyId) ?? null;
+  const activeTimezone = activeCompany?.timezone ?? 'Asia/Makassar';
   const activeShifts = React.useMemo(() => shifts.filter((s) => s.is_active), [shifts]);
   const activeEmployees = React.useMemo(() => employees.filter((e) => e.status === 'active'), [employees]);
 
@@ -146,7 +151,7 @@ export function ShiftTemplateManager({
   };
 
   const openGenerate = (tpl: ShiftTemplate) => {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = getTodayInTimezoneISO(activeTimezone);
     setGenTemplate(tpl);
     setTargetMode('employee');
     setTargetEmployeeId(activeEmployees[0]?.id ?? '');

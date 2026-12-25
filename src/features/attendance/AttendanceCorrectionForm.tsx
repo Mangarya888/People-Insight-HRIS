@@ -2,6 +2,7 @@ import * as React from 'react';
 import { TimePicker24h } from '@/components/common/TimePicker24h';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useAuth } from '@/features/auth/useAuth';
 import { validateDocumentFile } from '@/features/ess/essSchemas';
 import {
   attendanceCorrectionSchema,
@@ -34,6 +35,9 @@ export function AttendanceCorrectionForm({
   submitting,
   onSubmit,
 }: AttendanceCorrectionFormProps) {
+  const { companies, activeCompanyId } = useAuth();
+  const activeCompany = (companies ?? []).find((c) => c.id === activeCompanyId) ?? null;
+  const activeTimezone = activeCompany?.timezone ?? 'Asia/Makassar';
   const todayWita = getTodayWitaISO();
   const [workDate, setWorkDate] = React.useState(initialWorkDate ?? todayWita);
   const [correctionType, setCorrectionType] = React.useState<CorrectionType>(initialType);
@@ -84,6 +88,7 @@ export function AttendanceCorrectionForm({
       checkInTime: parsed.data.check_in_time,
       checkOutTime: parsed.data.check_out_time,
       isOvernightCheckout: parsed.data.is_overnight_checkout,
+      timeZone: activeTimezone,
     });
 
     try {
@@ -105,7 +110,7 @@ export function AttendanceCorrectionForm({
       {errorMsg ? (
         <div
           role="alert"
-          className="rounded-lg border border-[#FECACA] bg-[var(--danger-bg)] px-3 py-2 text-xs text-[var(--danger-text)]"
+          className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3 py-2 text-xs text-[var(--danger-text)]"
         >
           {errorMsg}
         </div>
@@ -114,7 +119,7 @@ export function AttendanceCorrectionForm({
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="space-y-1">
           <label htmlFor="corr-date" className="text-xs font-medium text-foreground">
-            Tanggal Absensi (WITA) *
+            Tanggal Absensi ({activeTimezone}) *
           </label>
           <Input
             id="corr-date"
@@ -148,7 +153,7 @@ export function AttendanceCorrectionForm({
         {needsCheckIn ? (
           <TimePicker24h
             id="corr-in-time"
-            label="Jam Masuk Usulan (WITA) *"
+            label={`Jam Masuk Usulan (${activeTimezone}) *`}
             value={checkInTime}
             onChange={setCheckInTime}
           />
@@ -156,7 +161,7 @@ export function AttendanceCorrectionForm({
         {needsCheckOut ? (
           <TimePicker24h
             id="corr-out-time"
-            label="Jam Pulang Usulan (WITA) *"
+            label={`Jam Pulang Usulan (${activeTimezone}) *`}
             value={checkOutTime}
             onChange={setCheckOutTime}
           />

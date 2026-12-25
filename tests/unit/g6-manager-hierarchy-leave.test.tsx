@@ -15,11 +15,18 @@ vi.mock('@/lib/supabase', () => ({
   isSupabaseConfigured: true,
   supabase: {
     rpc: (...args: unknown[]) => mockRpc(...args),
-    from: () => ({
-      select: () => ({
-        order: () => Promise.resolve({ data: [], error: null }),
-      }),
-    }),
+    from: () => {
+      const chain: Record<string, unknown> = {};
+      chain.select = () => chain;
+      chain.eq = () => chain;
+      chain.order = () => chain;
+      chain.range = () => chain;
+      chain.limit = () => chain;
+      chain.maybeSingle = () => Promise.resolve({ data: null, error: null });
+      chain.then = (resolve: (val: { data: unknown[]; count: number; error: null }) => unknown) =>
+        Promise.resolve({ data: [], count: 0, error: null }).then(resolve);
+      return chain;
+    },
     auth: {
       getSession: () => Promise.resolve({ data: { session: null }, error: null }),
       getUser: () => Promise.resolve({ data: { user: { id: 'user-1' } }, error: null }),

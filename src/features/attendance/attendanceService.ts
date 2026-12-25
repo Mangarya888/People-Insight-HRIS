@@ -46,12 +46,17 @@ export async function adminSetOffice(input: {
   return data as OfficeLocation;
 }
 
-export async function getMyTodayApprovedLeave(): Promise<LeaveRequest | null> {
+export async function getMyTodayApprovedLeave(
+  employeeId: string | null | undefined,
+): Promise<LeaveRequest | null> {
+  const normalizedId = typeof employeeId === 'string' ? employeeId.trim() : '';
+  if (!normalizedId) return null;
   const client = requireClient();
   const today = getTodayWitaISO();
   const { data, error } = await client
     .from('leave_requests')
     .select('*')
+    .eq('employee_id', normalizedId)
     .eq('status', 'approved')
     .lte('start_date', today)
     .gte('end_date', today)
@@ -62,7 +67,11 @@ export async function getMyTodayApprovedLeave(): Promise<LeaveRequest | null> {
   return (data as LeaveRequest | null) ?? null;
 }
 
-export async function getMyTodayAttendance(): Promise<AttendanceRecord | null> {
+export async function getMyTodayAttendance(
+  employeeId: string | null | undefined,
+): Promise<AttendanceRecord | null> {
+  const normalizedId = typeof employeeId === 'string' ? employeeId.trim() : '';
+  if (!normalizedId) return null;
   const client = requireClient();
   const today = getTodayWitaISO();
   const prevDate = new Date(Date.parse(`${today}T00:00:00Z`) - 86_400_000)
@@ -73,6 +82,7 @@ export async function getMyTodayAttendance(): Promise<AttendanceRecord | null> {
   const { data: openData, error: openErr } = await client
     .from('attendances')
     .select('*')
+    .eq('employee_id', normalizedId)
     .is('check_out_at', null)
     .gte('work_date', prevDate)
     .order('work_date', { ascending: false })
@@ -85,6 +95,7 @@ export async function getMyTodayAttendance(): Promise<AttendanceRecord | null> {
   const { data, error } = await client
     .from('attendances')
     .select('*')
+    .eq('employee_id', normalizedId)
     .eq('work_date', today)
     .maybeSingle();
 
@@ -92,11 +103,16 @@ export async function getMyTodayAttendance(): Promise<AttendanceRecord | null> {
   return (data as AttendanceRecord | null) ?? null;
 }
 
-export async function listMyAttendances(): Promise<AttendanceRecord[]> {
+export async function listMyAttendances(
+  employeeId: string | null | undefined,
+): Promise<AttendanceRecord[]> {
+  const normalizedId = typeof employeeId === 'string' ? employeeId.trim() : '';
+  if (!normalizedId) return [];
   const client = requireClient();
   const { data, error } = await client
     .from('attendances')
     .select('*')
+    .eq('employee_id', normalizedId)
     .order('work_date', { ascending: false })
     .limit(60);
 

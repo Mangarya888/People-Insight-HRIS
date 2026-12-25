@@ -8,6 +8,28 @@ import type {
   SessionContext,
 } from '@/types/domain';
 
+function isTransientNetworkError(err: unknown): boolean {
+  if (!err) return false;
+  if (typeof TypeError !== 'undefined' && err instanceof TypeError) {
+    return true;
+  }
+  const rec = err as { message?: unknown; details?: unknown; code?: unknown };
+  const msg = [rec.message, rec.details, rec.code]
+    .filter((part) => typeof part === 'string')
+    .join(' ');
+  if (!msg) return false;
+  if (
+    /jwt|pgrst301|forbidden|unauthorized|unauthenticated|account_inactive|invalid_profile|auth_required/i.test(
+      msg,
+    )
+  ) {
+    return false;
+  }
+  return /failed to fetch|network|fetch failed|load failed|timeout|timed out|abort|econnrefused|econnreset|502|503|504|bad gateway|service unavailable|gateway timeout/i.test(
+    msg,
+  );
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = React.useState(true);
   const [permissionsLoading, setPermissionsLoading] = React.useState(false);
@@ -19,6 +41,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [companySwitchNonce, setCompanySwitchNonce] = React.useState(0);
   const [switchingCompany, setSwitchingCompany] = React.useState(false);
   const switchSeqRef = React.useRef(0);
+  const contextRef = React.useRef<SessionContext | null>(null);
+  const inFlightContextRef = React.useRef<Promise<SessionContext | null> | null>(null);
+  const signInCycleRef = React.useRef<{
+    resolved: boolean;
+    context: SessionContext | null;
+  } | null>(null);
   const [authNotice, setAuthNotice] = React.useState<string | null>(null);
 
   const fetchCompaniesSafe = React.useCallback(async () => {
@@ -71,43 +99,117 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const loadSessionContext = React.useCallback(async () => {
-    if (!supabase || !isSupabaseConfigured) {
-      setContext(null);
-      setLoading(false);
-      return null;
-    }
+  const loadSessionContext = React.useCallback(
+    async (options?: { force?: boolean }): Promise<SessionContext | null> => {
+      const client = supabase;
+      if (!client || !isSupabaseConfigured) {
+        contextRef.current = null;
+        setContext(null);
+        setLoading(false);
+        return null;
+      }
 
-    const { data: sessionData, error: sessionErr } = await supabase.auth.getSession();
-    if (sessionErr || !sessionData.session) {
-      setContext(null);
-      setLoading(false);
-      return null;
-    }
+      if (!options?.force && inFlightContextRef.current) {
+        return inFlightContextRef.current;
+      }
 
-    const { data: ctx, error: ctxErr } = await supabase.rpc('get_my_session_context');
-    if (ctxErr || !ctx) {
-      await supabase.auth.signOut();
-      setContext(null);
-      setAuthNotice('Profil akun belum tertaut atau sesi tidak valid. Hubungi pengelola akun.');
-      setLoading(false);
-      return null;
-    }
+      const run = (async (): Promise<SessionContext | null> => {
+        try {
+          const { data: sessionData, error: sessionErr } = await client.auth.getSession();
+          if (sessionErr) {
+            if (isTransientNetworkError(sessionErr) && contextRef.current) {
+              setLoading(false);
+              return contextRef.current;
+            }
+            contextRef.current = null;
+            setContext(null);
+            setLoading(false);
+            return null;
+          }
+          if (!sessionData.session) {
+            contextRef.current = null;
+            setContext(null);
+            setLoading(false);
+            return null;
+          }
+        } catch (err) {
+          if (isTransientNetworkError(err) && contextRef.current) {
+            setLoading(false);
+            return contextRef.current;
+          }
+          contextRef.current = null;
+          setContext(null);
+          setLoading(false);
+          return null;
+        }
 
-    const parsed = ctx as SessionContext;
-    if (parsed.role === 'employee' && parsed.employee_status === 'inactive') {
-      await supabase.auth.signOut();
-      setContext(null);
-      setAuthNotice('Akun Anda tidak aktif. Hubungi pengelola akun.');
-      setLoading(false);
-      return null;
-    }
+        let ctx: unknown = null;
+        let ctxErr: unknown = null;
+        try {
+          const res = await client.rpc('get_my_session_context');
+          ctx = res.data;
+          ctxErr = res.error;
+        } catch (err) {
+          ctxErr = err;
+        }
 
-    setContext(parsed);
-    await Promise.all([fetchPermissionsSafe(), fetchCompaniesSafe()]);
-    setLoading(false);
-    return parsed;
-  }, [fetchPermissionsSafe, fetchCompaniesSafe]);
+        if (ctxErr && isTransientNetworkError(ctxErr)) {
+          setLoading(false);
+          if (contextRef.current) {
+            return contextRef.current;
+          }
+          setAuthNotice('Gangguan jaringan saat memuat sesi. Periksa koneksi lalu coba lagi.');
+          return null;
+        }
+
+        if (ctxErr || !ctx) {
+          await client.auth.signOut();
+          contextRef.current = null;
+          if (signInCycleRef.current) {
+            signInCycleRef.current = { resolved: true, context: null };
+          }
+          setContext(null);
+          setAuthNotice(
+            'Profil akun belum tertaut atau sesi tidak valid. Hubungi pengelola akun.',
+          );
+          setLoading(false);
+          return null;
+        }
+
+        const parsed = ctx as SessionContext;
+        if (parsed.role === 'employee' && parsed.employee_status === 'inactive') {
+          await client.auth.signOut();
+          contextRef.current = null;
+          if (signInCycleRef.current) {
+            signInCycleRef.current = { resolved: true, context: null };
+          }
+          setContext(null);
+          setAuthNotice('Akun Anda tidak aktif. Hubungi pengelola akun.');
+          setLoading(false);
+          return null;
+        }
+
+        contextRef.current = parsed;
+        if (signInCycleRef.current) {
+          signInCycleRef.current = { resolved: true, context: parsed };
+        }
+        setContext(parsed);
+        await Promise.all([fetchPermissionsSafe(), fetchCompaniesSafe()]);
+        setLoading(false);
+        return parsed;
+      })();
+
+      inFlightContextRef.current = run;
+      try {
+        return await run;
+      } finally {
+        if (inFlightContextRef.current === run) {
+          inFlightContextRef.current = null;
+        }
+      }
+    },
+    [fetchPermissionsSafe, fetchCompaniesSafe],
+  );
 
   React.useEffect(() => {
     let mounted = true;
@@ -118,6 +220,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const { data: subscription } = supabase.auth.onAuthStateChange((event) => {
       if (!mounted) return;
       if (event === 'SIGNED_OUT') {
+        contextRef.current = null;
         setContext(null);
         setPermissions(null);
         setPermissionsError(null);
@@ -147,25 +250,35 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       setAuthNotice(null);
-      const { error } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
-        password,
-      });
+      signInCycleRef.current = { resolved: false, context: null };
+      try {
+        const { error } = await supabase.auth.signInWithPassword({
+          email: email.trim(),
+          password,
+        });
 
-      if (error) {
-        // Generic error without leaking whether email exists (AUTH-01)
-        return { ok: false, error: 'Email atau kata sandi tidak valid.' };
+        if (error) {
+          // Generic error without leaking whether email exists (AUTH-01)
+          return { ok: false, error: 'Email atau kata sandi tidak valid.' };
+        }
+
+        const loaded = inFlightContextRef.current
+          ? await inFlightContextRef.current
+          : signInCycleRef.current?.resolved
+            ? signInCycleRef.current.context
+            : await loadSessionContext();
+
+        if (!loaded) {
+          return {
+            ok: false,
+            error: 'Akun Anda tidak aktif atau belum tertaut ke profil yang valid.',
+          };
+        }
+
+        return { ok: true, role: loaded.role };
+      } finally {
+        signInCycleRef.current = null;
       }
-
-      const loaded = await loadSessionContext();
-      if (!loaded) {
-        return {
-          ok: false,
-          error: 'Akun Anda tidak aktif atau belum tertaut ke profil yang valid.',
-        };
-      }
-
-      return { ok: true, role: loaded.role };
     },
     [loadSessionContext],
   );
@@ -174,6 +287,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (supabase) {
       await supabase.auth.signOut();
     }
+    contextRef.current = null;
     setContext(null);
     setPermissions(null);
     setPermissionsError(null);
@@ -223,7 +337,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const refreshContext = React.useCallback(async () => {
-    await loadSessionContext();
+    await loadSessionContext({ force: true });
   }, [loadSessionContext]);
 
   const refreshPermissions = React.useCallback(async () => {

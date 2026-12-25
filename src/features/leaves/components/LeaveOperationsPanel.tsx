@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useAuth } from '@/features/auth/useAuth';
 import {
   balanceAdjustmentSchema,
   reverseDeductionSchema,
@@ -17,6 +18,7 @@ import {
   type ExpiryRunResult,
 } from '@/features/leaves/leaveOperationsService';
 import { formatDateID } from '@/lib/format';
+import { getTodayInTimezoneISO } from '@/lib/geo';
 import type {
   Employee,
   LeaveBalanceLedgerEntry,
@@ -37,24 +39,29 @@ export function LeaveOperationsPanel({
   leaveTypes,
   policies,
 }: LeaveOperationsPanelProps) {
+  const { companies, activeCompanyId } = useAuth();
+  const activeCompany = (companies ?? []).find((c) => c.id === activeCompanyId) ?? null;
+  const activeTimezone = activeCompany?.timezone ?? 'Asia/Makassar';
+  const todayLocal = getTodayInTimezoneISO(activeTimezone);
+
   const [submitting, setSubmitting] = React.useState(false);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
   const [successMsg, setSuccessMsg] = React.useState<string | null>(null);
 
   // Accrual state
-  const [accrualMonth, setAccrualMonth] = React.useState(new Date().toISOString().slice(0, 7));
+  const [accrualMonth, setAccrualMonth] = React.useState(() => todayLocal.slice(0, 7));
   const [accrualPolicyId, setAccrualPolicyId] = React.useState('');
   const [confirmAccrual, setConfirmAccrual] = React.useState(false);
   const [accrualResult, setAccrualResult] = React.useState<AccrualRunResult | null>(null);
 
   // Carry-Forward & Expiry state
-  const currentYear = new Date().getFullYear();
+  const currentYear = Number(todayLocal.slice(0, 4)) || new Date().getFullYear();
   const [fromYear, setFromYear] = React.useState(String(currentYear - 1));
   const [cfLeaveTypeId, setCfLeaveTypeId] = React.useState('');
   const [confirmCf, setConfirmCf] = React.useState(false);
   const [cfResult, setCfResult] = React.useState<CarryForwardRunResult | null>(null);
 
-  const [expiryAsOf, setExpiryAsOf] = React.useState(new Date().toISOString().slice(0, 10));
+  const [expiryAsOf, setExpiryAsOf] = React.useState(() => todayLocal);
   const [confirmExpiry, setConfirmExpiry] = React.useState(false);
   const [expiryResult, setExpiryResult] = React.useState<ExpiryRunResult | null>(null);
 
@@ -65,7 +72,7 @@ export function LeaveOperationsPanel({
   );
   const [adjType, setAdjType] = React.useState<'opening_balance' | 'hr_adjustment'>('opening_balance');
   const [adjDelta, setAdjDelta] = React.useState('');
-  const [adjDate, setAdjDate] = React.useState(new Date().toISOString().slice(0, 10));
+  const [adjDate, setAdjDate] = React.useState(() => todayLocal);
   const [adjExpires, setAdjExpires] = React.useState('');
   const [adjNote, setAdjNote] = React.useState('');
 

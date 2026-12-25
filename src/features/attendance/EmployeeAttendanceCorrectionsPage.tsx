@@ -16,6 +16,7 @@ import {
   managerReviewAttendanceCorrection,
   resubmitAttendanceCorrectionRequest,
 } from '@/features/attendance/attendanceCorrectionService';
+import { useAuth } from '@/features/auth/useAuth';
 import { getLeaveDisplayStatus } from '@/features/leaves/leaveService';
 import { formatDateID } from '@/lib/format';
 import { formatTimeWita } from '@/lib/geo';
@@ -35,6 +36,8 @@ const TYPE_LABEL: Record<CorrectionType, string> = {
 };
 
 export function EmployeeAttendanceCorrectionsPage() {
+  const { context } = useAuth();
+  const employeeId = context?.employee_id ?? null;
   const [tab, setTab] = React.useState<'apply' | 'history' | 'team'>('apply');
   const [requests, setRequests] = React.useState<AttendanceCorrectionRequest[]>([]);
   const [teamRequests, setTeamRequests] = React.useState<ManagerAttendanceCorrection[]>([]);
@@ -59,7 +62,7 @@ export function EmployeeAttendanceCorrectionsPage() {
     setLoading(true);
     try {
       const [myData, teamData] = await Promise.all([
-        listMyAttendanceCorrections(),
+        listMyAttendanceCorrections(employeeId),
         getManagerAttendanceCorrections().catch(() => [] as ManagerAttendanceCorrection[]),
       ]);
       setRequests(myData);
@@ -69,7 +72,7 @@ export function EmployeeAttendanceCorrectionsPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [employeeId]);
 
   React.useEffect(() => {
     void loadAll();

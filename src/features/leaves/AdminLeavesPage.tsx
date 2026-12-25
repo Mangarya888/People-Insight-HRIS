@@ -2,6 +2,7 @@ import * as React from 'react';
 import { Link } from 'react-router-dom';
 import { CalendarDays, ExternalLink, X } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
+import { AdminPaginationFooter } from '@/components/common/AdminPaginationFooter';
 import { PageHeader } from '@/components/common/PageHeader';
 import { RealtimeLiveBadge } from '@/components/common/RealtimeLiveBadge';
 import { StatusChip } from '@/components/common/StatusChip';
@@ -21,6 +22,12 @@ import { usePermission } from '@/features/rbac/usePermission';
 import { useCompanyRealtimeSync } from '@/hooks/useCompanyRealtimeSync';
 import { mapFriendlyError } from '@/lib/friendlyErrors';
 import { formatDateID } from '@/lib/format';
+import {
+  DEFAULT_ADMIN_PAGE_SIZE,
+  getPaginationMeta,
+  mergeUniqueById,
+  type PaginationMeta,
+} from '@/lib/pagination';
 import type { LeaveApprovalLog, LeaveRequest, LeaveType } from '@/types/domain';
 
 const LEAVE_TYPE_LABEL: Record<LeaveType, string> = {
@@ -49,6 +56,13 @@ export function AdminLeavesPage() {
   const [submitting, setSubmitting] = React.useState(false);
   const [toastMsg, setToastMsg] = React.useState<string | null>(null);
   const [confirmEscalate, setConfirmEscalate] = React.useState(false);
+  const [pageMeta, setPageMeta] = React.useState<PaginationMeta>({
+    totalCount: 0,
+    page: 1,
+    pageSize: DEFAULT_ADMIN_PAGE_SIZE,
+    hasMore: false,
+  });
+  const [loadingMore, setLoadingMore] = React.useState(false);
 
   const loadLeaves = React.useCallback(async (silent = false) => {
     if (!silent) {
@@ -58,6 +72,7 @@ export function AdminLeavesPage() {
     try {
       const data = await listAdminLeaves();
       setLeaves(data);
+      setPageMeta(getPaginationMeta(data));
     } catch (err) {
       if (!silent) {
         setErrorMsg(mapFriendlyError(err, 'Gagal memuat pengajuan izin.'));
@@ -68,6 +83,23 @@ export function AdminLeavesPage() {
       }
     }
   }, []);
+
+  const handleLoadMore = React.useCallback(async () => {
+    if (loadingMore || !pageMeta.hasMore) return;
+    setLoadingMore(true);
+    try {
+      const nextRows = await listAdminLeaves({
+        page: pageMeta.page + 1,
+        pageSize: pageMeta.pageSize,
+      });
+      setLeaves((prev) => mergeUniqueById(prev, nextRows));
+      setPageMeta(getPaginationMeta(nextRows));
+    } catch (err) {
+      setErrorMsg(mapFriendlyError(err, 'Gagal memuat halaman pengajuan berikutnya.'));
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [loadingMore, pageMeta]);
 
   React.useEffect(() => {
     void loadLeaves();
@@ -362,6 +394,17 @@ export function AdminLeavesPage() {
                   )}
                 </tbody>
               </table>
+            </div>
+            <div className="border-t border-border p-3">
+              <AdminPaginationFooter
+                loadedCount={leaves.length}
+                totalCount={pageMeta.totalCount}
+                hasMore={pageMeta.hasMore}
+                loadingMore={loadingMore}
+                onLoadMore={() => void handleLoadMore()}
+                itemLabel="pengajuan izin & cuti"
+                pageSize={pageMeta.pageSize}
+              />
             </div>
           </div>
         )}

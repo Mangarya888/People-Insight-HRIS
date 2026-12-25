@@ -122,23 +122,30 @@ function setupMockSupabase() {
 
     if (table === 'employees') {
       let filtered = [...rlsState.visibleRows];
-      const builder = {
-        select: (cols: string) => {
-          rlsState.lastSelect = cols;
-          return builder;
-        },
-        eq: (column: string, value: string) => {
-          rlsState.eqCalls.push({ column, value });
-          if (column === 'company_id') {
-            filtered = filtered.filter((row) => row.company_id === value);
-          }
-          return builder;
-        },
-        order: async () => ({
-          data: filtered.sort((a, b) => a.employee_code.localeCompare(b.employee_code)),
-          error: null,
-        }),
+      const builder: Record<string, unknown> = {};
+      builder.select = (cols: string) => {
+        rlsState.lastSelect = cols;
+        return builder;
       };
+      builder.eq = (column: string, value: string) => {
+        rlsState.eqCalls.push({ column, value });
+        if (column === 'company_id') {
+          filtered = filtered.filter((row) => row.company_id === value);
+        }
+        return builder;
+      };
+      builder.order = () => {
+        filtered = [...filtered].sort((a, b) => a.employee_code.localeCompare(b.employee_code));
+        return builder;
+      };
+      builder.range = (from: number, to: number) => {
+        filtered = filtered.slice(from, to + 1);
+        return builder;
+      };
+      builder.then = (
+        resolve: (val: { data: unknown[]; count: number; error: null }) => unknown,
+      ) =>
+        Promise.resolve({ data: filtered, count: filtered.length, error: null }).then(resolve);
       return builder;
     }
 

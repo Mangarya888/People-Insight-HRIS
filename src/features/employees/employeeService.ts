@@ -1,4 +1,9 @@
 import { mapServerError } from '@/lib/errors';
+import {
+  attachPaginationMeta,
+  resolvePageRange,
+  type AdminListPaginationOptions,
+} from '@/lib/pagination';
 import { supabase } from '@/lib/supabase';
 import type {
   Department,
@@ -25,23 +30,42 @@ export async function listDepartments(): Promise<Department[]> {
   return (data ?? []) as Department[];
 }
 
-export async function listEmployees(companyId?: string | null): Promise<Employee[]> {
+export interface EmployeeAdminListOptions extends AdminListPaginationOptions {
+  status?: 'active' | 'inactive';
+  departmentId?: string;
+}
+
+export async function listEmployees(
+  companyId?: string | null,
+  options?: EmployeeAdminListOptions,
+): Promise<Employee[]> {
   const client = requireClient();
+  const { page, pageSize, from, to } = resolvePageRange(options);
   let query = client
     .from('employees')
     .select(
       'id, company_id, profile_id, employee_code, full_name, department_id, manager_id, position, hire_date, end_date, employment_type, status, phone, address, birth_date, emergency_contact, nik_demo, created_at, updated_at, department:departments!employees_department_id_fkey(id, code, name)',
+      { count: 'exact' },
     );
 
   const normalizedCompanyId = typeof companyId === 'string' ? companyId.trim() : '';
   if (normalizedCompanyId) {
     query = query.eq('company_id', normalizedCompanyId);
   }
+  if (options?.status) {
+    query = query.eq('status', options.status);
+  }
+  if (options?.departmentId) {
+    query = query.eq('department_id', options.departmentId);
+  }
 
-  const { data, error } = await query.order('employee_code', { ascending: true });
+  const { data, count, error } = await query
+    .order('employee_code', { ascending: true })
+    .range(from, to);
 
   if (error) throw new Error(mapServerError(error));
-  return (data ?? []) as unknown as Employee[];
+  const rows = (data ?? []) as unknown as Employee[];
+  return attachPaginationMeta(rows, { count, page, pageSize, to });
 }
 
 export async function listProvisionedProfiles(): Promise<ProvisionedProfile[]> {

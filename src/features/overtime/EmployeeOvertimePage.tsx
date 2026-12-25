@@ -6,6 +6,7 @@ import { StatusChip } from '@/components/common/StatusChip';
 import { TimePicker24h } from '@/components/common/TimePicker24h';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useAuth } from '@/features/auth/useAuth';
 import { getLeaveDisplayStatus } from '@/features/leaves/leaveService';
 import { OvertimeHistory } from '@/features/overtime/OvertimeHistory';
 import {
@@ -30,6 +31,10 @@ import type {
 } from '@/types/domain';
 
 export function EmployeeOvertimePage() {
+  const { context, companies, activeCompanyId } = useAuth();
+  const activeCompany = (companies ?? []).find((c) => c.id === activeCompanyId) ?? null;
+  const activeTimezone = activeCompany?.timezone ?? 'Asia/Makassar';
+  const employeeId = context?.employee_id ?? null;
   const [tab, setTab] = React.useState<'apply' | 'history' | 'team'>('apply');
   const [requests, setRequests] = React.useState<OvertimeRequest[]>([]);
   const [teamRequests, setTeamRequests] = React.useState<ManagerOvertimeRequest[]>([]);
@@ -68,7 +73,7 @@ export function EmployeeOvertimePage() {
     setLoading(true);
     try {
       const [myData, teamData] = await Promise.all([
-        listMyOvertimeRequests(),
+        listMyOvertimeRequests(employeeId),
         getManagerOvertimeRequests().catch(() => [] as ManagerOvertimeRequest[]),
       ]);
       setRequests(myData);
@@ -78,15 +83,22 @@ export function EmployeeOvertimePage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [employeeId]);
 
   React.useEffect(() => {
     void loadAll();
   }, [loadAll]);
 
   const previewWindow = React.useMemo(
-    () => buildOvertimeTimestampsWita({ workDate, startTime, endTime, isOvernight }),
-    [workDate, startTime, endTime, isOvernight],
+    () =>
+      buildOvertimeTimestampsWita({
+        workDate,
+        startTime,
+        endTime,
+        isOvernight,
+        timeZone: activeTimezone,
+      }),
+    [workDate, startTime, endTime, isOvernight, activeTimezone],
   );
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -111,6 +123,7 @@ export function EmployeeOvertimePage() {
       startTime: parsed.data.start_time,
       endTime: parsed.data.end_time,
       isOvernight: parsed.data.is_overnight,
+      timeZone: activeTimezone,
     });
 
     setSubmitting(true);
@@ -155,6 +168,7 @@ export function EmployeeOvertimePage() {
       startTime: revStart,
       endTime: revEnd,
       isOvernight: revEnd <= revStart,
+      timeZone: activeTimezone,
     });
     if (revReason.trim().length < 5) {
       setRevError('Alasan lembur wajib minimal 5 karakter.');

@@ -213,27 +213,23 @@ describe('HRIS 2.0 Task 04D — Employee Leave Self-Service Dashboard', () => {
     mockFrom.mockReset();
 
     mockFrom.mockImplementation((table: string) => {
-      if (table === 'leave_types') {
-        return {
-          select: () => ({
-            order: () => ({
-              order: () => Promise.resolve({ data: TYPES, error: null }),
-            }),
-          }),
+      const makeChain = (rows: unknown[]) => {
+        const chain = {
+          select: () => chain,
+          eq: () => chain,
+          order: () => chain,
+          range: () => chain,
+          limit: () => chain,
+          then: (
+            onFulfilled?: (v: { data: unknown[]; error: null; count: number }) => unknown,
+            onRejected?: (e: unknown) => unknown,
+          ) => Promise.resolve({ data: rows, error: null, count: rows.length }).then(onFulfilled, onRejected),
         };
-      }
-      if (table === 'employee_leave_policies') {
-        return {
-          select: () => ({
-            order: () => Promise.resolve({ data: ASSIGNMENTS, error: null }),
-          }),
-        };
-      }
-      return {
-        select: () => ({
-          order: () => Promise.resolve({ data: SAMPLE_LEAVES, error: null }),
-        }),
+        return chain;
       };
+      if (table === 'leave_types') return makeChain(TYPES);
+      if (table === 'employee_leave_policies') return makeChain(ASSIGNMENTS);
+      return makeChain(SAMPLE_LEAVES);
     });
 
     mockRpc.mockImplementation((fnName: string) => {

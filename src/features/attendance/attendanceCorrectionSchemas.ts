@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { addDaysISO, buildLocalTimestampIso } from '@/lib/geo';
 
 const TIME_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -49,9 +50,11 @@ export function buildCorrectionTimestampsWita(input: {
   checkInTime: string;
   checkOutTime: string;
   isOvernightCheckout?: boolean;
+  timeZone?: string;
 }): { proposedCheckInAt: string | null; proposedCheckOutAt: string | null } {
+  const tz = input.timeZone && input.timeZone.trim() ? input.timeZone.trim() : 'Asia/Makassar';
   const proposedCheckInAt = TIME_REGEX.test(input.checkInTime)
-    ? `${input.workDate}T${input.checkInTime}:00+08:00`
+    ? buildLocalTimestampIso(input.workDate, input.checkInTime, tz)
     : null;
 
   let proposedCheckOutAt: string | null = null;
@@ -59,14 +62,11 @@ export function buildCorrectionTimestampsWita(input: {
     const overnight =
       Boolean(input.isOvernightCheckout) ||
       (TIME_REGEX.test(input.checkInTime) && input.checkOutTime < input.checkInTime);
-    let outDate = input.workDate;
-    if (overnight) {
-      const dt = new Date(`${input.workDate}T00:00:00Z`);
-      dt.setUTCDate(dt.getUTCDate() + 1);
-      outDate = dt.toISOString().slice(0, 10);
-    }
-    proposedCheckOutAt = `${outDate}T${input.checkOutTime}:00+08:00`;
+    const outDate = overnight ? addDaysISO(input.workDate, 1) : input.workDate;
+    proposedCheckOutAt = buildLocalTimestampIso(outDate, input.checkOutTime, tz);
   }
 
   return { proposedCheckInAt, proposedCheckOutAt };
 }
+
+export const buildCorrectionTimestamps = buildCorrectionTimestampsWita;

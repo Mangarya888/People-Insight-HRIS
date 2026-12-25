@@ -2,6 +2,7 @@ import * as React from 'react';
 import { Link } from 'react-router-dom';
 import { ExternalLink, FolderLock, X } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
+import { AdminPaginationFooter } from '@/components/common/AdminPaginationFooter';
 import { PageHeader } from '@/components/common/PageHeader';
 import { StatusChip, type StatusTone } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
@@ -13,6 +14,12 @@ import {
 import { usePermission } from '@/features/rbac/usePermission';
 import { mapFriendlyError } from '@/lib/friendlyErrors';
 import { formatDateID } from '@/lib/format';
+import {
+  DEFAULT_ADMIN_PAGE_SIZE,
+  getPaginationMeta,
+  mergeUniqueById,
+  type PaginationMeta,
+} from '@/lib/pagination';
 import type { DocumentStatus, DocumentType, EmployeeDocument } from '@/types/domain';
 
 const DOC_TYPE_LABEL: Record<DocumentType, string> = {
@@ -45,6 +52,13 @@ export function AdminDocumentsPage() {
   const [reviewError, setReviewError] = React.useState<string | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
   const [toastMsg, setToastMsg] = React.useState<string | null>(null);
+  const [pageMeta, setPageMeta] = React.useState<PaginationMeta>({
+    totalCount: 0,
+    page: 1,
+    pageSize: DEFAULT_ADMIN_PAGE_SIZE,
+    hasMore: false,
+  });
+  const [loadingMore, setLoadingMore] = React.useState(false);
 
   const loadDocs = React.useCallback(async () => {
     setLoading(true);
@@ -52,12 +66,30 @@ export function AdminDocumentsPage() {
     try {
       const data = await listAllDocuments();
       setDocuments(data);
+      setPageMeta(getPaginationMeta(data));
     } catch (err) {
       setLoadError(mapFriendlyError(err, 'Gagal memuat dokumen.'));
     } finally {
       setLoading(false);
     }
   }, []);
+
+  const handleLoadMore = React.useCallback(async () => {
+    if (loadingMore || !pageMeta.hasMore) return;
+    setLoadingMore(true);
+    try {
+      const nextRows = await listAllDocuments({
+        page: pageMeta.page + 1,
+        pageSize: pageMeta.pageSize,
+      });
+      setDocuments((prev) => mergeUniqueById(prev, nextRows));
+      setPageMeta(getPaginationMeta(nextRows));
+    } catch (err) {
+      setLoadError(mapFriendlyError(err, 'Gagal memuat halaman dokumen berikutnya.'));
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [loadingMore, pageMeta]);
 
   React.useEffect(() => {
     void loadDocs();
@@ -278,6 +310,17 @@ export function AdminDocumentsPage() {
                   )}
                 </tbody>
               </table>
+            </div>
+            <div className="border-t border-border p-3">
+              <AdminPaginationFooter
+                loadedCount={documents.length}
+                totalCount={pageMeta.totalCount}
+                hasMore={pageMeta.hasMore}
+                loadingMore={loadingMore}
+                onLoadMore={() => void handleLoadMore()}
+                itemLabel="dokumen"
+                pageSize={pageMeta.pageSize}
+              />
             </div>
           </div>
         )}

@@ -1,4 +1,9 @@
 import { mapServerError } from '@/lib/errors';
+import {
+  attachPaginationMeta,
+  resolvePageRange,
+  type AdminListPaginationOptions,
+} from '@/lib/pagination';
 import { supabase } from '@/lib/supabase';
 import type {
   ManagerOvertimeRequest,
@@ -46,27 +51,48 @@ export async function upsertOvertimePolicy(
   return data as OvertimePolicy;
 }
 
-export async function listMyOvertimeRequests(): Promise<OvertimeRequest[]> {
+export async function listMyOvertimeRequests(
+  employeeId: string | null | undefined,
+): Promise<OvertimeRequest[]> {
+  const normalizedId = typeof employeeId === 'string' ? employeeId.trim() : '';
+  if (!normalizedId) return [];
   const client = requireClient();
   const { data, error } = await client
     .from('overtime_requests')
     .select('*')
+    .eq('employee_id', normalizedId)
     .order('work_date', { ascending: false })
     .order('created_at', { ascending: false });
   if (error) throw new Error(mapServerError(error));
   return (data ?? []) as OvertimeRequest[];
 }
 
-export async function listAdminOvertimeRequests(): Promise<OvertimeRequest[]> {
+export interface OvertimeAdminListOptions extends AdminListPaginationOptions {
+  status?: string;
+}
+
+export async function listAdminOvertimeRequests(
+  options?: OvertimeAdminListOptions,
+): Promise<OvertimeRequest[]> {
   const client = requireClient();
-  const { data, error } = await client
+  const { page, pageSize, from, to } = resolvePageRange(options);
+  let query = client
     .from('overtime_requests')
     .select(
       '*, employee:employees!overtime_requests_employee_id_fkey(id, employee_code, full_name)',
-    )
-    .order('created_at', { ascending: false });
+      { count: 'exact' },
+    );
+
+  if (options?.status) {
+    query = query.eq('status', options.status);
+  }
+
+  const { data, count, error } = await query
+    .order('created_at', { ascending: false })
+    .range(from, to);
   if (error) throw new Error(mapServerError(error));
-  return (data ?? []) as unknown as OvertimeRequest[];
+  const rows = (data ?? []) as unknown as OvertimeRequest[];
+  return attachPaginationMeta(rows, { count, page, pageSize, to });
 }
 
 export async function createOvertimeRequest(input: {

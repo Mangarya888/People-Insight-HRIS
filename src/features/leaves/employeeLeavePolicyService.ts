@@ -20,13 +20,18 @@ export async function listEmployeeLeavePolicies(): Promise<EmployeeLeavePolicyAs
   return (data ?? []) as unknown as EmployeeLeavePolicyAssignment[];
 }
 
-export async function listMyLeavePolicyAssignments(): Promise<EmployeeLeavePolicyAssignment[]> {
+export async function listMyLeavePolicyAssignments(
+  employeeId: string | null | undefined,
+): Promise<EmployeeLeavePolicyAssignment[]> {
+  const normalizedId = typeof employeeId === 'string' ? employeeId.trim() : '';
+  if (!normalizedId) return [];
   const client = requireClient();
   const { data, error } = await client
     .from('employee_leave_policies')
     .select(
       'id, employee_id, leave_type_id, policy_id, effective_from, effective_to, created_at, leave_type:leave_types(id, code, name), policy:leave_policies(id, policy_code, version, name, effective_from, effective_to, annual_entitlement_days, accrual_method, allow_carry_forward, max_carry_forward_days, carry_forward_expiry_months)',
     )
+    .eq('employee_id', normalizedId)
     .order('effective_from', { ascending: false });
 
   if (error) throw new Error(mapServerError(error));

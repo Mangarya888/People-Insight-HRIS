@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { Download, ExternalLink, ShieldAlert, X } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
+import { AdminPaginationFooter } from '@/components/common/AdminPaginationFooter';
 import { PageHeader } from '@/components/common/PageHeader';
 import { RealtimeLiveBadge } from '@/components/common/RealtimeLiveBadge';
 import { StatusChip } from '@/components/common/StatusChip';
@@ -18,7 +19,13 @@ import { usePermission } from '@/features/rbac/usePermission';
 import { useCompanyRealtimeSync } from '@/hooks/useCompanyRealtimeSync';
 import { buildSafeCsv, triggerCsvDownload } from '@/lib/csv';
 import { formatDateID } from '@/lib/format';
-import { formatTimeWita } from '@/lib/geo';
+import { formatTimeWita, getTodayInTimezoneISO } from '@/lib/geo';
+import {
+  DEFAULT_ADMIN_PAGE_SIZE,
+  getPaginationMeta,
+  mergeUniqueById,
+  type PaginationMeta,
+} from '@/lib/pagination';
 import type {
   AttendanceCorrectionLog,
   AttendanceCorrectionRequest,
@@ -34,7 +41,9 @@ const TYPE_LABEL: Record<CorrectionType, string> = {
 };
 
 export function AdminAttendanceCorrectionsPage() {
-  const { activeCompanyId } = useAuth();
+  const { activeCompanyId, companies } = useAuth();
+  const activeCompany = (companies ?? []).find((c) => c.id === activeCompanyId) ?? null;
+  const activeTimezone = activeCompany?.timezone ?? 'Asia/Makassar';
   const canManageAttendance = usePermission('attendance.manage', 'any').allowed;
   const canExportCsv = usePermission('reports.export', 'any').allowed;
   const [tab, setTab] = React.useState<'pending_hr' | 'pending_manager' | 'history'>('pending_hr');
@@ -42,6 +51,13 @@ export function AdminAttendanceCorrectionsPage() {
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
   const [toastMsg, setToastMsg] = React.useState<string | null>(null);
   const [items, setItems] = React.useState<AttendanceCorrectionRequest[]>([]);
+  const [pageMeta, setPageMeta] = React.useState<PaginationMeta>({
+    totalCount: 0,
+    page: 1,
+    pageSize: DEFAULT_ADMIN_PAGE_SIZE,
+    hasMore: false,
+  });
+  const [loadingMore, setLoadingMore] = React.useState(false);
 
   const [selected, setSelected] = React.useState<AttendanceCorrectionRequest | null>(null);
   const [evidenceUrl, setEvidenceUrl] = React.useState<string | null>(null);
@@ -59,6 +75,7 @@ export function AdminAttendanceCorrectionsPage() {
     try {
       const data = await listAdminAttendanceCorrections();
       setItems(data);
+      setPageMeta(getPaginationMeta(data));
     } catch (err) {
       if (!silent) {
         setErrorMsg(err instanceof Error ? err.message : 'Gagal memuat daftar koreksi absensi.');
@@ -73,6 +90,25 @@ export function AdminAttendanceCorrectionsPage() {
   React.useEffect(() => {
     void loadAll();
   }, [loadAll]);
+
+  const handleLoadMore = React.useCallback(async () => {
+    if (loadingMore || !pageMeta.hasMore) return;
+    setLoadingMore(true);
+    try {
+      const nextRows = await listAdminAttendanceCorrections({
+        page: pageMeta.page + 1,
+        pageSize: pageMeta.pageSize,
+      });
+      setItems((prev) => mergeUniqueById(prev, nextRows));
+      setPageMeta(getPaginationMeta(nextRows));
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'Gagal memuat halaman koreksi berikutnya.',
+      );
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [loadingMore, pageMeta]);
 
   const realtimeTables = React.useMemo(
     () => ['attendance_correction_requests'] as const,
@@ -184,7 +220,10 @@ export function AdminAttendanceCorrectionsPage() {
         reason: r.reason,
       })),
     );
-    triggerCsvDownload(`laporan-koreksi-absensi-${new Date().toISOString().slice(0, 10)}.csv`, csv);
+    triggerCsvDownload(
+      `laporan-koreksi-absensi-${getTodayInTimezoneISO(activeTimezone)}.csv`,
+      csv,
+    );
   };
 
   return (
@@ -337,6 +376,17 @@ export function AdminAttendanceCorrectionsPage() {
             </tbody>
           </table>
         </div>
+        {!loading ? (
+          <AdminPaginationFooter
+            loadedCount={items.length}
+            totalCount={pageMeta.totalCount}
+            hasMore={pageMeta.hasMore}
+            loadingMore={loadingMore}
+            onLoadMore={() => void handleLoadMore()}
+            itemLabel="pengajuan koreksi absensi"
+            pageSize={pageMeta.pageSize}
+          />
+        ) : null}
 
         {selected ? (
           <div

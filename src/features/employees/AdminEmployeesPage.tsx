@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { CalendarRange, FileSignature, MailCheck, Pencil, Plus, Search, UsersRound, UserX, X } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
+import { AdminPaginationFooter } from '@/components/common/AdminPaginationFooter';
 import { PageHeader } from '@/components/common/PageHeader';
 import { StatusChip, type StatusTone } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
@@ -23,6 +24,12 @@ import {
 import { usePermission } from '@/features/rbac/usePermission';
 import { mapFriendlyError } from '@/lib/friendlyErrors';
 import { formatDateID, getInitials, maskNikDemo } from '@/lib/format';
+import {
+  DEFAULT_ADMIN_PAGE_SIZE,
+  getPaginationMeta,
+  mergeUniqueById,
+  type PaginationMeta,
+} from '@/lib/pagination';
 import type {
   Department,
   Employee,
@@ -103,6 +110,13 @@ export function AdminEmployeesPage() {
   const [deptCode, setDeptCode] = React.useState('');
   const [deptName, setDeptName] = React.useState('');
   const [deptActive, setDeptActive] = React.useState(true);
+  const [empPageMeta, setEmpPageMeta] = React.useState<PaginationMeta>({
+    totalCount: 0,
+    page: 1,
+    pageSize: DEFAULT_ADMIN_PAGE_SIZE,
+    hasMore: false,
+  });
+  const [loadingMoreEmp, setLoadingMoreEmp] = React.useState(false);
 
   const loadData = React.useCallback(async () => {
     setLoading(true);
@@ -116,6 +130,7 @@ export function AdminEmployeesPage() {
         listProvisionedProfiles(),
       ]);
       setEmployees(empData);
+      setEmpPageMeta(getPaginationMeta(empData));
       setDepartments(deptData);
       setProfiles(profData);
     } catch (err) {
@@ -124,6 +139,24 @@ export function AdminEmployeesPage() {
       setLoading(false);
     }
   }, [activeCompanyId]);
+
+  const handleLoadMoreEmployees = React.useCallback(async () => {
+    if (loadingMoreEmp || !empPageMeta.hasMore) return;
+    setLoadingMoreEmp(true);
+    try {
+      const nextPage = empPageMeta.page + 1;
+      const nextRows = await listEmployees(activeCompanyId, {
+        page: nextPage,
+        pageSize: empPageMeta.pageSize,
+      });
+      setEmployees((prev) => mergeUniqueById(prev, nextRows));
+      setEmpPageMeta(getPaginationMeta(nextRows));
+    } catch (err) {
+      setLoadError(mapFriendlyError(err, 'Gagal memuat halaman karyawan berikutnya.'));
+    } finally {
+      setLoadingMoreEmp(false);
+    }
+  }, [activeCompanyId, empPageMeta, loadingMoreEmp]);
 
   React.useEffect(() => {
     void loadData();
@@ -592,6 +625,15 @@ export function AdminEmployeesPage() {
                 </table>
               </div>
             </div>
+            <AdminPaginationFooter
+              loadedCount={employees.length}
+              totalCount={empPageMeta.totalCount}
+              hasMore={empPageMeta.hasMore}
+              loadingMore={loadingMoreEmp}
+              onLoadMore={() => void handleLoadMoreEmployees()}
+              itemLabel="karyawan"
+              pageSize={empPageMeta.pageSize}
+            />
           </div>
         ) : (
           <div className="rounded-[10px] border border-border bg-card overflow-hidden">

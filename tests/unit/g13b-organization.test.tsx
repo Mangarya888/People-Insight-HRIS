@@ -171,56 +171,59 @@ const SAMPLE_TREE: OrganizationTreeResponse = {
 function setupDefaultFromMock() {
   mockFrom.mockImplementation((table: string) => {
     if (table === 'employees') {
-      return {
-        select: () => ({
-          order: () =>
-            Promise.resolve({
-              data: [
-                {
-      id: EMP1_ID,
-      profile_id: 'user-1',
-      employee_code: 'PI-001',
-      full_name: 'Andi Pratama',
-      department_id: DEPT_CHILD_ID,
-      manager_id: EMP2_ID,
-                  position: 'Senior Software Engineer',
-                  hire_date: '2026-01-01',
-                  end_date: null,
-                  employment_type: 'permanent',
-                  status: 'active',
-                  phone: null,
-                  address: null,
-                  birth_date: null,
-                  emergency_contact: null,
-                  nik_demo: null,
-                  created_at: '2026-01-01',
-                  updated_at: '2026-01-01',
-                },
-                {
-                  id: EMP2_ID,
-                  profile_id: 'user-2',
-                  employee_code: 'PI-002',
-                  full_name: 'Budi Santoso',
-                  department_id: DEPT_ROOT_ID,
-                  manager_id: null,
-                  position: 'Manager',
-                  hire_date: '2025-01-01',
-                  end_date: null,
-                  employment_type: 'permanent',
-                  status: 'active',
-                  phone: null,
-                  address: null,
-                  birth_date: null,
-                  emergency_contact: null,
-                  nik_demo: null,
-                  created_at: '2025-01-01',
-                  updated_at: '2025-01-01',
-                },
-              ],
-              error: null,
-            }),
-        }),
-      };
+      const empRows = [
+        {
+          id: EMP1_ID,
+          profile_id: 'user-1',
+          employee_code: 'PI-001',
+          full_name: 'Andi Pratama',
+          department_id: DEPT_CHILD_ID,
+          manager_id: EMP2_ID,
+          position: 'Senior Software Engineer',
+          hire_date: '2026-01-01',
+          end_date: null,
+          employment_type: 'permanent',
+          status: 'active',
+          phone: null,
+          address: null,
+          birth_date: null,
+          emergency_contact: null,
+          nik_demo: null,
+          created_at: '2026-01-01',
+          updated_at: '2026-01-01',
+        },
+        {
+          id: EMP2_ID,
+          profile_id: 'user-2',
+          employee_code: 'PI-002',
+          full_name: 'Budi Santoso',
+          department_id: DEPT_ROOT_ID,
+          manager_id: null,
+          position: 'Manager',
+          hire_date: '2025-01-01',
+          end_date: null,
+          employment_type: 'permanent',
+          status: 'active',
+          phone: null,
+          address: null,
+          birth_date: null,
+          emergency_contact: null,
+          nik_demo: null,
+          created_at: '2025-01-01',
+          updated_at: '2025-01-01',
+        },
+      ];
+      const chain: Record<string, unknown> = {};
+      chain.select = () => chain;
+      chain.eq = () => chain;
+      chain.order = () => chain;
+      chain.range = () => chain;
+      chain.limit = () => chain;
+      chain.then = (
+        resolve: (val: { data: unknown[]; count: number; error: null }) => unknown,
+      ) =>
+        Promise.resolve({ data: empRows, count: empRows.length, error: null }).then(resolve);
+      return chain;
     }
     if (table === 'office_locations') {
       return {

@@ -82,7 +82,7 @@ export function EmployeeProfilePage() {
         setDocuments([]);
         return;
       }
-      const docs = await listMyDocuments();
+      const docs = await listMyDocuments(emp.id);
       setEmployee(emp);
       setDocuments(docs);
       setFullName(emp.full_name ?? '');
@@ -204,7 +204,7 @@ export function EmployeeProfilePage() {
       setSelectedFile(null);
       if (fileInputRef.current) fileInputRef.current.value = '';
       setToastMsg('Dokumen berhasil diunggah dan menunggu verifikasi HR.');
-      const docs = await listMyDocuments();
+      const docs = await listMyDocuments(employee?.id ?? context?.employee_id);
       setDocuments(docs);
     } catch (err) {
       setUploadError(err instanceof Error ? err.message : 'Gagal mengunggah dokumen.');

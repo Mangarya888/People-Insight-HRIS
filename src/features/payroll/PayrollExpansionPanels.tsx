@@ -13,9 +13,11 @@ import {
 import { StatusChip } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useAuth } from '@/features/auth/useAuth';
 import * as payrollService from '@/features/payroll/payrollService';
 import { mapFriendlyError } from '@/lib/friendlyErrors';
 import { formatCurrency, formatDateID } from '@/lib/format';
+import { getTodayInTimezoneISO } from '@/lib/geo';
 import type {
   BankBatchSourceType,
   EmployeeOffboardingSummary,
@@ -52,13 +54,18 @@ export function PayrollOffcyclePanel({
   onError,
   onToast,
 }: OffcyclePanelProps) {
+  const { companies, activeCompanyId } = useAuth();
+  const activeCompany = (companies ?? []).find((c) => c.id === activeCompanyId) ?? null;
+  const activeTimezone = activeCompany?.timezone ?? 'Asia/Makassar';
   const [selectedRun, setSelectedRun] = React.useState<PayrollOffcycleRun | null>(null);
   const [items, setItems] = React.useState<PayrollOffcycleItem[]>([]);
   const [thrDate, setThrDate] = React.useState('2026-12-20');
-  const [thrIdemKey, setThrIdemKey] = React.useState(`THR-${new Date().toISOString().slice(0, 10)}`);
+  const [thrIdemKey, setThrIdemKey] = React.useState(
+    () => `THR-${getTodayInTimezoneISO(activeTimezone)}`,
+  );
   const [selectedOffboardingId, setSelectedOffboardingId] = React.useState('');
   const [settlementIdemKey, setSettlementIdemKey] = React.useState(
-    `SETTLE-${new Date().toISOString().slice(0, 10)}`,
+    () => `SETTLE-${getTodayInTimezoneISO(activeTimezone)}`,
   );
   const [submitting, setSubmitting] = React.useState(false);
 
@@ -417,6 +424,9 @@ export function PayrollRevisionPanel({
   onError,
   onToast,
 }: RevisionPanelProps) {
+  const { companies, activeCompanyId } = useAuth();
+  const activeCompany = (companies ?? []).find((c) => c.id === activeCompanyId) ?? null;
+  const activeTimezone = activeCompany?.timezone ?? 'Asia/Makassar';
   const [sourcePeriodId, setSourcePeriodId] = React.useState('');
   const [sourceRecords, setSourceRecords] = React.useState<PayrollRecord[]>([]);
   const [selectedEmpId, setSelectedEmpId] = React.useState('');
@@ -424,7 +434,9 @@ export function PayrollRevisionPanel({
   const [reason, setReason] = React.useState('');
   const [deltaGross, setDeltaGross] = React.useState('250000');
   const [deltaDeduction, setDeltaDeduction] = React.useState('0');
-  const [idemKey, setIdemKey] = React.useState(`REV-${new Date().toISOString().slice(0, 10)}`);
+  const [idemKey, setIdemKey] = React.useState(
+    () => `REV-${getTodayInTimezoneISO(activeTimezone)}`,
+  );
   const [submitting, setSubmitting] = React.useState(false);
 
   const [selectedRevision, setSelectedRevision] = React.useState<PayrollRevisionRun | null>(null);
@@ -822,9 +834,14 @@ export function PayrollBankBatchPanel({
   onError,
   onToast,
 }: BankBatchPanelProps) {
+  const { companies, activeCompanyId } = useAuth();
+  const activeCompany = (companies ?? []).find((c) => c.id === activeCompanyId) ?? null;
+  const activeTimezone = activeCompany?.timezone ?? 'Asia/Makassar';
   const [sourceType, setSourceType] = React.useState<BankBatchSourceType>('regular');
   const [sourceId, setSourceId] = React.useState('');
-  const [idemKey, setIdemKey] = React.useState(`BANK-${new Date().toISOString().slice(0, 10)}`);
+  const [idemKey, setIdemKey] = React.useState(
+    () => `BANK-${getTodayInTimezoneISO(activeTimezone)}`,
+  );
   const [submitting, setSubmitting] = React.useState(false);
 
   const sourceOptions = React.useMemo(() => {

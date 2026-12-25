@@ -1,5 +1,10 @@
 import { validateDocumentFile } from '@/features/ess/essSchemas';
 import { mapServerError } from '@/lib/errors';
+import {
+  attachPaginationMeta,
+  resolvePageRange,
+  type AdminListPaginationOptions,
+} from '@/lib/pagination';
 import { supabase } from '@/lib/supabase';
 import type {
   AttendanceCorrectionLog,
@@ -40,11 +45,16 @@ async function uploadCorrectionEvidence(file: File): Promise<string> {
   return path;
 }
 
-export async function listMyAttendanceCorrections(): Promise<AttendanceCorrectionRequest[]> {
+export async function listMyAttendanceCorrections(
+  employeeId: string | null | undefined,
+): Promise<AttendanceCorrectionRequest[]> {
+  const normalizedId = typeof employeeId === 'string' ? employeeId.trim() : '';
+  if (!normalizedId) return [];
   const client = requireClient();
   const { data, error } = await client
     .from('attendance_correction_requests')
     .select('*')
+    .eq('employee_id', normalizedId)
     .order('work_date', { ascending: false })
     .order('created_at', { ascending: false });
 
@@ -52,17 +62,33 @@ export async function listMyAttendanceCorrections(): Promise<AttendanceCorrectio
   return (data ?? []) as AttendanceCorrectionRequest[];
 }
 
-export async function listAdminAttendanceCorrections(): Promise<AttendanceCorrectionRequest[]> {
+export interface AttendanceCorrectionAdminListOptions extends AdminListPaginationOptions {
+  status?: string;
+}
+
+export async function listAdminAttendanceCorrections(
+  options?: AttendanceCorrectionAdminListOptions,
+): Promise<AttendanceCorrectionRequest[]> {
   const client = requireClient();
-  const { data, error } = await client
+  const { page, pageSize, from, to } = resolvePageRange(options);
+  let query = client
     .from('attendance_correction_requests')
     .select(
       '*, employee:employees!attendance_correction_requests_employee_id_fkey(id, employee_code, full_name)',
-    )
-    .order('created_at', { ascending: false });
+      { count: 'exact' },
+    );
+
+  if (options?.status) {
+    query = query.eq('status', options.status);
+  }
+
+  const { data, count, error } = await query
+    .order('created_at', { ascending: false })
+    .range(from, to);
 
   if (error) throw new Error(mapServerError(error));
-  return (data ?? []) as unknown as AttendanceCorrectionRequest[];
+  const rows = (data ?? []) as unknown as AttendanceCorrectionRequest[];
+  return attachPaginationMeta(rows, { count, page, pageSize, to });
 }
 
 export async function createAttendanceCorrectionRequest(input: {

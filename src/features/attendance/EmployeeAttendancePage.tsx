@@ -11,6 +11,7 @@ import {
   listMyAttendances,
   submitAttendance,
 } from '@/features/attendance/attendanceService';
+import { useAuth } from '@/features/auth/useAuth';
 import { EmployeeScheduleView } from '@/features/workforce/EmployeeScheduleView';
 import { listEmployeeSchedules } from '@/features/workforce/workforceService';
 import { formatDateID } from '@/lib/format';
@@ -32,6 +33,8 @@ import type {
 type StepPhase = 'idle' | 'locating' | 'location_ready' | 'camera' | 'preview' | 'submitting' | 'done';
 
 export function EmployeeAttendancePage() {
+  const { context } = useAuth();
+  const employeeId = context?.employee_id ?? null;
   const [tab, setTab] = React.useState<'clock' | 'schedule' | 'history'>('clock');
   const [loading, setLoading] = React.useState(true);
   const [office, setOffice] = React.useState<OfficeLocation | null>(null);
@@ -82,9 +85,9 @@ export function EmployeeAttendancePage() {
     try {
       const [off, todayRec, approvedLv, hist, scheds] = await Promise.all([
         getActiveOffice(),
-        getMyTodayAttendance(),
-        getMyTodayApprovedLeave(),
-        listMyAttendances(),
+        getMyTodayAttendance(employeeId),
+        getMyTodayApprovedLeave(employeeId),
+        listMyAttendances(employeeId),
         listEmployeeSchedules({ startDate: today, endDate: endRange }).catch(
           () => [] as EmployeeSchedule[],
         ),
@@ -99,7 +102,7 @@ export function EmployeeAttendancePage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [employeeId]);
 
   React.useEffect(() => {
     void loadData();

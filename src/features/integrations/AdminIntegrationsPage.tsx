@@ -24,7 +24,7 @@ import { useAuth } from '@/features/auth/useAuth';
 import * as integrationService from '@/features/integrations/integrationService';
 import { mapFriendlyError } from '@/lib/friendlyErrors';
 import { formatDateID } from '@/lib/format';
-import { formatTimeInTimezone } from '@/lib/geo';
+import { formatTimeInTimezone, getTodayInTimezoneISO } from '@/lib/geo';
 import type {
   IntegrationApiKey,
   IntegrationDeliveryAttempt,
@@ -79,7 +79,7 @@ export function AdminIntegrationsPage() {
   // Enqueue synthetic event form
   const [emitEventType, setEmitEventType] = React.useState('payroll.finalized');
   const [emitIdemKey, setEmitIdemKey] = React.useState(
-    `EVT-${new Date().toISOString().slice(0, 10)}`,
+    () => `EVT-${getTodayInTimezoneISO(activeTimezone)}`,
   );
   const [emitting, setEmitting] = React.useState(false);
 

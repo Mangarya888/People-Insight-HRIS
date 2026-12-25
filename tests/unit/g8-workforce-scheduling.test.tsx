@@ -384,32 +384,39 @@ describe('HRIS 2.0 G8 Task 08B — Shift Management & Workforce Scheduling', () 
         };
       }
       if (table === 'attendances') {
-        return {
-          select: () => ({
-            is: () => ({
-              gte: () => ({
-                order: () => ({
-                  limit: () => ({ maybeSingle: () => Promise.resolve({ data: null, error: null }) }),
-                }),
-              }),
-            }),
-            eq: () => ({ maybeSingle: () => Promise.resolve({ data: null, error: null }) }),
-            order: () => ({ limit: () => Promise.resolve({ data: [], error: null }) }),
-          }),
+        const makeAttChain = (rows: unknown[] = []) => {
+          const chain: Record<string, unknown> = {};
+          chain.select = () => chain;
+          chain.eq = () => chain;
+          chain.is = () => chain;
+          chain.gte = () => chain;
+          chain.lte = () => chain;
+          chain.order = () => chain;
+          chain.range = () => chain;
+          chain.limit = () => chain;
+          chain.maybeSingle = () => Promise.resolve({ data: null, error: null });
+          chain.then = (resolve: (val: { data: unknown[]; error: null }) => unknown) =>
+            Promise.resolve({ data: rows, error: null }).then(resolve);
+          return chain;
         };
+        return makeAttChain([]);
       }
       if (table === 'leave_requests') {
-        return {
-          select: () => ({
-            eq: () => ({
-              lte: () => ({
-                gte: () => ({
-                  limit: () => ({ maybeSingle: () => Promise.resolve({ data: null, error: null }) }),
-                }),
-              }),
-            }),
-          }),
+        const makeLeaveChain = () => {
+          const chain: Record<string, unknown> = {};
+          chain.select = () => chain;
+          chain.eq = () => chain;
+          chain.lte = () => chain;
+          chain.gte = () => chain;
+          chain.order = () => chain;
+          chain.range = () => chain;
+          chain.limit = () => chain;
+          chain.maybeSingle = () => Promise.resolve({ data: null, error: null });
+          chain.then = (resolve: (val: { data: unknown[]; error: null }) => unknown) =>
+            Promise.resolve({ data: [], error: null }).then(resolve);
+          return chain;
         };
+        return makeLeaveChain();
       }
       if (table === 'employee_schedules') {
         return {

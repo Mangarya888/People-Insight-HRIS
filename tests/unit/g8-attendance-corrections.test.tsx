@@ -224,13 +224,20 @@ describe('HRIS 2.0 G8 Task 08D — Attendance Correction Workflow', () => {
   });
 
   it('surfaces duplicate error on EmployeeAttendanceCorrectionsPage and enforces HR review rules on AdminAttendanceCorrectionsPage', async () => {
-    mockFrom.mockImplementation(() => ({
-      select: () => ({
-        order: () => ({
-          order: () => Promise.resolve({ data: [], error: null }),
-        }),
-      }),
-    }));
+    mockFrom.mockImplementation(() => {
+      const chain = {
+        select: () => chain,
+        eq: () => chain,
+        order: () => chain,
+        range: () => chain,
+        limit: () => chain,
+        then: (
+          onFulfilled?: (v: { data: unknown[]; error: null; count: number }) => unknown,
+          onRejected?: (e: unknown) => unknown,
+        ) => Promise.resolve({ data: [], error: null, count: 0 }).then(onFulfilled, onRejected),
+      };
+      return chain;
+    });
     mockRpc.mockImplementation((fnName: string) => {
       if (fnName === 'get_manager_attendance_corrections') return Promise.resolve({ data: [], error: null });
       if (fnName === 'create_attendance_correction_request') {
@@ -259,11 +266,20 @@ describe('HRIS 2.0 G8 Task 08D — Attendance Correction Workflow', () => {
 
     // HR page: reject requires reason & PERIOD_FINALIZED error displayed clearly
     mockRole = 'admin';
-    mockFrom.mockImplementation(() => ({
-      select: () => ({
-        order: () => Promise.resolve({ data: [SAMPLE_CORRECTION], error: null }),
-      }),
-    }));
+    mockFrom.mockImplementation(() => {
+      const chain = {
+        select: () => chain,
+        eq: () => chain,
+        order: () => chain,
+        range: () => chain,
+        limit: () => chain,
+        then: (
+          onFulfilled?: (v: { data: unknown[]; error: null; count: number }) => unknown,
+          onRejected?: (e: unknown) => unknown,
+        ) => Promise.resolve({ data: [SAMPLE_CORRECTION], error: null, count: 1 }).then(onFulfilled, onRejected),
+      };
+      return chain;
+    });
 
     render(
       <MemoryRouter>

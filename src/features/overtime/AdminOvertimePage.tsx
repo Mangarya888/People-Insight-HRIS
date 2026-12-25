@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { AppShell } from '@/app/layouts/AppShell';
+import { AdminPaginationFooter } from '@/components/common/AdminPaginationFooter';
 import { PageHeader } from '@/components/common/PageHeader';
 import { OvertimeApprovalPanel } from '@/features/overtime/OvertimeApprovalPanel';
 import { OvertimePolicyPanel } from '@/features/overtime/OvertimePolicyPanel';
@@ -8,6 +9,12 @@ import {
   listOvertimePolicies,
 } from '@/features/overtime/overtimeService';
 import { usePermission } from '@/features/rbac/usePermission';
+import {
+  DEFAULT_ADMIN_PAGE_SIZE,
+  getPaginationMeta,
+  mergeUniqueById,
+  type PaginationMeta,
+} from '@/lib/pagination';
 import type { OvertimePolicy, OvertimeRequest } from '@/types/domain';
 
 export function AdminOvertimePage() {
@@ -17,6 +24,13 @@ export function AdminOvertimePage() {
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
   const [requests, setRequests] = React.useState<OvertimeRequest[]>([]);
   const [policies, setPolicies] = React.useState<OvertimePolicy[]>([]);
+  const [pageMeta, setPageMeta] = React.useState<PaginationMeta>({
+    totalCount: 0,
+    page: 1,
+    pageSize: DEFAULT_ADMIN_PAGE_SIZE,
+    hasMore: false,
+  });
+  const [loadingMore, setLoadingMore] = React.useState(false);
 
   const loadAll = React.useCallback(async () => {
     setLoading(true);
@@ -27,6 +41,7 @@ export function AdminOvertimePage() {
         listOvertimePolicies(),
       ]);
       setRequests(reqs);
+      setPageMeta(getPaginationMeta(reqs));
       setPolicies(pols);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Gagal memuat manajemen lembur.');
@@ -34,6 +49,25 @@ export function AdminOvertimePage() {
       setLoading(false);
     }
   }, []);
+
+  const handleLoadMore = React.useCallback(async () => {
+    if (loadingMore || !pageMeta.hasMore) return;
+    setLoadingMore(true);
+    try {
+      const nextRows = await listAdminOvertimeRequests({
+        page: pageMeta.page + 1,
+        pageSize: pageMeta.pageSize,
+      });
+      setRequests((prev) => mergeUniqueById(prev, nextRows));
+      setPageMeta(getPaginationMeta(nextRows));
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'Gagal memuat halaman lembur berikutnya.',
+      );
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [loadingMore, pageMeta]);
 
   React.useEffect(() => {
     void loadAll();
@@ -50,7 +84,7 @@ export function AdminOvertimePage() {
         {errorMsg ? (
           <div
             role="alert"
-            className="rounded-lg border border-[#FECACA] bg-[var(--danger-bg)] px-4 py-3 text-sm text-[var(--danger-text)]"
+            className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-4 py-3 text-sm text-[var(--danger-text)]"
           >
             {errorMsg}
           </div>
@@ -88,7 +122,20 @@ export function AdminOvertimePage() {
         </div>
 
         {tab === 'approvals' ? (
-          <OvertimeApprovalPanel requests={requests} loading={loading} onRefresh={loadAll} />
+          <div className="space-y-3">
+            <OvertimeApprovalPanel requests={requests} loading={loading} onRefresh={loadAll} />
+            {!loading ? (
+              <AdminPaginationFooter
+                loadedCount={requests.length}
+                totalCount={pageMeta.totalCount}
+                hasMore={pageMeta.hasMore}
+                loadingMore={loadingMore}
+                onLoadMore={() => void handleLoadMore()}
+                itemLabel="pengajuan lembur"
+                pageSize={pageMeta.pageSize}
+              />
+            ) : null}
+          </div>
         ) : (
           <OvertimePolicyPanel policies={policies} onRefresh={loadAll} />
         )}

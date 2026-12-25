@@ -91,7 +91,8 @@ const FALLBACK_LEAVE_TYPES: LeaveTypeConfig[] = [
 ];
 
 export function EmployeeLeavesPage() {
-  const { companies, activeCompanyId } = useAuth();
+  const { context, companies, activeCompanyId } = useAuth();
+  const employeeId = context?.employee_id ?? null;
   const activeCompany = (companies ?? []).find((c) => c.id === activeCompanyId) ?? null;
   const activeTimezone = activeCompany?.timezone ?? 'Asia/Makassar';
   const [tab, setTab] = React.useState<'apply' | 'balance' | 'ledger' | 'history' | 'team'>('apply');
@@ -150,14 +151,14 @@ export function EmployeeLeavesPage() {
     setLedgerError(null);
     try {
       const [myData, teamData, ltData, balData, assignData, ledgerData] = await Promise.all([
-        listMyLeaves(),
+        listMyLeaves(employeeId),
         getManagerLeaveRequests().catch(() => [] as ManagerLeaveRequest[]),
         listLeaveTypes().catch(() => FALLBACK_LEAVE_TYPES),
         getMyLeaveBalances(asOfDate).catch((err: unknown) => {
           setBalanceError(err instanceof Error ? err.message : 'Gagal memuat ringkasan saldo.');
           return [] as LeaveBalanceSummary[];
         }),
-        listMyLeavePolicyAssignments().catch(() => [] as EmployeeLeavePolicyAssignment[]),
+        listMyLeavePolicyAssignments(employeeId).catch(() => [] as EmployeeLeavePolicyAssignment[]),
         listEmployeeLeaveLedger({ employeeId: null }).catch((err: unknown) => {
           setLedgerError(err instanceof Error ? err.message : 'Gagal memuat riwayat transaksi saldo.');
           return [] as LeaveBalanceLedgerEntry[];
@@ -176,7 +177,7 @@ export function EmployeeLeavesPage() {
       setBalanceLoading(false);
       setLedgerLoading(false);
     }
-  }, [asOfDate]);
+  }, [asOfDate, employeeId]);
 
   React.useEffect(() => {
     void loadLeaves();

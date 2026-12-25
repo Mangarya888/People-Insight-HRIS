@@ -1,6 +1,11 @@
 import type { StatusTone } from '@/components/common/StatusChip';
 import { validateDocumentFile } from '@/features/ess/essSchemas';
 import { mapServerError } from '@/lib/errors';
+import {
+  attachPaginationMeta,
+  resolvePageRange,
+  type AdminListPaginationOptions,
+} from '@/lib/pagination';
 import { supabase } from '@/lib/supabase';
 import type {
   ApprovalStage,
@@ -70,28 +75,53 @@ export async function getMyLeaveBalances(asOfDate?: string | null): Promise<Leav
   return (data ?? []) as LeaveBalanceSummary[];
 }
 
-export async function listMyLeaves(): Promise<LeaveRequest[]> {
+export async function listMyLeaves(
+  employeeId: string | null | undefined,
+): Promise<LeaveRequest[]> {
+  const normalizedId = typeof employeeId === 'string' ? employeeId.trim() : '';
+  if (!normalizedId) return [];
   const client = requireClient();
   const { data, error } = await client
     .from('leave_requests')
     .select('*')
+    .eq('employee_id', normalizedId)
     .order('created_at', { ascending: false });
 
   if (error) throw new Error(mapServerError(error));
   return (data ?? []) as LeaveRequest[];
 }
 
-export async function listAdminLeaves(): Promise<LeaveRequest[]> {
+export interface LeaveAdminListOptions extends AdminListPaginationOptions {
+  status?: LeaveStatus;
+  approvalStage?: string;
+}
+
+export async function listAdminLeaves(
+  options?: LeaveAdminListOptions,
+): Promise<LeaveRequest[]> {
   const client = requireClient();
-  const { data, error } = await client
+  const { page, pageSize, from, to } = resolvePageRange(options);
+  let query = client
     .from('leave_requests')
     .select(
       'id, employee_id, leave_type, leave_type_id, policy_id, employee_leave_policy_id, deducted_working_days, approval_instance_id, start_date, end_date, reason, evidence_path, status, assigned_manager_id, approval_stage, manager_reviewed_by, manager_reviewed_at, manager_note, reviewed_by, reviewed_at, review_note, created_at, employee:employees!leave_requests_employee_id_fkey(id, employee_code, full_name), assigned_manager:employees!leave_requests_assigned_manager_id_fkey(id, employee_code, full_name, status, profile_id)',
-    )
-    .order('created_at', { ascending: false });
+      { count: 'exact' },
+    );
+
+  if (options?.status) {
+    query = query.eq('status', options.status);
+  }
+  if (options?.approvalStage) {
+    query = query.eq('approval_stage', options.approvalStage);
+  }
+
+  const { data, count, error } = await query
+    .order('created_at', { ascending: false })
+    .range(from, to);
 
   if (error) throw new Error(mapServerError(error));
-  return (data ?? []) as unknown as LeaveRequest[];
+  const rows = (data ?? []) as unknown as LeaveRequest[];
+  return attachPaginationMeta(rows, { count, page, pageSize, to });
 }
 
 async function uploadLeaveEvidence(file: File): Promise<string> {

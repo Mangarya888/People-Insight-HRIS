@@ -3,9 +3,11 @@ import { Eye, GitBranchPlus, Plus, X } from 'lucide-react';
 import { StatusChip, type StatusTone } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useAuth } from '@/features/auth/useAuth';
 import { leavePolicySchema } from '@/features/leaves/leavePolicySchemas';
 import { upsertLeavePolicy } from '@/features/leaves/leavePolicyService';
 import { formatDateID } from '@/lib/format';
+import { getTodayInTimezoneISO } from '@/lib/geo';
 import type {
   AccrualMethod,
   Department,
@@ -23,8 +25,11 @@ interface LeavePoliciesPanelProps {
   onRefresh: () => Promise<void>;
 }
 
-function getPolicyLifecycleStatus(pol: LeavePolicy): { label: string; tone: StatusTone } {
-  const today = new Date().toISOString().slice(0, 10);
+function getPolicyLifecycleStatus(
+  pol: LeavePolicy,
+  timeZone = 'Asia/Makassar',
+): { label: string; tone: StatusTone } {
+  const today = getTodayInTimezoneISO(timeZone);
   if (!pol.is_active) return { label: 'Nonaktif / Historis', tone: 'neutral' };
   if (pol.effective_from > today) return { label: 'Terjadwal', tone: 'info' };
   if (pol.effective_to && pol.effective_to < today) return { label: 'Kedaluwarsa', tone: 'warning' };
@@ -38,6 +43,9 @@ export function LeavePoliciesPanel({
   loading,
   onRefresh,
 }: LeavePoliciesPanelProps) {
+  const { companies, activeCompanyId } = useAuth();
+  const activeCompany = (companies ?? []).find((c) => c.id === activeCompanyId) ?? null;
+  const activeTimezone = activeCompany?.timezone ?? 'Asia/Makassar';
   const [selectedDetail, setSelectedDetail] = React.useState<LeavePolicy | null>(null);
   const [modalOpen, setModalOpen] = React.useState(false);
   const [sourcePolicy, setSourcePolicy] = React.useState<LeavePolicy | null>(null);
@@ -221,7 +229,7 @@ export function LeavePoliciesPanel({
               </tr>
             ) : (
               policies.map((pol) => {
-                const st = getPolicyLifecycleStatus(pol);
+                const st = getPolicyLifecycleStatus(pol, activeTimezone);
                 return (
                   <tr key={pol.id} className="hover:bg-secondary/20">
                     <td className="px-4 py-3 font-mono text-xs text-foreground">

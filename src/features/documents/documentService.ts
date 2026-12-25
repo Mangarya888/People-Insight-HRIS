@@ -1,7 +1,12 @@
 import { mapServerError } from '@/lib/errors';
+import {
+  attachPaginationMeta,
+  resolvePageRange,
+  type AdminListPaginationOptions,
+} from '@/lib/pagination';
 import { supabase } from '@/lib/supabase';
 import { validateDocumentFile } from '@/features/ess/essSchemas';
-import type { DocumentType, EmployeeDocument } from '@/types/domain';
+import type { DocumentStatus, DocumentType, EmployeeDocument } from '@/types/domain';
 
 const DOC_BUCKET = 'employee-documents';
 
@@ -16,30 +21,55 @@ function extensionForMime(mime: string): string {
   return 'pdf';
 }
 
-export async function listMyDocuments(): Promise<EmployeeDocument[]> {
+export async function listMyDocuments(
+  employeeId: string | null | undefined,
+): Promise<EmployeeDocument[]> {
+  const normalizedId = typeof employeeId === 'string' ? employeeId.trim() : '';
+  if (!normalizedId) return [];
   const client = requireClient();
   const { data, error } = await client
     .from('employee_documents')
     .select(
       'id, employee_id, document_type, version, storage_path, mime_type, size_bytes, status, reviewed_by, reviewed_at, review_note, created_at',
     )
+    .eq('employee_id', normalizedId)
     .order('created_at', { ascending: false });
 
   if (error) throw new Error(mapServerError(error));
   return (data ?? []) as EmployeeDocument[];
 }
 
-export async function listAllDocuments(): Promise<EmployeeDocument[]> {
+export interface DocumentAdminListOptions extends AdminListPaginationOptions {
+  documentType?: DocumentType;
+  status?: DocumentStatus;
+}
+
+export async function listAllDocuments(
+  options?: DocumentAdminListOptions,
+): Promise<EmployeeDocument[]> {
   const client = requireClient();
-  const { data, error } = await client
+  const { page, pageSize, from, to } = resolvePageRange(options);
+  let query = client
     .from('employee_documents')
     .select(
       'id, employee_id, document_type, version, storage_path, mime_type, size_bytes, status, reviewed_by, reviewed_at, review_note, created_at, employee:employees(id, employee_code, full_name)',
-    )
-    .order('created_at', { ascending: false });
+      { count: 'exact' },
+    );
+
+  if (options?.documentType) {
+    query = query.eq('document_type', options.documentType);
+  }
+  if (options?.status) {
+    query = query.eq('status', options.status);
+  }
+
+  const { data, count, error } = await query
+    .order('created_at', { ascending: false })
+    .range(from, to);
 
   if (error) throw new Error(mapServerError(error));
-  return (data ?? []) as unknown as EmployeeDocument[];
+  const rows = (data ?? []) as unknown as EmployeeDocument[];
+  return attachPaginationMeta(rows, { count, page, pageSize, to });
 }
 
 export async function uploadAndRegisterDocument(

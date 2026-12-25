@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { addDaysISO, buildLocalTimestampIso } from '@/lib/geo';
 
 const TIME_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -31,7 +32,7 @@ export const overtimeRequestSchema = z.object({
 });
 
 /**
- * Convert WITA date + 24h start/end times to ISO UTC/offset strings.
+ * Convert company-local date + 24h start/end times to ISO offset strings using the active company's timezone.
  * Overnight is automatically supported when end_time <= start_time or isOvernight = true.
  */
 export function buildOvertimeTimestampsWita(input: {
@@ -39,16 +40,15 @@ export function buildOvertimeTimestampsWita(input: {
   startTime: string;
   endTime: string;
   isOvernight?: boolean;
+  timeZone?: string;
 }): { startAtIso: string; endAtIso: string; estimatedMinutes: number } {
+  const tz = input.timeZone && input.timeZone.trim() ? input.timeZone.trim() : 'Asia/Makassar';
   const overnight = Boolean(input.isOvernight) || input.endTime <= input.startTime;
-  const startAt = `${input.workDate}T${input.startTime}:00+08:00`;
-  let endDate = input.workDate;
-  if (overnight) {
-    const dt = new Date(`${input.workDate}T00:00:00Z`);
-    dt.setUTCDate(dt.getUTCDate() + 1);
-    endDate = dt.toISOString().slice(0, 10);
-  }
-  const endAt = `${endDate}T${input.endTime}:00+08:00`;
+  const startAt = buildLocalTimestampIso(input.workDate, input.startTime, tz);
+  const endDate = overnight ? addDaysISO(input.workDate, 1) : input.workDate;
+  const endAt = buildLocalTimestampIso(endDate, input.endTime, tz);
   const estimatedMinutes = Math.floor((Date.parse(endAt) - Date.parse(startAt)) / 60_000);
   return { startAtIso: startAt, endAtIso: endAt, estimatedMinutes };
 }
+
+export const buildOvertimeTimestamps = buildOvertimeTimestampsWita;

@@ -51,9 +51,20 @@ async function callOptional<T>(invoke: () => Promise<T>, fallback: T): Promise<T
   }
 }
 
+function formatThousandInput(raw: string | number): string {
+  const str = typeof raw === 'number' ? String(Math.trunc(raw)) : raw;
+  const digits = str.replace(/\D/g, '');
+  if (!digits) return '';
+  const normalized = digits.replace(/^0+(?=\d)/, '');
+  return normalized.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
 function parseNonNegativeInt(raw: string, label: string): { value: number; error: string | null } {
-  const trimmed = raw.trim();
+  const trimmed = raw.trim().replace(/\./g, '');
   if (trimmed === '') return { value: 0, error: null };
+  if (!/^-?\d+$/.test(trimmed)) {
+    return { value: 0, error: `${label} harus berupa bilangan bulat tanpa desimal.` };
+  }
   const num = Number(trimmed);
   if (!Number.isFinite(num) || !Number.isInteger(num)) {
     return { value: 0, error: `${label} harus berupa bilangan bulat tanpa desimal.` };
@@ -149,12 +160,12 @@ export function AdminPayrollPage() {
   const [finalizing, setFinalizing] = React.useState(false);
   const [previewUrl, setPreviewUrl] = React.useState<string | null>(null);
 
-  // Salary component form
+  // Salary component form (starts empty/unselected to prevent accidental salary overwrites)
   const [compEmpId, setCompEmpId] = React.useState('');
   const [compMonth, setCompMonth] = React.useState('2026-11');
-  const [compBase, setCompBase] = React.useState('4000000');
-  const [compFixed, setCompFixed] = React.useState('300000');
-  const [compMeal, setCompMeal] = React.useState('25000');
+  const [compBase, setCompBase] = React.useState('');
+  const [compFixed, setCompFixed] = React.useState('');
+  const [compMeal, setCompMeal] = React.useState('');
   const [savingComp, setSavingComp] = React.useState(false);
 
   React.useEffect(() => {
@@ -236,9 +247,11 @@ export function AdminPayrollPage() {
 
       if (empRes.status === 'fulfilled') {
         setEmployees(empRes.value);
-        const stillExists = empRes.value.some((e) => e.id === compEmpId);
-        if (!stillExists) {
-          setCompEmpId(empRes.value[0]?.id ?? '');
+        if (compEmpId && !empRes.value.some((e) => e.id === compEmpId)) {
+          setCompEmpId('');
+          setCompBase('');
+          setCompFixed('');
+          setCompMeal('');
         }
       } else {
         errors.push(
@@ -436,12 +449,42 @@ export function AdminPayrollPage() {
     }
   };
 
+  const handleSelectComponentEmployee = (nextEmpId: string) => {
+    setCompEmpId(nextEmpId);
+    setErrorMsg(null);
+    if (!nextEmpId) {
+      setCompBase('');
+      setCompFixed('');
+      setCompMeal('');
+      return;
+    }
+    const latestComp = [...components]
+      .filter((c) => c.employee_id === nextEmpId)
+      .sort((a, b) => b.effective_from.localeCompare(a.effective_from))[0];
+    if (latestComp) {
+      setCompBase(formatThousandInput(latestComp.base_salary));
+      setCompFixed(formatThousandInput(latestComp.fixed_allowance));
+      setCompMeal(formatThousandInput(latestComp.meal_rate));
+      if (latestComp.effective_from.length >= 7) {
+        setCompMonth(latestComp.effective_from.slice(0, 7));
+      }
+    } else {
+      setCompBase('');
+      setCompFixed('');
+      setCompMeal('');
+    }
+  };
+
   const handleSaveSalaryComponent = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
     setToastMsg(null);
     if (!compEmpId || !/^\d{4}-\d{2}$/.test(compMonth)) {
       setErrorMsg('Pilih karyawan dan bulan efektif.');
+      return;
+    }
+    if (compBase.trim() === '') {
+      setErrorMsg('Gaji pokok wajib diisi.');
       return;
     }
     const baseParsed = parseNonNegativeInt(compBase, 'Gaji pokok');
@@ -1406,12 +1449,12 @@ export function AdminPayrollPage() {
                 <select
                   id="comp-emp"
                   value={compEmpId}
-                  onChange={(e) => setCompEmpId(e.target.value)}
+                  onChange={(e) => handleSelectComponentEmployee(e.target.value)}
                   className="min-h-[40px] w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"
                 >
-                  {employees.length === 0 ? (
-                    <option value="">Belum ada data karyawan</option>
-                  ) : null}
+                  <option value="">
+                    {employees.length === 0 ? 'Belum ada data karyawan' : '-- Pilih karyawan --'}
+                  </option>
                   {employees.map((emp) => (
                     <option key={emp.id} value={emp.id}>
                       {emp.employee_code} · {emp.full_name}
@@ -1436,10 +1479,12 @@ export function AdminPayrollPage() {
                 </label>
                 <Input
                   id="comp-base"
-                  type="number"
-                  min={0}
+                  type="text"
+                  inputMode="numeric"
+                  placeholder="mis. 7.500.000"
+                  className="tabular-nums"
                   value={compBase}
-                  onChange={(e) => setCompBase(e.target.value)}
+                  onChange={(e) => setCompBase(formatThousandInput(e.target.value))}
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -1449,10 +1494,12 @@ export function AdminPayrollPage() {
                   </label>
                   <Input
                     id="comp-fixed"
-                    type="number"
-                    min={0}
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="0"
+                    className="tabular-nums"
                     value={compFixed}
-                    onChange={(e) => setCompFixed(e.target.value)}
+                    onChange={(e) => setCompFixed(formatThousandInput(e.target.value))}
                   />
                 </div>
                 <div className="space-y-1">
@@ -1461,14 +1508,16 @@ export function AdminPayrollPage() {
                   </label>
                   <Input
                     id="comp-meal"
-                    type="number"
-                    min={0}
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="0"
+                    className="tabular-nums"
                     value={compMeal}
-                    onChange={(e) => setCompMeal(e.target.value)}
+                    onChange={(e) => setCompMeal(formatThousandInput(e.target.value))}
                   />
                 </div>
               </div>
-              <Button type="submit" className="w-full" disabled={savingComp}>
+              <Button type="submit" className="w-full" disabled={savingComp || !compEmpId}>
                 {savingComp ? 'Menyimpan…' : 'Simpan komponen'}
               </Button>
             </form>

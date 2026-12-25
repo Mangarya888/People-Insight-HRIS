@@ -29,7 +29,7 @@ export function EmployeeDashboardPage() {
       try {
         const [sumRes, attRes] = await Promise.all([
           getMySummary(),
-          getMyTodayAttendance(),
+          getMyTodayAttendance(context.employee_id),
         ]);
         if (active) {
           setSummary(sumRes);
