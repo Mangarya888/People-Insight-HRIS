@@ -1410,3 +1410,137 @@ export interface EmployeeOffboardingSummary {
     full_name: string;
   } | null;
 }
+
+// ============================================================================
+// G15-B.6: Enterprise Integration & System Reliability (0034)
+// ============================================================================
+
+export type OutboxEventStatus =
+  | 'pending'
+  | 'processing'
+  | 'delivered'
+  | 'retrying'
+  | 'dead_letter';
+
+export type DeliveryOutcome = 'success' | 'failed';
+export type ApiKeyStatus = 'active' | 'revoked' | 'expired';
+export type ReliabilityStatus = 'healthy' | 'degraded' | 'critical';
+
+export interface IntegrationWebhookEndpoint {
+  id: string;
+  company_id: string;
+  name: string;
+  target_url: string;
+  secret_sha256: string;
+  subscribed_events: string[];
+  is_active: boolean;
+  max_retries: number;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface IntegrationOutboxEvent {
+  id: string;
+  company_id: string;
+  event_type: string;
+  aggregate_type: string;
+  aggregate_id: string;
+  idempotency_key: string;
+  payload: Record<string, unknown>;
+  status: OutboxEventStatus;
+  attempt_count: number;
+  max_attempts: number;
+  next_attempt_at: string;
+  last_error: string | null;
+  signature_sha256: string;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface EmitIntegrationEventResult {
+  replayed: boolean;
+  event_id: string;
+  event_type: string;
+  status: OutboxEventStatus;
+  signature_sha256: string;
+}
+
+export interface IntegrationDeliveryAttempt {
+  id: string;
+  company_id: string;
+  event_id: string;
+  endpoint_id: string | null;
+  attempt_no: number;
+  http_status: number | null;
+  latency_ms: number;
+  outcome: DeliveryOutcome;
+  error_message: string | null;
+  created_at: string;
+}
+
+export interface IntegrationApiKey {
+  id: string;
+  company_id: string;
+  key_name: string;
+  key_prefix: string;
+  key_hash_sha256: string;
+  scopes: string[];
+  rate_limit_per_min: number;
+  status: ApiKeyStatus;
+  expires_at: string;
+  last_used_at: string | null;
+  revoked_at: string | null;
+  revoked_by: string | null;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface IssuedSyntheticApiKey {
+  id: string;
+  company_id: string;
+  key_name: string;
+  key_prefix: string;
+  key_hash_sha256: string;
+  synthetic_key: string;
+  scopes: string[];
+  rate_limit_per_min: number;
+  status: ApiKeyStatus;
+  expires_at: string;
+  simulation_only: boolean;
+}
+
+export interface ApiKeyVerifyResult {
+  valid: boolean;
+  reason?: string;
+  key_id?: string;
+  company_id?: string;
+  key_name?: string;
+  scopes?: string[];
+  rate_limit_per_min?: number;
+}
+
+export interface SystemReliabilityAudit {
+  id: string;
+  company_id: string;
+  executed_by: string;
+  rls_coverage_pct: number;
+  secdef_safe_pct: number;
+  private_buckets_count: number;
+  unvalidated_constraints_count: number;
+  pending_outbox_count: number;
+  dead_letter_count: number;
+  overall_status: ReliabilityStatus;
+  details: {
+    public_tables_total?: number;
+    rls_enabled_tables?: number;
+    secdef_total?: number;
+    secdef_safe?: number;
+    public_buckets_count?: number;
+    active_api_keys?: number;
+    active_webhook_endpoints?: number;
+  };
+  created_at: string;
+}

@@ -126,3 +126,18 @@ Total tabel `public` ber-RLS meningkat dari **64 → 73** (+9 tabel aditif, selu
 | `payroll_bank_batches` | `0033` | `UNIQUE(company_id, idempotency_key)`, `CHECK (simulation_only = true)`, `CHECK (char_length(payload_sha256) = 64)`, trigger `trg_bank_batches_append_only` | Log append-only ekspor CSV transfer bank sintetis (`regular`/`offcycle`/`revision` berstatus final) lengkap dengan `csv_payload` dan checksum `SHA-256`. |
 
 *Catatan kolom tambahan pada tabel eksisting:* `post_lock_adjustment_queue` (`0031`) ditambah kolom audit `applied_payroll_period_id` (composite FK ke `payroll_periods(id, company_id)`) & `applied_at` untuk konsumsi teraudit saat kalkulasi statutory draft payroll.
+
+
+---
+
+## Ekstensi Skema G15-B.6 — Enterprise Integration & System Reliability (`0034`)
+
+Total tabel `public` ber-RLS meningkat dari **73 → 78** (+5 tabel aditif, seluruhnya memiliki `company_id`, composite FK, dan RLS aktif tanpa direct write policy):
+
+| Tabel Baru | Migrasi | Kunci & Relasi Utama | Fungsi Bisnis |
+|---|---|---|---|
+| `integration_webhook_endpoints` | `0034` | `UNIQUE(id, company_id)`, `company_id → companies(id)`, CHECK URL `https://` / `http://127.0.0.1` + blokir SSRF `169.254.169.254`, `secret_sha256` (64-hex), `max_retries BETWEEN 1 AND 10` | Registrasi endpoint webhook per entitas tanpa penyimpanan plaintext secret dan terlindungi dari SSRF metadata. |
+| `integration_outbox_events` | `0034` | `UNIQUE(id, company_id)`, `UNIQUE(company_id, idempotency_key)`, `status IN ('pending','processing','delivered','retrying','dead_letter')`, `signature_sha256` (64-hex), indeks `idx_outbox_events_company_status_next` | Antrean transactional outbox idempoten dengan dukungan worker `FOR UPDATE SKIP LOCKED`, retry backoff eksponensial, dan eskalasi dead-letter. |
+| `integration_delivery_attempts` | `0034` | Composite FK `(event_id, company_id)` → `integration_outbox_events` & `(endpoint_id, company_id)` → `integration_webhook_endpoints`, trigger `trg_delivery_attempts_append_only` | Log audit append-only immutable untuk setiap percobaan pengiriman webhook (`attempt_no`, `http_status`, `latency_ms`, `outcome`, `error_message`). |
+| `integration_api_keys` | `0034` | `company_id → companies(id)`, `key_hash_sha256 UNIQUE` (64-hex), `key_prefix`, `scopes text[]`, `rate_limit_per_min BETWEEN 1 AND 1000`, `status IN ('active','revoked','expired')` | Penyimpanan kredensial API key sintetis (`pi_sim_...`) berbasis hash SHA-256 + prefix saja (0 plaintext), lengkap dengan scope dan pencabutan. |
+| `system_reliability_audits` | `0034` | `company_id → companies(id)`, `executed_by → profiles(id)`, `overall_status IN ('healthy','degraded','critical')`, indeks `idx_reliability_audits_company_created` | Snapshot audit reliabilitas periodik berbasis katalog PostgreSQL (`rls_coverage_pct`, `secdef_safe_pct`, `private_buckets_count`, `unvalidated_constraints_count`, `pending_outbox_count`, `dead_letter_count`). |

@@ -51,6 +51,10 @@ const ERROR_CODE_MESSAGES: Record<string, string> = {
   DUPLICATE_SETTLEMENT: 'Data offboarding ini sudah memiliki run final settlement.',
   INVALID_IDEMPOTENCY_KEY: 'Kunci idempotensi transaksi minimal 4 karakter.',
   RULE_SET_MISSING: 'Aturan tarif statutory aktif tidak ditemukan untuk periode ini.',
+  SSRF_BLOCKED: 'URL tujuan metadata atau link-local diblokir demi keamanan (SSRF protection).',
+  INVALID_WEBHOOK_URL: 'URL webhook wajib menggunakan https:// atau http://127.0.0.1.',
+  DELIVERY_LOG_IMMUTABLE: 'Log percobaan pengiriman webhook bersifat permanen dan append-only.',
+  INVALID_REPLAY_REASON: 'Alasan replay dead-letter minimal 5 karakter.',
 };
 
 /**

@@ -55,14 +55,14 @@ export function LoginPage() {
       {/* Left 40% Brand Panel (Desktop) */}
       <div className="hidden lg:flex lg:col-span-5 flex-col justify-between bg-sidebar px-10 py-12 text-sidebar-foreground">
         <div className="flex items-center gap-3">
-          <UsersRound className="h-6 w-6 text-brand-sage" aria-hidden="true" />
+          <UsersRound className="h-6 w-6 text-brand-celadon" aria-hidden="true" />
           <span className="text-xl font-bold tracking-tight text-white">
             PeopleInsight
           </span>
         </div>
 
         <div className="max-w-md space-y-4">
-          <p className="text-xs font-medium uppercase tracking-wider text-brand-sage">
+          <p className="text-xs font-medium uppercase tracking-wider text-brand-celadon">
             Manage People. Understand Data.
           </p>
           <h2 className="text-2xl font-semibold leading-snug text-white">
@@ -75,7 +75,7 @@ export function LoginPage() {
         </div>
 
         <p className="text-xs text-sidebar-muted">
-          Lingkungan demonstrasi akademik · Data sintetis · Zona waktu WITA
+          Enterprise Multi-Company HRIS · Data sintetis · Zona waktu per entitas
         </p>
       </div>
 
@@ -99,7 +99,7 @@ export function LoginPage() {
           {!isSupabaseConfigured ? (
             <div
               role="status"
-              className="mt-4 rounded-lg border border-[#FDE68A] bg-[var(--warning-bg)] px-3.5 py-2.5 text-xs text-[var(--warning-text)]"
+              className="mt-4 rounded-lg border border-[var(--warning-border)] bg-[var(--warning-bg)] px-3.5 py-2.5 text-xs text-[var(--warning-text)]"
             >
               Environment Supabase (<code>VITE_SUPABASE_URL</code> dan{' '}
               <code>VITE_SUPABASE_PUBLISHABLE_KEY</code>) belum dikonfigurasi pada{' '}
@@ -111,7 +111,7 @@ export function LoginPage() {
             {activeError ? (
               <div
                 role="alert"
-                className="rounded-lg border border-[#FECACA] bg-[var(--danger-bg)] px-3.5 py-2.5 text-sm text-[var(--danger-text)]"
+                className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3.5 py-2.5 text-sm text-[var(--danger-text)]"
               >
                 {activeError}
               </div>

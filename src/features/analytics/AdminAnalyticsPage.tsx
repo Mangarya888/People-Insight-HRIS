@@ -38,7 +38,7 @@ import {
   formatDateID,
   formatPercent,
 } from '@/lib/format';
-import { formatTimeWita, getTodayWitaISO } from '@/lib/geo';
+import { formatTimeInTimezone, getTodayWitaISO } from '@/lib/geo';
 import { triggerReportPdfDownload } from '@/lib/reportPdf';
 import { buildSafeXlsxBytes, triggerXlsxDownload } from '@/lib/xlsx';
 import type { Department } from '@/types/domain';
@@ -67,6 +67,7 @@ const SUMMARY_COLUMNS = [
 export function AdminAnalyticsPage() {
   const { companies, activeCompanyId } = useAuth();
   const activeCompany = (companies ?? []).find((c) => c.id === activeCompanyId);
+  const activeTimezone = activeCompany?.timezone || 'Asia/Makassar';
   const canExportReports = usePermission('reports.export', 'any').allowed;
   const todayWita = getTodayWitaISO();
   const defaultStart = `${todayWita.slice(0, 7)}-01`;
@@ -149,7 +150,7 @@ export function AdminAnalyticsPage() {
           rows,
           [
             `PeopleInsight — Ringkasan Absensi (${activeCompany?.display_name ?? 'Perusahaan Aktif'})`,
-            `Periode: ${startDate} s.d. ${endDate} (WITA)`,
+            `Periode: ${startDate} s.d. ${endDate} (${activeTimezone})`,
           ],
         );
         triggerXlsxDownload(`${baseName}.xlsx`, bytes);
@@ -295,7 +296,7 @@ export function AdminAnalyticsPage() {
         {errorMsg ? (
           <div
             role="alert"
-            className="rounded-lg border border-[#FECACA] bg-[var(--danger-bg)] px-4 py-3 text-xs text-[var(--danger-text)]"
+            className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-4 py-3 text-xs text-[var(--danger-text)]"
           >
             {errorMsg}
           </div>
@@ -304,7 +305,7 @@ export function AdminAnalyticsPage() {
         {toastMsg ? (
           <div
             role="status"
-            className="rounded-lg border border-[#BBF7D0] bg-[var(--success-bg)] px-4 py-2.5 text-xs text-[var(--success-text)]"
+            className="rounded-lg border border-[var(--success-border)] bg-[var(--success-bg)] px-4 py-2.5 text-xs text-[var(--success-text)]"
           >
             {toastMsg}
           </div>
@@ -313,10 +314,12 @@ export function AdminAnalyticsPage() {
         {analytics ? (
           <FreshnessBanner
             rangeLabel={`${formatDateID(startDate)} – ${formatDateID(endDate)}`}
+            timezone={activeTimezone}
             lastRefreshed={
               analytics.freshness.last_refreshed_at
-                ? `${formatDateID(analytics.freshness.last_refreshed_at)}, ${formatTimeWita(
+                ? `${formatDateID(analytics.freshness.last_refreshed_at)}, ${formatTimeInTimezone(
                     analytics.freshness.last_refreshed_at,
+                    activeTimezone,
                   )}`
                 : 'Belum pernah dijalankan'
             }

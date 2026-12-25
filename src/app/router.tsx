@@ -20,6 +20,7 @@ import { AdminDataPage } from '@/features/data-management/AdminDataPage';
 import { AdminDocumentsPage } from '@/features/documents/AdminDocumentsPage';
 import { AdminEmployeesPage } from '@/features/employees/AdminEmployeesPage';
 import { EmployeeProfilePage } from '@/features/ess/EmployeeProfilePage';
+import { AdminIntegrationsPage } from '@/features/integrations/AdminIntegrationsPage';
 import { AdminLeaveManagementPage } from '@/features/leaves/AdminLeaveManagementPage';
 import { AdminLeavesPage } from '@/features/leaves/AdminLeavesPage';
 import { EmployeeLeavesPage } from '@/features/leaves/EmployeeLeavesPage';
@@ -212,6 +213,14 @@ export function AppRouter() {
         }
       >
         <Route path="/admin/access-control" element={<AdminRbacPage />} />
+      </Route>
+
+      <Route
+        element={
+          <ProtectedRoute requiredPermissions={['access_control.manage', 'organization.manage']} />
+        }
+      >
+        <Route path="/admin/integrations" element={<AdminIntegrationsPage />} />
       </Route>
 
       <Route

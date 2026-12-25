@@ -646,3 +646,16 @@ Pada milestone **G15-B.5**, modul penggajian (`Payroll`) diperluas secara aditif
 4. **Controlled Revision Runs & Bank Batch CSV Sintetis (`0033`):** Revisi pasca-finalisasi hanya dilakukan secara append-only (`payroll_revision_runs`) dengan penegakan Segregation of Duties (`approved_by <> requested_by`) di PostgreSQL tanpa mengubah snapshot periode final asal. Ekspor CSV bank transfer hanya menerima sumber `finalized` dan wajib berlabel `SIMULATION_ONLY` + checksum `SHA-256`.
 5. **Payslip PDF v2 & UI Payroll Prussian & Celadon:** Seluruh antarmuka Payroll Admin/ESS dan Payslip PDF v2 telah diselaraskan ke sistem desain resmi **Prussian & Celadon** (`#13222E`, `#2F6660`, `#F4F7F6`), menggunakan timezone perusahaan aktif secara dinamis, dan membawa disclaimer netral `SIMULASI - BUKAN DOKUMEN PAJAK/BANK RIIL` (0 teks `"simulasi akademik"`).
 6. **Status Kesiapan:** **G15-B.5 COMPLETE pada local isolated dev** (`33/33` migrasi, `73/73` RLS, `192/192` safe `SECURITY DEFINER`, `129/129` Vitest, `25/25` SQL acceptance, `22/22` authenticated JWT, `6/6` concurrency `pg_locks`, `6/6` E2E + `12/12` Visual QA, `4/4` sub-ms `EXPLAIN ANALYZE`). Belum production-ready dan belum dideploy.
+
+
+---
+
+## Addendum G15-B.6 — Enterprise Integration & System Reliability (COMPLETE — Local Isolated Dev)
+
+Pada milestone **G15-B.6**, PeopleInsight HRIS 2.0 diperluas secara aditif (`0034`) dengan fondasi integrasi enterprise dan audit reliabilitas sistem tanpa memanggil layanan eksternal riil dan tetap berbiaya Rp0:
+
+1. **Transactional Outbox, Webhook SSRF-Hardened & Dead-Letter Queue (`0034`):** Mendukung enqueue event idempoten (`emit_integration_event`), pengambilan batch paralel bebas duplikasi (`claim_outbox_events_for_delivery` via `FOR UPDATE SKIP LOCKED`), pencatatan attempt append-only immutable dengan backoff eksponensial & eskalasi otomatis ke `dead_letter`, serta `replay_dead_letter_event` dengan alasan wajib. URL webhook dibatasi pada `https://` / `http://127.0.0.1` dan memblokir alamat metadata cloud (`169.254.169.254`).
+2. **Scoped Synthetic API Keys (`0034`):** Penerbitan API key sintetis (`pi_sim_...`) bersifat tampil-sekali; database hanya menyimpan `key_prefix` dan `key_hash_sha256` (0 plaintext), mendukung verifikasi scope, rate limit, masa berlaku, isolasi perusahaan, dan pencabutan satu klik.
+3. **System Reliability & Invariant Audit (`0034`):** Audit langsung terhadap katalog PostgreSQL & antrean outbox perusahaan aktif (`run_system_reliability_audit`), ditampilkan pada konsol `/admin/integrations` (Prussian & Celadon, khusus role berwenang `access_control.manage` / `organization.manage`).
+4. **Penutupan 2 Polish Minor P3 (`DEF-G15B4-UI-MINOR-01` & `02`):** Seluruh label `"akademik"` dan `"WITA"` statis pada `LoginPage`, `FreshnessBanner`, `AdminDashboardPage`, dan `AdminAnalyticsPage` telah diganti dengan konteks enterprise multi-entitas dan zona waktu perusahaan dinamis; layout topbar mobile `390px` di `AppShell.tsx` telah dirapikan tanpa overflow.
+5. **Status Kesiapan:** **G15-B.6 COMPLETE pada local isolated dev** (`34/34` migrasi, `78/78` RLS, `202/202` safe `SECURITY DEFINER`, `133/133` Vitest, `8/8` SQL acceptance, `10/10` authenticated JWT, `4/4` concurrency `pg_locks`, `5/5` E2E + `9/9` Visual QA, `4/4` sub-ms `EXPLAIN ANALYZE`). Belum production-ready dan belum dideploy.

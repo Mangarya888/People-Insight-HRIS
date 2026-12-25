@@ -438,3 +438,23 @@ Catatan: Status masih **local isolated dev, belum production-ready / belum didep
 
 - **Defect Register G15-B.5:** `DEF-G15B5-01` (P1), `DEF-G15B5-02` (P0), `DEF-G15B5-03` (P1), `DEF-G15B5-04` (P2) — seluruhnya **CLOSED** (`0` P0/P1/P2 terbuka).
 - Rujukan lengkap: `docs/G15_B5_PAYROLL_EXPANSION_REPORT.md`, `docs/G15_B5_DEFECT_REGISTER.md`, `docs/G15_B5_FINAL_ACCEPTANCE_REPORT.md`.
+
+
+---
+
+## Seksi G15-B.6 — Enterprise Integration & System Reliability (COMPLETE — Local Isolated Dev)
+
+**Ringkasan Status:** **G15-B.6 COMPLETE** *(local isolated dev; belum production-ready / belum dideploy; tanpa webhook/API eksternal riil)*
+
+| Gate | Hasil Aktual | Artefak / Skrip Uji |
+|---|---|---|
+| **PASS STATIC** | **3 / 3** (`lint`, `typecheck`, `build` EXIT 0) | `npm run lint`, `npm run typecheck`, `npm run build` |
+| **PASS MOCKED UNIT** | **133 / 133** (`28 / 28` file) | `npx vitest run` (termasuk `tests/unit/g15b6-integrations-reliability-ui.test.tsx` `4/4`) |
+| **PASS LIVE DATABASE** | **8 / 8** SQL Acceptance (`34/34` migrasi, `78/78` RLS, `202/202` safe `SECURITY DEFINER`, `4/4` Storage privat, `0` unvalidated constraints) | `supabase/tests/g15b6_integration_reliability_acceptance.sql` (`T01–T08`, `BEGIN ... ROLLBACK`) |
+| **PASS AUTHENTICATED** | **10 / 10** HS256 JWT + `ANON_KEY` lintas `ANON, P0, P1, P3, P4, P5, P7, P8, P9` | `b6_phase_a_security.cjs` (`B6-SEC-01..10`) — isolasi `PI-HQ` vs `PI-SG`, non-admin ditolak, direct write `403`, SSRF `400` |
+| **PASS CONCURRENCY** | **4 / 4** 2-sesi paralel PostgreSQL dengan bukti `pg_locks` | `b6_phase_a_concurrency.cjs` (`C1` `SKIP LOCKED` 0 overlap, `C2` dup emit `waiting=1`, `C3` concurrent DLQ replay `waiting=1`, `C4` parallel HQ & SG audit) |
+| **PASS BROWSER E2E & VISUAL QA** | **5 / 5** E2E (`E2E-1..E2E-5`) + **9 / 9** Visual QA (`1440/1280/768/390px`) | `b6_phase_c_e2e_visual.cjs` pada isolated Vite `5175` → `54321` + Chrome CDP `9222`: `0` remote `supabase.co`, `0` console/page/unexpected HTTP errors (`1` expected negative `400` SSRF), `0` horizontal/header overflow, `0` `"akademik"`, `0` static `WITA` |
+| **PERFORMANCE BENCHMARK** | **4 / 4** sub-ms (`0` disk read) | `EXPLAIN (ANALYZE, BUFFERS)`: `Q1` `0.066 ms` (`idx_outbox_events_company_created`), `Q2` `0.043 ms` (`idx_api_keys_company_status`), `Q3` `0.031 ms` (`idx_reliability_audits_company_created`), `Q4` `0.066 ms` (`idx_delivery_attempts_event`) |
+
+- **Defect Register G15-B.6:** `DEF-G15B4-UI-MINOR-01` (P3), `DEF-G15B4-UI-MINOR-02` (P3), dan `DEF-G15B6-01` (P2) — seluruhnya **CLOSED** (`0` P0/P1/P2/P3 terbuka).
+- Rujukan lengkap: `docs/G15_B6_INTEGRATION_RELIABILITY_REPORT.md`, `docs/G15_B6_DEFECT_REGISTER.md`, `docs/G15_B6_FINAL_ACCEPTANCE_REPORT.md`.

@@ -32,7 +32,7 @@ import { listEmployees } from '@/features/employees/employeeService';
 import { listAdminLeaves } from '@/features/leaves/leaveService';
 import { usePermission } from '@/features/rbac/usePermission';
 import { formatDateID, formatPercent } from '@/lib/format';
-import { formatTimeWita, getTodayWitaISO } from '@/lib/geo';
+import { formatTimeInTimezone, getTodayWitaISO } from '@/lib/geo';
 import type { AttendanceRecord, LeaveRequest } from '@/types/domain';
 
 const STATUS_CHART_META: Record<string, { label: string; color: string }> = {
@@ -309,10 +309,12 @@ export function AdminDashboardPage() {
         {analytics ? (
           <FreshnessBanner
             rangeLabel={`${formatDateID(monthStart)} – ${formatDateID(todayLocal)}`}
+            timezone={activeTimezone}
             lastRefreshed={
               analytics.freshness.last_refreshed_at
-                ? `${formatDateID(analytics.freshness.last_refreshed_at)}, ${formatTimeWita(
+                ? `${formatDateID(analytics.freshness.last_refreshed_at)}, ${formatTimeInTimezone(
                     analytics.freshness.last_refreshed_at,
+                    activeTimezone,
                   )}`
                 : 'Belum dijalankan'
             }
@@ -531,7 +533,7 @@ export function AdminDashboardPage() {
                     <div>
                       <p className="text-sm font-medium">{att.employee?.full_name ?? '—'}</p>
                       <p className="text-xs text-muted-foreground tabular-nums">
-                        Masuk: {formatTimeWita(att.check_in_at)}
+                        Masuk: {formatTimeInTimezone(att.check_in_at, activeTimezone)}
                       </p>
                     </div>
                     <StatusChip

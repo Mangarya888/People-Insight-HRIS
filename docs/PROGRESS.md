@@ -206,3 +206,29 @@ Migrasi `0024_g9_3h_multi_company_master_data_hardening.sql` diterapkan lokal (2
    - `PASS BROWSER E2E & VISUAL QA`: `6/6` E2E + `12/12` Visual QA (`1440/1280/768/390px`, `0` horizontal overflow, `0` console/page/unexpected HTTP errors, `0` remote `supabase.co`).
    - `PERFORMANCE BENCHMARK`: `4/4` `EXPLAIN (ANALYZE, BUFFERS)` sub-ms (`0.020–0.268 ms`, `0` disk read).
 4. **Defect Register:** `4/4` defect (`DEF-G15B5-01..04`) **CLOSED**; **`0` P0/P1/P2 terbuka**. Laporan lengkap tersedia di `docs/G15_B5_PAYROLL_EXPANSION_REPORT.md`, `docs/G15_B5_DEFECT_REGISTER.md`, dan `docs/G15_B5_FINAL_ACCEPTANCE_REPORT.md`.
+
+
+---
+
+## Milestone G15-B.6 — Enterprise Integration & System Reliability (COMPLETE — Local Isolated Dev)
+
+**Status:** **G15-B.6 COMPLETE** *(local isolated dev, belum production-ready / belum dideploy; tanpa webhook/API eksternal riil)*  
+**Baseline Sebelum G15-B.6:** Git `ebd8f9f` (`v2.0-g15-b5-complete`, `33/33` migrasi, `73/73` RLS, `192/192` safe `SECURITY DEFINER`, `129/129` Vitest).
+
+### Ringkasan Penyelesaian (Phase A–D)
+1. **Database Aditif (`0034_g15b6_enterprise_integration_reliability.sql`):**
+   - Menambahkan 5 tabel ber-RLS + composite FK: `integration_webhook_endpoints` (SSRF-hardened), `integration_outbox_events` (`SKIP LOCKED` + retry backoff + DLQ), `integration_delivery_attempts` (append-only immutable), `integration_api_keys` (zero plaintext: `key_prefix` + `key_hash_sha256`), dan `system_reliability_audits`.
+   - Menambahkan 9 RPC `SECURITY DEFINER` (`SET search_path = ''`) + 1 fungsi trigger immutability (`+10` total).
+   - **Baseline Live DB Aktual:** **`34/34` migrasi**, **`78/78` tabel RLS aktif**, **`202/202` fungsi `SECURITY DEFINER` aman**, **`4/4` bucket Storage privat**, **`0` unvalidated constraints**.
+2. **Frontend Konsol Integrasi & Reliabilitas + Penutupan 2 Polish P3:**
+   - Menambahkan `src/features/integrations/integrationService.ts` dan `AdminIntegrationsPage.tsx` (rute `/admin/integrations` + navigasi sidebar `AppShell.tsx` khusus otorisasi `access_control.manage` / `organization.manage`) bertema resmi **Prussian & Celadon**.
+   - Menutup `DEF-G15B4-UI-MINOR-01` (`LoginPage.tsx`, `FreshnessBanner.tsx`, `AdminDashboardPage.tsx`, `AdminAnalyticsPage.tsx` bebas `"akademik"` dan `"WITA"` statis) dan `DEF-G15B4-UI-MINOR-02` (topbar mobile `390px` `AppShell.tsx` bersih tanpa terpotong).
+3. **Bukti Terpisah 7 Gate:**
+   - `PASS STATIC`: `3/3` (`lint`, `typecheck`, `build` EXIT 0).
+   - `PASS MOCKED UNIT`: `133/133` (`28/28` file, termasuk `g15b6-integrations-reliability-ui.test.tsx`).
+   - `PASS LIVE DATABASE`: `8/8` SQL acceptance (`g15b6_integration_reliability_acceptance.sql`).
+   - `PASS AUTHENTICATED`: `10/10` HS256 JWT + `ANON_KEY` lintas `ANON, P0–P9`.
+   - `PASS CONCURRENCY`: `4/4` skenario 2-sesi PostgreSQL (`pg_locks`: `FOR UPDATE SKIP LOCKED` 0 overlap, `advisory:ExclusiveLock`).
+   - `PASS BROWSER E2E & VISUAL QA`: `5/5` E2E + `9/9` Visual QA (`1440/1280/768/390px`, `0` overflow, `0` header overflow, `0` console/page/unexpected HTTP errors, `0` remote `supabase.co`).
+   - `PERFORMANCE BENCHMARK`: `4/4` `EXPLAIN (ANALYZE, BUFFERS)` sub-ms (`0.031–0.066 ms`, `0` disk read).
+4. **Defect Register:** `3/3` (`DEF-G15B4-UI-MINOR-01`, `DEF-G15B4-UI-MINOR-02`, `DEF-G15B6-01`) **CLOSED**; **`0` P0/P1/P2/P3 terbuka**. Rujukan: `docs/G15_B6_INTEGRATION_RELIABILITY_REPORT.md`, `docs/G15_B6_DEFECT_REGISTER.md`, `docs/G15_B6_FINAL_ACCEPTANCE_REPORT.md`.

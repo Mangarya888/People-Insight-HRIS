@@ -23,6 +23,7 @@ import {
   User,
   UsersRound,
   Wallet,
+  Webhook,
   X,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -191,6 +192,13 @@ const ADMIN_NAV_ITEMS: NavItem[] = [
     icon: ShieldCheck,
     group: 'Sistem',
     requiredPermissions: ['access_control.view', 'access_control.manage'],
+  },
+  {
+    label: 'Integrasi & Reliabilitas',
+    to: '/admin/integrations',
+    icon: Webhook,
+    group: 'Sistem',
+    requiredPermissions: ['access_control.manage', 'organization.manage'],
   },
   {
     label: 'Pengaturan',
@@ -493,18 +501,18 @@ export function AppShell({ role, pageTitle, children }: AppShellProps) {
 
       {/* Main Content Column */}
       <div className="flex min-h-screen flex-col lg:pl-[248px]">
-        <header className="sticky top-0 z-20 flex h-14 md:h-16 items-center justify-between border-b border-border bg-card px-4 md:px-6 lg:px-8">
-          <div className="flex items-center gap-3 min-w-0">
+        <header className="sticky top-0 z-20 flex h-14 md:h-16 items-center justify-between gap-2 border-b border-border bg-card px-3 sm:px-4 md:px-6 lg:px-8">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
-              className="lg:hidden inline-flex h-11 w-11 items-center justify-center rounded-lg text-foreground hover:bg-secondary"
+              className="lg:hidden inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-foreground hover:bg-secondary"
               aria-label="Buka menu navigasi"
             >
               <Menu className="h-5 w-5" aria-hidden="true" />
             </button>
-            <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-foreground lg:hidden">
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-xs sm:text-sm font-semibold leading-tight text-foreground lg:hidden">
                 {pageTitle}
               </p>
               <p className="hidden lg:flex items-center gap-1.5 truncate text-xs font-medium text-foreground">
@@ -517,7 +525,7 @@ export function AppShell({ role, pageTitle, children }: AppShellProps) {
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             <NotificationBell />
             {companies && companies.length > 0 && switchCompany ? (
               <select
@@ -531,7 +539,7 @@ export function AppShell({ role, pageTitle, children }: AppShellProps) {
                     setSwitchError(res.error);
                   }
                 }}
-                className="h-9 max-w-[200px] rounded-lg border border-border bg-secondary px-2.5 text-xs font-medium text-foreground"
+                className="h-9 max-w-[116px] sm:max-w-[200px] truncate rounded-lg border border-border bg-secondary px-2 sm:px-2.5 text-xs font-medium text-foreground"
               >
                 {companies.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -547,7 +555,7 @@ export function AppShell({ role, pageTitle, children }: AppShellProps) {
               type="button"
               onClick={handleLogout}
               aria-label="Keluar dari sesi"
-              className="inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground hover:bg-secondary"
+              className="inline-flex h-9 items-center gap-1.5 sm:gap-2 rounded-lg border border-border bg-card px-2.5 sm:px-3 text-xs font-medium text-foreground hover:bg-secondary"
             >
               <LogOut className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
               <span className="hidden sm:inline">Keluar</span>

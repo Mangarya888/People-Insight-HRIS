@@ -87,3 +87,30 @@ export function formatTimeWita(isoTimestamp: string | null | undefined): string 
   }).format(date);
   return `${parts.replace(':', '.')} WITA`;
 }
+
+export function formatTimeInTimezone(
+  isoTimestamp: string | null | undefined,
+  timeZone = 'Asia/Makassar',
+): string {
+  if (!isoTimestamp) return '—';
+  const date = new Date(isoTimestamp);
+  if (Number.isNaN(date.getTime())) return '—';
+  const safeTz = timeZone && timeZone.trim() ? timeZone.trim() : 'Asia/Makassar';
+  try {
+    const parts = new Intl.DateTimeFormat('id-ID', {
+      timeZone: safeTz,
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).format(date);
+    return `${parts.replace(':', '.')} (${safeTz})`;
+  } catch {
+    const parts = new Intl.DateTimeFormat('id-ID', {
+      timeZone: 'Asia/Makassar',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).format(date);
+    return `${parts.replace(':', '.')} (Asia/Makassar)`;
+  }
+}
