@@ -140,7 +140,7 @@ describe('Sprint 2B — [UX-P1-2] PageTabs, ChartCard Empty/tableView, ExportDro
       resolve(process.cwd(), 'src/features/payroll/AdminPayrollPage.tsx'),
       'utf8',
     );
-    expect(payrollSrc).toContain('lg:grid-cols-5');
+    expect(payrollSrc).toContain('xl:grid-cols-5');
 
     const settingsSrc = readFileSync(
       resolve(process.cwd(), 'src/features/settings/SettingsPage.tsx'),

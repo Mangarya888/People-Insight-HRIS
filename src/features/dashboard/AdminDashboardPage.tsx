@@ -262,6 +262,7 @@ export function AdminDashboardPage() {
   );
 
   const totalStatusCount = statusCompositionData.reduce((sum, item) => sum + item.value, 0);
+  const activeStatusSliceCount = statusCompositionData.filter((item) => item.value > 0).length;
 
   return (
     <AppShell role="admin" pageTitle="Ringkasan SDM">
@@ -661,7 +662,7 @@ export function AdminDashboardPage() {
                         nameKey="name"
                         innerRadius={48}
                         outerRadius={74}
-                        paddingAngle={2}
+                        paddingAngle={activeStatusSliceCount > 1 ? 2 : 0}
                       >
                         {statusCompositionData.map((entry) => (
                           <Cell key={entry.name} fill={entry.color} />

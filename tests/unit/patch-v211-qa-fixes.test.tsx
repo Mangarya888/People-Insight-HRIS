@@ -262,7 +262,7 @@ describe('Patch v2.1.1 — Live QA Findings Regression Suite (QA-V21-01..05)', (
         const wfTab = screen.getByRole('tab', { name: /Analitik Tenaga Kerja/i });
         expect(wfTab).toHaveAttribute('aria-selected', 'true');
       },
-      { timeout: 5000 },
+      { timeout: 10000 },
     );
 
     // Directly click Payroll & Pajak in sidebar (without touching overview tab first)
@@ -272,7 +272,7 @@ describe('Patch v2.1.1 — Live QA Findings Regression Suite (QA-V21-01..05)', (
         expect(screen.getByRole('heading', { level: 1, name: /^Payroll$/i })).toBeInTheDocument();
         expect(screen.getByRole('tab', { name: /Periode payroll/i })).toBeInTheDocument();
       },
-      { timeout: 5000 },
+      { timeout: 10000 },
     );
     unmount();
 

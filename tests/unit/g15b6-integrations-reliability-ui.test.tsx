@@ -343,6 +343,7 @@ describe('G15-B.6 Enterprise Integration & Reliability UI + P3 Polish Closure', 
       expect(screen.getAllByText('Integrasi & Reliabilitas').length).toBeGreaterThanOrEqual(1);
     });
     const switcher = screen.getByLabelText('Pilih perusahaan aktif');
-    expect(switcher.className).toContain('max-w-[116px]');
+    expect(switcher.className).toContain('w-full');
+    expect(switcher.className).toContain('truncate');
   });
 });

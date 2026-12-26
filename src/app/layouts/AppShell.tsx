@@ -2,249 +2,60 @@ import * as React from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   Building2,
-  CalendarClock,
-  CalendarDays,
-  ChartNoAxesCombined,
   ChevronDown,
+  ChevronsUpDown,
   ClipboardCheck,
-  Clock,
-  Database,
-  FileCheck2,
-  FolderLock,
   Home,
-  LayoutDashboard,
   LogOut,
   Menu,
-  Network,
+  PanelLeftClose,
+  PanelLeftOpen,
   RefreshCw,
+  Search,
   Settings,
-  ShieldCheck,
-  SlidersHorizontal,
-  Timer,
   User,
-  UsersRound,
-  Wallet,
-  Webhook,
   X,
 } from 'lucide-react';
-import { cn } from '@/lib/utils';
-import { getInitials } from '@/lib/format';
+import {
+  ADMIN_GROUP_ORDER,
+  ADMIN_NAV_ITEMS,
+  COLLAPSIBLE_ADMIN_GROUPS,
+  EMPLOYEE_BOTTOM_NAV,
+  EMPLOYEE_NAV_ITEMS,
+  formatPendingBadgeCount,
+  getFullNavItemLabel,
+  type NavItem,
+  SIDEBAR_COLLAPSE_STORAGE_KEY,
+} from '@/app/layouts/navigationConfig';
 import { BrandLogo } from '@/components/common/BrandLogo';
+import { QuickJumpPalette, type QuickJumpItem } from '@/components/common/QuickJumpPalette';
 import { useAuth } from '@/features/auth/useAuth';
 import { NotificationBell } from '@/features/notifications/NotificationBell';
 import {
   evaluateOperationalPermissions,
   hasOperationalConsoleAccess,
 } from '@/features/rbac/usePermission';
+import { useSidebarPendingCounts } from '@/hooks/useSidebarPendingCounts';
+import { getInitials } from '@/lib/format';
+import { cn } from '@/lib/utils';
 import type { UserRole } from '@/types/domain';
 
-export interface NavItem {
-  label: string;
-  labelSuffix?: string;
-  srAlias?: string;
-  to: string;
-  icon: React.ComponentType<{ className?: string }>;
-  group?: string;
-  requiredPermissions?: string[];
+function readSidebarCollapsed(): boolean {
+  try {
+    const raw = window.localStorage.getItem(SIDEBAR_COLLAPSE_STORAGE_KEY);
+    return raw === '1' || raw === 'true';
+  } catch {
+    return false;
+  }
 }
 
-const ADMIN_GROUP_ORDER = [
-  'Utama',
-  'Karyawan & Organisasi',
-  'Kehadiran & Cuti',
-  'Penggajian',
-  'Sistem & Pengaturan',
-] as const;
-
-const COLLAPSIBLE_ADMIN_GROUPS = new Set<string>(['Sistem & Pengaturan']);
-
-const ADMIN_NAV_ITEMS: NavItem[] = [
-  // 1. Utama
-  {
-    label: 'Ringkasan SDM',
-    to: '/admin/dashboard',
-    icon: LayoutDashboard,
-    group: 'Utama',
-    requiredPermissions: [
-      'reports.view',
-      'employee.view',
-      'attendance.view',
-      'leave.view',
-      'overtime.view',
-      'payroll.view',
-      'organization.view',
-      'access_control.view',
-    ],
-  },
-  {
-    label: 'Analitik & Laporan',
-    to: '/admin/analytics',
-    icon: ChartNoAxesCombined,
-    group: 'Utama',
-    requiredPermissions: ['reports.view'],
-  },
-  {
-    label: 'Dashboard Grup',
-    to: '/admin/group-dashboard',
-    icon: Building2,
-    group: 'Utama',
-    requiredPermissions: ['reports.view', 'organization.view', 'payroll.approve', 'access_control.view'],
-  },
-
-  // 2. Karyawan & Organisasi
-  {
-    label: 'Karyawan',
-    to: '/admin/employees',
-    icon: UsersRound,
-    group: 'Karyawan & Organisasi',
-    requiredPermissions: ['employee.view', 'employee.create', 'employee.update', 'employee.manage'],
-  },
-  {
-    label: 'Dokumen',
-    to: '/admin/documents',
-    icon: FolderLock,
-    group: 'Karyawan & Organisasi',
-    requiredPermissions: ['employee.manage'],
-  },
-  {
-    label: 'Struktur Organisasi',
-    to: '/admin/organization',
-    icon: Network,
-    group: 'Karyawan & Organisasi',
-    requiredPermissions: ['organization.view', 'organization.manage'],
-  },
-  {
-    label: 'Perusahaan',
-    to: '/admin/companies',
-    icon: Building2,
-    group: 'Karyawan & Organisasi',
-    requiredPermissions: ['organization.view', 'organization.manage', 'access_control.manage'],
-  },
-
-  // 3. Kehadiran & Cuti
-  {
-    label: 'Absensi',
-    to: '/admin/attendance',
-    icon: Clock,
-    group: 'Kehadiran & Cuti',
-    requiredPermissions: ['attendance.view', 'attendance.manage'],
-  },
-  {
-    label: 'Koreksi Absensi',
-    to: '/admin/attendance-corrections',
-    icon: FileCheck2,
-    group: 'Kehadiran & Cuti',
-    requiredPermissions: ['attendance.manage', 'attendance.approve'],
-  },
-  {
-    label: 'Shift & Jadwal',
-    to: '/admin/workforce-scheduling',
-    icon: CalendarClock,
-    group: 'Kehadiran & Cuti',
-    requiredPermissions: ['attendance.manage'],
-  },
-  {
-    label: 'Izin & Cuti',
-    to: '/admin/leaves',
-    icon: CalendarDays,
-    group: 'Kehadiran & Cuti',
-    requiredPermissions: ['leave.view', 'leave.approve', 'leave.manage'],
-  },
-  {
-    label: 'Kebijakan Cuti',
-    to: '/admin/leave-management',
-    icon: SlidersHorizontal,
-    group: 'Kehadiran & Cuti',
-    requiredPermissions: ['leave.manage'],
-  },
-  {
-    label: 'Lembur',
-    to: '/admin/overtime',
-    icon: Timer,
-    group: 'Kehadiran & Cuti',
-    requiredPermissions: ['overtime.view', 'overtime.approve'],
-  },
-
-  // 4. Penggajian
-  {
-    label: 'Payroll',
-    labelSuffix: ' & Pajak',
-    to: '/admin/payroll',
-    icon: Wallet,
-    group: 'Penggajian',
-    requiredPermissions: ['payroll.view', 'payroll.manage', 'payroll.approve'],
-  },
-
-  // 5. Sistem & Pengaturan
-  {
-    label: 'Alur Persetujuan',
-    to: '/admin/approval-workflows',
-    icon: SlidersHorizontal,
-    group: 'Sistem & Pengaturan',
-    requiredPermissions: ['access_control.view', 'access_control.manage', 'organization.manage'],
-  },
-  {
-    label: 'Monitoring Approval',
-    to: '/admin/approval-monitoring',
-    icon: ClipboardCheck,
-    group: 'Sistem & Pengaturan',
-    requiredPermissions: [
-      'access_control.view',
-      'leave.manage',
-      'attendance.manage',
-      'payroll.approve',
-      'reports.view',
-    ],
-  },
-  {
-    label: 'Hak Akses',
-    srAlias: 'Kontrol akses',
-    to: '/admin/access-control',
-    icon: ShieldCheck,
-    group: 'Sistem & Pengaturan',
-    requiredPermissions: ['access_control.view', 'access_control.manage'],
-  },
-  {
-    label: 'Integrasi & Reliabilitas',
-    to: '/admin/integrations',
-    icon: Webhook,
-    group: 'Sistem & Pengaturan',
-    requiredPermissions: ['access_control.manage', 'organization.manage'],
-  },
-  {
-    label: 'Manajemen Data',
-    to: '/admin/data',
-    icon: Database,
-    group: 'Sistem & Pengaturan',
-    requiredPermissions: ['reports.export', 'employee.create', 'attendance.manage'],
-  },
-  {
-    label: 'Pengaturan Kantor',
-    to: '/admin/settings',
-    icon: Settings,
-    group: 'Sistem & Pengaturan',
-    requiredPermissions: ['attendance.manage', 'access_control.manage'],
-  },
-];
-
-const EMPLOYEE_NAV_ITEMS: NavItem[] = [
-  { label: 'Beranda', to: '/employee/dashboard', icon: Home },
-  { label: 'Persetujuan tim', to: '/employee/approvals', icon: ClipboardCheck },
-  { label: 'Absensi', to: '/employee/attendance', icon: Clock },
-  { label: 'Koreksi absen', to: '/employee/attendance-corrections', icon: FileCheck2 },
-  { label: 'Lembur', to: '/employee/overtime', icon: Timer },
-  { label: 'Izin', to: '/employee/leaves', icon: CalendarDays },
-  { label: 'Profil', to: '/employee/profile', icon: User },
-  { label: 'Gaji & slip', to: '/employee/payroll', icon: Wallet },
-  { label: 'Pengaturan', to: '/employee/settings', icon: Settings },
-];
-
-const EMPLOYEE_BOTTOM_NAV = [
-  EMPLOYEE_NAV_ITEMS[0],
-  EMPLOYEE_NAV_ITEMS[2],
-  EMPLOYEE_NAV_ITEMS[5],
-  EMPLOYEE_NAV_ITEMS[6],
-];
+function persistSidebarCollapsed(collapsed: boolean): void {
+  try {
+    window.localStorage.setItem(SIDEBAR_COLLAPSE_STORAGE_KEY, collapsed ? '1' : '0');
+  } catch {
+    // Ignore storage errors in restricted environments
+  }
+}
 
 interface AppShellProps {
   role: UserRole;
@@ -285,7 +96,13 @@ export function AppShell({ role, pageTitle, children }: AppShellProps) {
     switchCompany,
     signOut,
   } = useAuth();
+
   const [drawerOpen, setDrawerOpen] = React.useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = React.useState<boolean>(() =>
+    readSidebarCollapsed(),
+  );
+  const [profileMenuOpen, setProfileMenuOpen] = React.useState(false);
+  const [quickJumpOpen, setQuickJumpOpen] = React.useState(false);
   const [switchError, setSwitchError] = React.useState<string | null>(null);
 
   const activeGroupForPath = React.useMemo(() => {
@@ -310,6 +127,14 @@ export function AppShell({ role, pageTitle, children }: AppShellProps) {
       ...prev,
       [groupName]: !prev[groupName],
     }));
+  };
+
+  const toggleSidebarCollapse = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      persistSidebarCollapsed(next);
+      return next;
+    });
   };
 
   const effectiveRole = context?.role ?? role;
@@ -353,13 +178,69 @@ export function AppShell({ role, pageTitle, children }: AppShellProps) {
     });
   }, [permissions, effectiveRole, activeCompanyId]);
 
+  const canQueryAdminPending = React.useMemo(
+    () =>
+      evaluateOperationalPermissions(
+        permissions,
+        effectiveRole,
+        [
+          'access_control.view',
+          'leave.manage',
+          'leave.approve',
+          'attendance.manage',
+          'attendance.approve',
+          'overtime.approve',
+          'payroll.approve',
+        ],
+        { scope: 'any', activeCompanyId },
+      ),
+    [permissions, effectiveRole, activeCompanyId],
+  );
+
+  const pendingCounts = useSidebarPendingCounts({
+    role,
+    userId: context?.user_id,
+    companyId: activeCompanyId,
+    companySwitchNonce,
+    canQueryAdminPending,
+  });
+
   React.useEffect(() => {
     setDrawerOpen(false);
+    setProfileMenuOpen(false);
   }, [location.pathname]);
 
+  React.useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (
+        (event.ctrlKey || event.metaKey) &&
+        !event.altKey &&
+        !event.shiftKey &&
+        event.key.toLowerCase() === 'k'
+      ) {
+        event.preventDefault();
+        setQuickJumpOpen((prev) => !prev);
+      } else if (event.key === 'Escape' && profileMenuOpen) {
+        setProfileMenuOpen(false);
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [profileMenuOpen]);
+
   const handleLogout = async () => {
+    setProfileMenuOpen(false);
     await signOut();
     navigate('/login', { replace: true });
+  };
+
+  const handleCompanyChange = async (nextCompanyId: string) => {
+    if (!switchCompany) return;
+    setSwitchError(null);
+    const res = await switchCompany(nextCompanyId);
+    if (!res.ok && res.error) {
+      setSwitchError(res.error);
+    }
   };
 
   const groupedAdminNav = React.useMemo(() => {
@@ -384,199 +265,435 @@ export function AppShell({ role, pageTitle, children }: AppShellProps) {
     return ordered;
   }, [visibleAdminItems]);
 
-  const renderSidebarContent = () => (
-    <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
-      <div className="flex h-16 items-center justify-between border-b border-sidebar-border px-5">
-        <Link
-          to={role === 'admin' ? '/admin/dashboard' : '/employee/dashboard'}
-          className="inline-flex items-center focus-visible:outline-2 focus-visible:outline-sidebar-ring rounded"
-        >
-          <BrandLogo variant="light" size="sm" />
-        </Link>
-        <button
-          type="button"
-          onClick={() => setDrawerOpen(false)}
-          className="lg:hidden rounded-md p-2 text-sidebar-foreground hover:bg-sidebar-accent focus-visible:outline-2 focus-visible:outline-sidebar-ring"
-          aria-label="Tutup menu navigasi"
-        >
-          <X className="h-5 w-5" />
-        </button>
-      </div>
+  const quickJumpItems = React.useMemo<QuickJumpItem[]>(() => {
+    if (role === 'admin') {
+      const list: QuickJumpItem[] = visibleAdminItems.map((item) => ({
+        label: getFullNavItemLabel(item),
+        to: item.to,
+        group: item.group ?? 'Menu',
+        keywords: item.srAlias,
+        icon: item.icon,
+      }));
+      if (effectiveRole === 'employee') {
+        list.push(
+          {
+            label: 'Beranda Karyawan',
+            to: '/employee/dashboard',
+            group: 'Layanan Mandiri',
+            icon: Home,
+          },
+          {
+            label: 'Persetujuan Tim',
+            to: '/employee/approvals',
+            group: 'Layanan Mandiri',
+            icon: ClipboardCheck,
+          },
+        );
+      }
+      return list;
+    }
 
-      <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label="Navigasi utama">
-        {role === 'admin' ? (
-          <div className="space-y-4">
-            {groupedAdminNav.map((group) => {
-              const isCollapsible = COLLAPSIBLE_ADMIN_GROUPS.has(group.name);
-              const isExpanded = !isCollapsible || Boolean(expandedGroups[group.name]);
-              const listId = `sidebar-group-${group.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
-              return (
-                <div key={group.name}>
-                  {isCollapsible ? (
-                    <button
-                      type="button"
-                      aria-expanded={isExpanded}
-                      aria-controls={listId}
-                      onClick={() => toggleSidebarGroup(group.name)}
-                      className="mb-1 flex w-full items-center justify-between rounded-md px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-sidebar-muted hover:bg-sidebar-accent/50 hover:text-sidebar-foreground focus-visible:outline-2 focus-visible:outline-sidebar-ring"
-                    >
-                      <span>{group.name}</span>
-                      <ChevronDown
-                        className={cn(
-                          'h-3.5 w-3.5 shrink-0 transition-transform duration-150',
-                          isExpanded ? 'rotate-180' : '',
-                        )}
-                        aria-hidden="true"
-                      />
-                    </button>
-                  ) : (
-                    <p className="mb-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-sidebar-muted">
-                      {group.name}
-                    </p>
-                  )}
-                  <ul
-                    id={listId}
-                    hidden={!isExpanded}
-                    className={cn('space-y-0.5', !isExpanded && 'hidden')}
-                  >
-                    {group.items.map((item) => {
-                      const Icon = item.icon;
-                      const active = location.pathname === item.to;
-                      return (
-                        <li key={item.to}>
-                          <Link
-                            to={item.to}
-                            aria-current={active ? 'page' : undefined}
-                            className={cn(
-                              'flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-150',
-                              active
-                                ? 'bg-sidebar-primary text-white'
-                                : 'text-sidebar-foreground hover:bg-sidebar-accent',
-                            )}
-                          >
-                            <span className="flex min-w-0 items-center gap-3">
-                              <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                              <span className="truncate">
-                                <span>{item.label}</span>
-                                {item.labelSuffix ? <span>{item.labelSuffix}</span> : null}
-                                {item.srAlias ? <span className="sr-only">{item.srAlias}</span> : null}
-                              </span>
-                            </span>
-                          </Link>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
-              );
-            })}
-            {effectiveRole === 'employee' ? (
-              <div className="border-t border-sidebar-border pt-4">
-                <p className="mb-1.5 px-3 text-[11px] font-medium uppercase tracking-wider text-sidebar-muted">
-                  Layanan Mandiri
-                </p>
-                <ul className="space-y-0.5">
-                  <li>
-                    <Link
-                      to="/employee/dashboard"
-                      className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-sidebar-foreground hover:bg-sidebar-accent"
-                    >
-                      <Home className="h-5 w-5 shrink-0" aria-hidden="true" />
-                      <span>Beranda Karyawan</span>
-                    </Link>
-                  </li>
-                  <li>
-                    <Link
-                      to="/employee/approvals"
-                      className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-sidebar-foreground hover:bg-sidebar-accent"
-                    >
-                      <ClipboardCheck className="h-5 w-5 shrink-0" aria-hidden="true" />
-                      <span>Persetujuan Tim</span>
-                    </Link>
-                  </li>
-                </ul>
-              </div>
-            ) : null}
+    const list: QuickJumpItem[] = EMPLOYEE_NAV_ITEMS.map((item) => ({
+      label: getFullNavItemLabel(item),
+      to: item.to,
+      group: item.group ?? 'Layanan Mandiri',
+      icon: item.icon,
+    }));
+    if (hasOperationalNav) {
+      for (const item of visibleAdminItems) {
+        list.push({
+          label: getFullNavItemLabel(item),
+          to: item.to,
+          group: 'Modul Operasional',
+          keywords: item.srAlias,
+          icon: item.icon,
+        });
+      }
+    }
+    return list;
+  }, [role, visibleAdminItems, effectiveRole, hasOperationalNav]);
+
+  const canAccessAdminSettings = visibleAdminItems.some((item) => item.to === '/admin/settings');
+
+  const renderNavItem = (item: NavItem, collapsed: boolean) => {
+    const Icon = item.icon;
+    const active = location.pathname === item.to;
+    const fullLabel = getFullNavItemLabel(item);
+    const badgeText = formatPendingBadgeCount(pendingCounts[item.to]);
+
+    return (
+      <li key={item.to}>
+        <Link
+          to={item.to}
+          aria-current={active ? 'page' : undefined}
+          aria-label={collapsed ? fullLabel : undefined}
+          title={collapsed ? fullLabel : undefined}
+          className={cn(
+            'relative flex items-center rounded-lg text-sm font-medium transition-colors duration-150',
+            collapsed ? 'justify-center px-2 py-2' : 'justify-between gap-2 px-3 py-1.5',
+            active
+              ? 'bg-sidebar-accent text-white font-semibold'
+              : 'text-sidebar-foreground hover:bg-sidebar-accent/70 hover:text-white',
+          )}
+        >
+          {active ? (
+            <span
+              aria-hidden="true"
+              data-active-indicator="true"
+              className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-[var(--brand-celadon)]"
+            />
+          ) : null}
+          <span className={cn('flex min-w-0 items-center', collapsed ? 'justify-center' : 'gap-2.5')}>
+            <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+            {collapsed ? (
+              <span className="sr-only">{fullLabel}</span>
+            ) : (
+              <span className="truncate">
+                <span>{item.label}</span>
+                {item.labelSuffix ? <span>{item.labelSuffix}</span> : null}
+                {item.srAlias ? <span className="sr-only">{item.srAlias}</span> : null}
+              </span>
+            )}
+          </span>
+          {badgeText ? (
+            <span
+              className={cn(
+                'inline-flex items-center justify-center rounded-full bg-sidebar-primary font-semibold leading-none text-white tabular-nums',
+                collapsed
+                  ? 'absolute right-1.5 top-1 min-w-[16px] px-1 py-0.5 text-[9px]'
+                  : 'shrink-0 min-w-[20px] px-1.5 py-0.5 text-[10px]',
+              )}
+            >
+              {badgeText}
+            </span>
+          ) : null}
+        </Link>
+      </li>
+    );
+  };
+
+  const renderSidebarContent = (surface: 'desktop' | 'mobile') => {
+    const collapsed = surface === 'desktop' && sidebarCollapsed;
+    const switcherId =
+      surface === 'desktop' ? 'active-company-switcher' : 'mobile-active-company-switcher';
+    const switcherName =
+      surface === 'desktop' ? 'active_company_id' : 'mobile_active_company_id';
+    const switcherAria =
+      surface === 'desktop' ? 'Pilih perusahaan aktif' : 'Pilih perusahaan aktif (mobile)';
+
+    return (
+      <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
+        {/* Brand Header + Collapse / Close Toggle */}
+        <div
+          className={cn(
+            'flex h-16 shrink-0 items-center border-b border-sidebar-border',
+            collapsed ? 'justify-center px-2' : 'justify-between px-4',
+          )}
+        >
+          <Link
+            to={role === 'admin' ? '/admin/dashboard' : '/employee/dashboard'}
+            className="inline-flex items-center focus-visible:outline-2 focus-visible:outline-sidebar-ring rounded"
+            title={collapsed ? 'PeopleInsight' : undefined}
+          >
+            <BrandLogo variant="light" size="sm" showWordmark={!collapsed} />
+          </Link>
+          {surface === 'desktop' ? (
+            !collapsed ? (
+              <button
+                type="button"
+                onClick={toggleSidebarCollapse}
+                aria-label="Ciutkan sidebar navigasi"
+                aria-expanded="true"
+                title="Ciutkan sidebar"
+                className="hidden lg:inline-flex h-8 w-8 items-center justify-center rounded-md text-sidebar-muted hover:bg-sidebar-accent hover:text-white focus-visible:outline-2 focus-visible:outline-sidebar-ring"
+              >
+                <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
+              </button>
+            ) : null
+          ) : (
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(false)}
+              className="lg:hidden rounded-md p-2 text-sidebar-foreground hover:bg-sidebar-accent focus-visible:outline-2 focus-visible:outline-sidebar-ring"
+              aria-label="Tutup menu navigasi"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          )}
+        </div>
+
+        {/* Expand button when collapsed on desktop */}
+        {collapsed ? (
+          <div className="flex justify-center border-b border-sidebar-border py-2">
+            <button
+              type="button"
+              onClick={toggleSidebarCollapse}
+              aria-label="Perluas sidebar navigasi"
+              aria-expanded="false"
+              title="Perluas sidebar"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-md text-sidebar-muted hover:bg-sidebar-accent hover:text-white focus-visible:outline-2 focus-visible:outline-sidebar-ring"
+            >
+              <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
+            </button>
           </div>
-        ) : (
-          <div className="space-y-5">
-            <ul className="space-y-1">
-              {EMPLOYEE_NAV_ITEMS.map((item) => {
-                const Icon = item.icon;
-                const active = location.pathname === item.to;
+        ) : null}
+
+        {/* Sidebar Workspace Switcher */}
+        {companies && companies.length > 0 && switchCompany ? (
+          <div
+            className={cn(
+              'shrink-0 border-b border-sidebar-border',
+              collapsed ? 'flex justify-center px-2 py-2.5' : 'px-3 py-2.5',
+            )}
+          >
+            {collapsed ? (
+              <button
+                type="button"
+                onClick={toggleSidebarCollapse}
+                aria-label={`Workspace aktif: ${activeCompany?.display_name ?? 'Perusahaan'}`}
+                title={`${activeCompany?.display_name ?? 'Perusahaan'} (${companyContextLabel})`}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-sidebar-border bg-sidebar-accent/50 text-sidebar-foreground hover:bg-sidebar-accent hover:text-white"
+              >
+                <Building2 className="h-4 w-4" aria-hidden="true" />
+              </button>
+            ) : (
+              <div className="space-y-1">
+                <label
+                  htmlFor={switcherId}
+                  className="block px-1 text-[10px] font-semibold uppercase tracking-wider text-sidebar-muted"
+                >
+                  Workspace Perusahaan
+                </label>
+                <select
+                  id={switcherId}
+                  name={switcherName}
+                  aria-label={switcherAria}
+                  value={activeCompanyId ?? companies[0]?.id ?? ''}
+                  disabled={switchingCompany}
+                  onChange={(e) => void handleCompanyChange(e.target.value)}
+                  className="h-9 w-full truncate rounded-lg border border-sidebar-border bg-sidebar-accent/60 px-2.5 text-xs font-medium text-white focus:border-[var(--brand-celadon)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-celadon)]"
+                >
+                  {companies.map((c) => (
+                    <option key={c.id} value={c.id} className="bg-sidebar text-white">
+                      {c.display_name} ({c.currency})
+                    </option>
+                  ))}
+                </select>
+                <p className="truncate px-1 text-[11px] text-sidebar-muted tabular-nums">
+                  {companyContextLabel}
+                </p>
+              </div>
+            )}
+          </div>
+        ) : !collapsed ? (
+          <div className="shrink-0 border-b border-sidebar-border px-4 py-2">
+            <p className="truncate text-[11px] text-sidebar-muted tabular-nums">
+              {companyContextLabel}
+            </p>
+          </div>
+        ) : null}
+
+        {/* Scrollable Navigation (Custom Dark Scrollbar) */}
+        <nav
+          className={cn(
+            'sidebar-scroll flex-1 overflow-y-auto py-3',
+            collapsed ? 'px-2' : 'px-2.5',
+          )}
+          aria-label="Navigasi utama"
+        >
+          {role === 'admin' ? (
+            <div className={collapsed ? 'space-y-2' : 'space-y-3'}>
+              {groupedAdminNav.map((group, groupIdx) => {
+                const isCollapsible = COLLAPSIBLE_ADMIN_GROUPS.has(group.name);
+                const isExpanded = collapsed || !isCollapsible || Boolean(expandedGroups[group.name]);
+                const listId = `${surface}-sidebar-group-${group.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+
                 return (
-                  <li key={item.to}>
-                    <Link
-                      to={item.to}
-                      aria-current={active ? 'page' : undefined}
-                      className={cn(
-                        'flex items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium transition-colors duration-150',
-                        active
-                          ? 'bg-sidebar-primary text-white'
-                          : 'text-sidebar-foreground hover:bg-sidebar-accent',
-                      )}
+                  <div key={group.name}>
+                    {collapsed ? (
+                      groupIdx > 0 ? (
+                        <div
+                          className="mx-2 my-2 h-px bg-sidebar-border/80"
+                          aria-hidden="true"
+                        />
+                      ) : null
+                    ) : isCollapsible ? (
+                      <button
+                        type="button"
+                        aria-expanded={isExpanded}
+                        aria-controls={listId}
+                        onClick={() => toggleSidebarGroup(group.name)}
+                        className="mb-1 flex w-full items-center justify-between rounded-md px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-sidebar-muted hover:bg-sidebar-accent/50 hover:text-sidebar-foreground focus-visible:outline-2 focus-visible:outline-sidebar-ring"
+                      >
+                        <span>{group.name}</span>
+                        <ChevronDown
+                          className={cn(
+                            'h-3.5 w-3.5 shrink-0 transition-transform duration-150',
+                            isExpanded ? 'rotate-180' : '',
+                          )}
+                          aria-hidden="true"
+                        />
+                      </button>
+                    ) : (
+                      <p className="mb-1 px-2.5 text-[11px] font-semibold uppercase tracking-wider text-sidebar-muted">
+                        {group.name}
+                      </p>
+                    )}
+                    <ul
+                      id={listId}
+                      hidden={!isExpanded}
+                      className={cn('space-y-0.5', !isExpanded && 'hidden')}
                     >
-                      <span className="flex items-center gap-3">
-                        <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
-                        <span>{item.label}</span>
-                      </span>
-                    </Link>
-                  </li>
+                      {group.items.map((item) => renderNavItem(item, collapsed))}
+                    </ul>
+                  </div>
                 );
               })}
-            </ul>
+              {effectiveRole === 'employee' ? (
+                <div className="border-t border-sidebar-border pt-3">
+                  {!collapsed ? (
+                    <p className="mb-1 px-2.5 text-[11px] font-semibold uppercase tracking-wider text-sidebar-muted">
+                      Layanan Mandiri
+                    </p>
+                  ) : null}
+                  <ul className="space-y-0.5">
+                    {renderNavItem(
+                      { label: 'Beranda Karyawan', to: '/employee/dashboard', icon: Home },
+                      collapsed,
+                    )}
+                    {renderNavItem(
+                      {
+                        label: 'Persetujuan Tim',
+                        to: '/employee/approvals',
+                        icon: ClipboardCheck,
+                      },
+                      collapsed,
+                    )}
+                  </ul>
+                </div>
+              ) : null}
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <ul className="space-y-0.5">
+                {EMPLOYEE_NAV_ITEMS.map((item) => renderNavItem(item, collapsed))}
+              </ul>
 
-            {hasOperationalNav && visibleAdminItems.length > 0 ? (
-              <div className="border-t border-sidebar-border pt-4">
-                <p className="mb-1.5 px-3 text-[11px] font-medium uppercase tracking-wider text-sidebar-muted">
-                  Modul Operasional
-                </p>
-                <ul className="space-y-0.5">
-                  {visibleAdminItems.map((item) => {
-                    const Icon = item.icon;
-                    const active = location.pathname === item.to;
-                    return (
-                      <li key={item.to}>
-                        <Link
-                          to={item.to}
-                          aria-current={active ? 'page' : undefined}
-                          className={cn(
-                            'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-150',
-                            active
-                              ? 'bg-sidebar-primary text-white'
-                              : 'text-sidebar-foreground hover:bg-sidebar-accent',
-                          )}
-                        >
-                          <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                          <span className="truncate">
-                            <span>{item.label}</span>
-                            {item.labelSuffix ? <span>{item.labelSuffix}</span> : null}
-                            {item.srAlias ? <span className="sr-only">{item.srAlias}</span> : null}
-                          </span>
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
+              {hasOperationalNav && visibleAdminItems.length > 0 ? (
+                <div className="border-t border-sidebar-border pt-3">
+                  {!collapsed ? (
+                    <p className="mb-1 px-2.5 text-[11px] font-semibold uppercase tracking-wider text-sidebar-muted">
+                      Modul Operasional
+                    </p>
+                  ) : null}
+                  <ul className="space-y-0.5">
+                    {visibleAdminItems.map((item) => renderNavItem(item, collapsed))}
+                  </ul>
+                </div>
+              ) : null}
+            </div>
+          )}
+        </nav>
+
+        {/* Interactive Profile Footer */}
+        <div className="relative shrink-0 border-t border-sidebar-border p-2.5">
+          {profileMenuOpen ? (
+            <div
+              role="menu"
+              aria-label="Opsi profil pengguna"
+              className={cn(
+                'absolute bottom-full z-40 mb-2 rounded-xl border border-border bg-card p-1.5 text-card-foreground shadow-lg',
+                collapsed ? 'left-2 w-56' : 'inset-x-2.5',
+              )}
+            >
+              <div className="border-b border-border px-2.5 py-2">
+                <p className="truncate text-xs font-semibold text-foreground">{userName}</p>
+                <p className="truncate text-[11px] text-muted-foreground">{roleLabel}</p>
               </div>
-            ) : null}
-          </div>
-        )}
-      </nav>
+              <div className="py-1">
+                {role === 'employee' ? (
+                  <Link
+                    to="/employee/profile"
+                    role="menuitem"
+                    onClick={() => setProfileMenuOpen(false)}
+                    className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-secondary"
+                  >
+                    <User className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+                    <span>Profil &amp; Dokumen</span>
+                  </Link>
+                ) : null}
+                {role === 'employee' || canAccessAdminSettings ? (
+                  <Link
+                    to={role === 'admin' ? '/admin/settings' : '/employee/settings'}
+                    role="menuitem"
+                    onClick={() => setProfileMenuOpen(false)}
+                    className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-secondary"
+                  >
+                    <Settings className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+                    <span>{role === 'admin' ? 'Pengaturan Kantor' : 'Pengaturan'}</span>
+                  </Link>
+                ) : null}
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => void handleLogout()}
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-[var(--danger-text)] hover:bg-[var(--danger-bg)]"
+                >
+                  <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Keluar dari akun</span>
+                </button>
+              </div>
+            </div>
+          ) : null}
 
-      <div className="border-t border-sidebar-border p-3">
-        <div className="flex items-center gap-3 rounded-lg px-2 py-2">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sidebar-primary text-xs font-semibold text-white">
-            {getInitials(userName)}
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium text-white">{userName}</p>
-            <p className="truncate text-xs text-sidebar-muted">{roleLabel}</p>
+          <div
+            className={cn(
+              'flex items-center gap-1.5',
+              collapsed ? 'flex-col justify-center' : 'justify-between',
+            )}
+          >
+            <button
+              type="button"
+              onClick={() => setProfileMenuOpen((prev) => !prev)}
+              aria-label={`Menu profil ${userName}`}
+              aria-haspopup="menu"
+              aria-expanded={profileMenuOpen}
+              title={collapsed ? `${userName} (${roleLabel})` : undefined}
+              className={cn(
+                'flex min-w-0 items-center rounded-lg p-1.5 text-left transition-colors hover:bg-sidebar-accent focus-visible:outline-2 focus-visible:outline-sidebar-ring',
+                collapsed ? 'justify-center' : 'flex-1 gap-2.5',
+              )}
+            >
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sidebar-primary text-xs font-semibold text-white">
+                {getInitials(userName)}
+              </div>
+              {!collapsed ? (
+                <>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-xs font-semibold text-white">{userName}</p>
+                    <p className="truncate text-[11px] text-sidebar-muted">{roleLabel}</p>
+                  </div>
+                  <ChevronsUpDown
+                    className="h-3.5 w-3.5 shrink-0 text-sidebar-muted"
+                    aria-hidden="true"
+                  />
+                </>
+              ) : null}
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleLogout()}
+              aria-label="Keluar dari sesi"
+              title="Keluar"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sidebar-muted hover:bg-sidebar-accent hover:text-white focus-visible:outline-2 focus-visible:outline-sidebar-ring"
+            >
+              <LogOut className="h-4 w-4" aria-hidden="true" />
+            </button>
           </div>
         </div>
       </div>
-    </div>
-  );
+    );
+  };
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -587,26 +704,38 @@ export function AppShell({ role, pageTitle, children }: AppShellProps) {
         Lewati ke konten utama
       </a>
 
-      {/* Desktop Sidebar */}
-      <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:block lg:w-[248px]">
-        {renderSidebarContent()}
+      {/* Desktop Collapsible Sidebar (248px <-> 72px) */}
+      <aside
+        className={cn(
+          'hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:block transition-[width] duration-200',
+          sidebarCollapsed ? 'lg:w-[72px]' : 'lg:w-[248px]',
+        )}
+      >
+        {renderSidebarContent('desktop')}
       </aside>
 
       {/* Mobile / Tablet Drawer */}
       {drawerOpen ? (
-        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu navigasi">
-          <div
-            className="fixed inset-0 bg-black/40"
-            onClick={() => setDrawerOpen(false)}
-          />
+        <div
+          className="fixed inset-0 z-50 lg:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Menu navigasi"
+        >
+          <div className="fixed inset-0 bg-black/40" onClick={() => setDrawerOpen(false)} />
           <aside className="fixed inset-y-0 left-0 z-50 w-[264px] max-w-[85vw]">
-            {renderSidebarContent()}
+            {renderSidebarContent('mobile')}
           </aside>
         </div>
       ) : null}
 
       {/* Main Content Column */}
-      <div className="flex min-h-screen flex-col lg:pl-[248px]">
+      <div
+        className={cn(
+          'flex min-h-screen flex-col transition-[padding] duration-200',
+          sidebarCollapsed ? 'lg:pl-[72px]' : 'lg:pl-[248px]',
+        )}
+      >
         <header className="sticky top-0 z-20 flex h-14 md:h-16 items-center justify-between gap-2 border-b border-border bg-card px-3 sm:px-4 md:px-6 lg:px-8">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
             <button
@@ -628,54 +757,35 @@ export function AppShell({ role, pageTitle, children }: AppShellProps) {
                 <p className="truncate text-xs sm:text-sm font-semibold leading-tight text-foreground lg:hidden">
                   {pageTitle}
                 </p>
-                <p className="hidden lg:flex items-center gap-1.5 truncate text-xs font-medium text-foreground">
-                  <Building2 className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
-                  <span className="truncate">{activeCompany?.display_name ?? 'PeopleInsight'}</span>
-                </p>
-                <p className="hidden sm:block truncate text-[11px] text-muted-foreground tabular-nums">
-                  {companyContextLabel}
-                </p>
+                <div className="hidden lg:flex items-center gap-1.5 text-xs text-muted-foreground min-w-0">
+                  {activeGroupForPath ? (
+                    <>
+                      <span className="truncate">{activeGroupForPath}</span>
+                      <span aria-hidden="true" className="text-border-strong">
+                        /
+                      </span>
+                    </>
+                  ) : null}
+                  <span className="truncate font-semibold text-foreground">{pageTitle}</span>
+                </div>
               </div>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-            <NotificationBell />
-            {companies && companies.length > 0 && switchCompany ? (
-              <select
-                id="active-company-switcher"
-                name="active_company_id"
-                aria-label="Pilih perusahaan aktif"
-                value={activeCompanyId ?? companies[0]?.id ?? ''}
-                disabled={switchingCompany}
-                onChange={async (e) => {
-                  setSwitchError(null);
-                  const res = await switchCompany(e.target.value);
-                  if (!res.ok && res.error) {
-                    setSwitchError(res.error);
-                  }
-                }}
-                className="h-9 max-w-[116px] sm:max-w-[200px] truncate rounded-lg border border-border bg-secondary px-2 sm:px-2.5 text-xs font-medium text-foreground"
-              >
-                {companies.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.display_name} ({c.currency})
-                  </option>
-                ))}
-              </select>
-            ) : null}
-            <span className="hidden md:inline-flex items-center rounded-md border border-border bg-secondary px-2.5 py-1 text-xs font-medium text-foreground">
-              {roleLabel}
-            </span>
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={handleLogout}
-              aria-label="Keluar dari sesi"
-              className="inline-flex h-9 items-center gap-1.5 sm:gap-2 rounded-lg border border-border bg-card px-2.5 sm:px-3 text-xs font-medium text-foreground hover:bg-secondary"
+              onClick={() => setQuickJumpOpen(true)}
+              aria-label="Buka navigasi cepat (Ctrl+K)"
+              className="inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-secondary/70 px-2.5 sm:px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
             >
-              <LogOut className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-              <span className="hidden sm:inline">Keluar</span>
+              <Search className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span className="hidden sm:inline">Cari menu…</span>
+              <kbd className="hidden md:inline-flex items-center rounded border border-border bg-card px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+                Ctrl K
+              </kbd>
             </button>
+            <NotificationBell />
           </div>
         </header>
 
@@ -715,6 +825,17 @@ export function AppShell({ role, pageTitle, children }: AppShellProps) {
           {children}
         </main>
       </div>
+
+      {/* Quick Jump Command Palette (Ctrl+K / Cmd+K) */}
+      <QuickJumpPalette
+        open={quickJumpOpen}
+        onClose={() => setQuickJumpOpen(false)}
+        items={quickJumpItems}
+        onSelect={(to) => {
+          setQuickJumpOpen(false);
+          navigate(to);
+        }}
+      />
 
       {/* Employee Mobile Bottom Navigation */}
       {role === 'employee' ? (

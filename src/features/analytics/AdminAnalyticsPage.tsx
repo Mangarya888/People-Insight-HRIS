@@ -222,6 +222,7 @@ export function AdminAnalyticsPage() {
     value: item.total,
     color: STATUS_META[item.status]?.color ?? 'var(--muted-foreground)',
   }));
+  const activeStatusSliceCount = statusChartData.filter((entry) => entry.value > 0).length;
 
   const weeklyChartData = (analytics?.weekly_trend ?? []).map((w) => ({
     minggu: formatDateID(w.minggu),
@@ -526,7 +527,7 @@ export function AdminAnalyticsPage() {
                         nameKey="name"
                         innerRadius={52}
                         outerRadius={82}
-                        paddingAngle={2}
+                        paddingAngle={activeStatusSliceCount > 1 ? 2 : 0}
                       >
                         {statusChartData.map((entry) => (
                           <Cell key={entry.name} fill={entry.color} />

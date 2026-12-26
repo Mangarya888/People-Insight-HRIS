@@ -495,7 +495,7 @@ export function PayrollPeriodsTab({
                     <thead>
                       <tr className="border-b border-border bg-secondary/50 text-xs font-medium text-muted-foreground">
                         <th className="h-11 px-4">Karyawan</th>
-                        <th className="h-11 px-4 text-right">Hadir</th>
+                        <th className="h-11 px-4 text-right whitespace-nowrap">Hadir</th>
                         <th className="h-11 px-4 text-right">Gross</th>
                         <th className="h-11 px-4 text-right">Net</th>
                         <th className="h-11 px-4">Status</th>
@@ -528,7 +528,7 @@ export function PayrollPeriodsTab({
                                 {rec.employee_code_snapshot} · {rec.department_name_snapshot}
                               </p>
                             </td>
-                            <td className="px-4 py-3 text-right tabular-nums">
+                            <td className="px-4 py-3 text-right tabular-nums whitespace-nowrap">
                               {rec.present_days} hr
                             </td>
                             <td className="px-4 py-3 text-right tabular-nums">

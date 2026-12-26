@@ -35,38 +35,38 @@ export function MetricCard({
   return (
     <div
       className={cn(
-        'rounded-[10px] border border-border bg-card p-4 md:p-5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md',
+        'min-w-0 rounded-[10px] border border-border bg-card p-4 md:p-5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md',
         className,
       )}
       aria-busy={loading || undefined}
     >
-      <div className="flex items-start justify-between gap-2">
-        <p className="text-xs font-medium text-muted-foreground">{label}</p>
-        {!loading && delta ? (
-          <span
-            className={cn(
-              'inline-flex shrink-0 items-center rounded-md border px-1.5 py-0.5 text-[11px] font-medium tabular-nums',
-              DELTA_TONE_CLASS[deltaTone],
-            )}
-          >
-            {delta}
-          </span>
-        ) : null}
-      </div>
+      <p className="text-xs font-medium text-muted-foreground">{label}</p>
       {loading ? (
         <div
           className="skeleton-shimmer pi-shimmer mt-2 h-8 w-24 rounded-md"
           aria-label={`Memuat ${label}`}
         />
       ) : (
-        <p className="mt-1.5 text-[28px] leading-9 font-semibold tracking-tight text-foreground tabular-nums">
+        <p className="mt-1.5 min-w-0 break-words text-xl xl:text-2xl leading-tight font-semibold tracking-tight text-foreground tabular-nums">
           {value}
         </p>
       )}
+      {!loading && delta ? (
+        <div className="mt-1.5 min-w-0 flex flex-wrap items-center gap-1.5">
+          <span
+            className={cn(
+              'inline-flex max-w-full items-center rounded-md border px-1.5 py-0.5 text-[11px] font-medium leading-tight tabular-nums',
+              DELTA_TONE_CLASS[deltaTone],
+            )}
+          >
+            {delta}
+          </span>
+        </div>
+      ) : null}
       {loading ? (
         <div className="skeleton-shimmer pi-shimmer mt-2 h-3.5 w-36 rounded" aria-hidden="true" />
       ) : (
-        <div className="mt-1 space-y-0.5">
+        <div className="mt-1.5 space-y-0.5">
           {helper ? <p className="text-xs text-muted-foreground">{helper}</p> : null}
           {target ? (
             <p className="text-[11px] font-medium text-primary tabular-nums">{target}</p>

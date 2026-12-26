@@ -251,12 +251,12 @@ describe('v2.0-rc2 Beginner-Friendly UX Polish, Error Mapper & Unlinked Guards',
     );
 
     expect(screen.getByText('Utama')).toBeInTheDocument();
-    expect(screen.getByText('Penggajian')).toBeInTheDocument();
+    expect(screen.getAllByText('Operasional & Penggajian').length).toBeGreaterThanOrEqual(1);
     expect(screen.queryByText('Karyawan & Organisasi')).not.toBeInTheDocument();
-    expect(screen.queryByText('Kehadiran & Cuti')).not.toBeInTheDocument();
+    expect(screen.queryByText('Absensi')).not.toBeInTheDocument();
 
     // Mobile drawer toggle also opens cleanly without errors
     fireEvent.click(screen.getByLabelText(/Buka menu navigasi/i));
-    expect(screen.getAllByText('Penggajian').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('Operasional & Penggajian').length).toBeGreaterThanOrEqual(2);
   });
 });

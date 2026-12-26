@@ -215,7 +215,7 @@ export function AdminPayrollPage() {
   const totalDeductions = records.reduce((sum, r) => sum + r.deduction, 0);
 
   const periodKpiStrip = selectedPeriod ? (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+    <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-5">
       <MetricCard
         label="Periode dipilih"
         value={selectedPeriod.period_start.slice(0, 7)}
