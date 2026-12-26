@@ -263,9 +263,9 @@ describe('HRIS 2.0 Task 04D — Employee Leave Self-Service Dashboard', () => {
       />,
     );
 
-    expect(screen.getAllByText('12 hr').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText('8 hr')).toBeTruthy();
-    expect(screen.getByText('3 hr')).toBeTruthy();
+    expect(screen.getAllByText('12 hari').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText('8 hari')).toBeTruthy();
+    expect(screen.getByText('3 hari')).toBeTruthy();
     expect(screen.getByText(/Kebijakan Tahunan Standar \(annual_std v2\)/i)).toBeTruthy();
     expect(screen.getByText(/Jenis izin tanpa kuota saldo:/i)).toBeTruthy();
     expect(screen.getByText(/Sakit/)).toBeTruthy();
@@ -406,11 +406,11 @@ describe('HRIS 2.0 Task 04D — Employee Leave Self-Service Dashboard', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByRole('tab', { name: /Riwayat \(1\)/i })).toBeTruthy();
+      expect(screen.getByRole('tab', { name: /Riwayat\s*1/i })).toBeTruthy();
     });
 
     expect(screen.getByRole('tab', { name: /Persetujuan Tim/i })).toBeTruthy();
-    fireEvent.click(screen.getByRole('tab', { name: /Riwayat \(1\)/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /Riwayat\s*1/i }));
     expect(screen.getByRole('button', { name: /Revisi & Kirim Ulang/i })).toBeTruthy();
   });
 });

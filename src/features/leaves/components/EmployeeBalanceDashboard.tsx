@@ -60,8 +60,8 @@ export function EmployeeBalanceDashboard({
         <div>
           <h2 className="text-base font-semibold text-foreground">Ringkasan Saldo Cuti</h2>
           <p className="text-xs text-muted-foreground">
-            Saldo hanya dihitung untuk jenis cuti berkuota. Pengajuan pending tidak memotong saldo
-            sampai disetujui HR.
+            Saldo hanya dihitung untuk jenis cuti berkuota. Pengajuan menunggu persetujuan tidak
+            memotong saldo sampai disetujui HR.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -87,14 +87,16 @@ export function EmployeeBalanceDashboard({
         </div>
       ) : loading ? (
         <div
-          className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5"
+          className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"
           aria-busy="true"
           aria-label="Memuat ringkasan saldo cuti"
         >
           {Array.from({ length: 5 }).map((_, i) => (
             <div
               key={i}
-              className="h-24 animate-pulse rounded-[10px] border border-border bg-secondary/40"
+              className={`h-24 animate-pulse rounded-[10px] border border-border bg-secondary/40 ${
+                i === 4 ? 'col-span-2 sm:col-span-1' : ''
+              }`}
             />
           ))}
         </div>
@@ -104,34 +106,38 @@ export function EmployeeBalanceDashboard({
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+          <div
+            data-testid="balance-kpi-grid"
+            className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"
+          >
             <MetricCard
               label="Total Hak / Kredit"
-              value={`${totalEntitlement} hr`}
-              helper="Kredit & carry-forward"
+              value={`${totalEntitlement} hari`}
+              helper="Hak tahunan & sisa dibawa"
             />
             <MetricCard
               label="Saldo Tersedia"
-              value={`${totalAvailable} hr`}
+              value={`${totalAvailable} hari`}
               helper={totalAvailable === 0 ? 'Saldo saat ini 0 hari' : 'Siap diajukan'}
             />
             <MetricCard
               label="Total Terpakai"
-              value={`${totalUsed} hr`}
+              value={`${totalUsed} hari`}
               helper="Disetujui HR"
             />
             <MetricCard
-              label="Pengajuan Pending"
-              value={`${totalPendingDays} hr`}
+              label="Pengajuan Menunggu"
+              value={`${totalPendingDays} hari`}
               helper={`${pendingRequests.length} pengajuan (belum memotong)`}
             />
             <MetricCard
+              className="col-span-2 sm:col-span-1"
               label="Saldo Kedaluwarsa"
-              value={`${totalExpired} hr`}
+              value={`${totalExpired} hari`}
               helper={
                 earliestExpiry
-                  ? `Batas lot terdekat: ${formatDateID(earliestExpiry)}`
-                  : 'Tidak ada lot kedaluwarsa'
+                  ? `Masa berlaku terdekat: ${formatDateID(earliestExpiry)}`
+                  : 'Tidak ada masa berlaku terdekat'
               }
             />
           </div>
@@ -167,7 +173,7 @@ export function EmployeeBalanceDashboard({
                         </p>
                       </div>
                       <StatusChip
-                        label={`Tersedia: ${bal.available_balance} hr`}
+                        label={`Tersedia: ${bal.available_balance} hari`}
                         tone={bal.available_balance > 0 ? 'success' : 'warning'}
                       />
                     </div>
@@ -184,7 +190,7 @@ export function EmployeeBalanceDashboard({
                         </dd>
                       </div>
                       <div>
-                        <dt className="text-muted-foreground">Metode Accrual</dt>
+                        <dt className="text-muted-foreground">Metode Akrual</dt>
                         <dd className="font-medium text-foreground">
                           {assign?.policy?.accrual_method ?? '—'}
                         </dd>
@@ -193,28 +199,28 @@ export function EmployeeBalanceDashboard({
                         <dt className="text-muted-foreground">Kuota Tahunan</dt>
                         <dd className="font-medium text-foreground">
                           {assign?.policy?.annual_entitlement_days !== undefined
-                            ? `${assign.policy.annual_entitlement_days} hr`
+                            ? `${assign.policy.annual_entitlement_days} hari`
                             : '—'}
                         </dd>
                       </div>
                       <div>
-                        <dt className="text-muted-foreground">Accrual / Grant</dt>
+                        <dt className="text-muted-foreground">Akrual / Penambahan</dt>
                         <dd className="font-medium text-foreground">
-                          {bal.gross_credited !== undefined ? `${bal.gross_credited} hr` : '—'}
+                          {bal.gross_credited !== undefined ? `${bal.gross_credited} hari` : '—'}
                         </dd>
                       </div>
                       <div>
-                        <dt className="text-muted-foreground">Carry-Forward</dt>
+                        <dt className="text-muted-foreground">Sisa Dibawa</dt>
                         <dd className="font-medium text-foreground">
                           {bal.carry_forward_credited !== undefined
-                            ? `${bal.carry_forward_credited} hr`
+                            ? `${bal.carry_forward_credited} hari`
                             : '—'}
                         </dd>
                       </div>
                       <div>
                         <dt className="text-muted-foreground">Terpakai / Hangus</dt>
                         <dd className="font-medium text-foreground">
-                          {bal.total_deducted} hr / {bal.total_expired} hr
+                          {bal.total_deducted} hari / {bal.total_expired} hari
                         </dd>
                       </div>
                     </dl>
@@ -222,13 +228,13 @@ export function EmployeeBalanceDashboard({
                     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2 text-xs text-muted-foreground">
                       <span>
                         {pendingInfo
-                          ? `Pending: ${pendingInfo.count} (${pendingInfo.workingDays} hr kerja)`
-                          : 'Tidak ada pengajuan pending'}
+                          ? `Menunggu: ${pendingInfo.count} (${pendingInfo.workingDays} hari kerja)`
+                          : 'Tidak ada pengajuan menunggu'}
                       </span>
                       <span>
                         {bal.next_expiry_date
-                          ? `Lot kedaluwarsa berikutnya: ${formatDateID(bal.next_expiry_date)}`
-                          : 'Tanpa batas kedaluwarsa terdekat'}
+                          ? `Masa berlaku berakhir: ${formatDateID(bal.next_expiry_date)}`
+                          : 'Tanpa batas masa berlaku terdekat'}
                       </span>
                     </div>
                   </div>

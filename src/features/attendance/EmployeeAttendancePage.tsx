@@ -1,7 +1,10 @@
 import * as React from 'react';
-import { AlertTriangle, Camera, CheckCircle2, MapPin, RotateCcw } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { AlertTriangle, Camera, CheckCircle2, Clock, FileCheck2, MapPin, RotateCcw } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
+import { EmptyState } from '@/components/common/EmptyState';
 import { PageHeader } from '@/components/common/PageHeader';
+import { PageTabs } from '@/components/common/PageTabs';
 import { StatusChip } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
 import {
@@ -32,6 +35,21 @@ import type {
 } from '@/types/domain';
 
 type StepPhase = 'idle' | 'locating' | 'location_ready' | 'camera' | 'preview' | 'submitting' | 'done';
+
+type AttendanceHistoryStatus = 'hadir' | 'terlambat' | 'alpa';
+
+function getAttendanceHistoryStatus(row: AttendanceRecord): AttendanceHistoryStatus {
+  const rawStatus = (row as { status?: string }).status;
+  if (rawStatus === 'absent' || !row.check_in_at) return 'alpa';
+  if (row.late_minutes > 0) return 'terlambat';
+  return 'hadir';
+}
+
+function getAttendanceStatusBadge(status: AttendanceHistoryStatus) {
+  if (status === 'alpa') return { label: 'Alpa', tone: 'danger' as const };
+  if (status === 'terlambat') return { label: 'Terlambat', tone: 'warning' as const };
+  return { label: 'Hadir', tone: 'success' as const };
+}
 
 function formatLiveClockInTimezone(date: Date, timeZone: string): string {
   try {
@@ -73,6 +91,8 @@ export function EmployeeAttendancePage() {
   const [todayApprovedLeave, setTodayApprovedLeave] = React.useState<LeaveRequest | null>(null);
   const [schedules, setSchedules] = React.useState<EmployeeSchedule[]>([]);
   const [history, setHistory] = React.useState<AttendanceRecord[]>([]);
+  const [historyMonthFilter, setHistoryMonthFilter] = React.useState<string>('all');
+  const [historyStatusFilter, setHistoryStatusFilter] = React.useState<'all' | AttendanceHistoryStatus>('all');
 
   const [phase, setPhase] = React.useState<StepPhase>('idle');
   const [position, setPosition] = React.useState<BrowserPositionResult | null>(null);
@@ -266,55 +286,48 @@ export function EmployeeAttendancePage() {
     setPhase('location_ready');
   };
 
+  const historyMonths = React.useMemo(() => {
+    const set = new Set<string>();
+    for (const row of history) {
+      if (row.work_date && row.work_date.length >= 7) {
+        set.add(row.work_date.slice(0, 7));
+      }
+    }
+    return Array.from(set).sort((a, b) => b.localeCompare(a));
+  }, [history]);
+
+  const filteredHistory = React.useMemo(() => {
+    return history.filter((row) => {
+      if (historyMonthFilter !== 'all' && !row.work_date.startsWith(historyMonthFilter)) {
+        return false;
+      }
+      if (historyStatusFilter !== 'all' && getAttendanceHistoryStatus(row) !== historyStatusFilter) {
+        return false;
+      }
+      return true;
+    });
+  }, [history, historyMonthFilter, historyStatusFilter]);
+
+  const hasHistoryFilters = historyMonthFilter !== 'all' || historyStatusFilter !== 'all';
+
   return (
     <AppShell role="employee" pageTitle="Absensi">
       <div className="space-y-5">
         <PageHeader
-          title="Absensi mandiri"
+          title="Absensi"
           description="Validasi lokasi dan foto hanya aktif saat Anda melakukan check-in atau check-out."
         />
 
-        <div className="border-b border-border flex gap-6" role="tablist">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'clock'}
-            onClick={() => setTab('clock')}
-            className={`border-b-2 pb-2.5 text-sm font-medium ${
-              tab === 'clock'
-                ? 'border-primary text-foreground'
-                : 'border-transparent text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            Absen hari ini
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'schedule'}
-            onClick={() => setTab('schedule')}
-            className={`border-b-2 pb-2.5 text-sm font-medium ${
-              tab === 'schedule'
-                ? 'border-primary text-foreground'
-                : 'border-transparent text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            Jadwal kerja ({schedules.length})
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'history'}
-            onClick={() => setTab('history')}
-            className={`border-b-2 pb-2.5 text-sm font-medium ${
-              tab === 'history'
-                ? 'border-primary text-foreground'
-                : 'border-transparent text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            Riwayat ({history.length})
-          </button>
-        </div>
+        <PageTabs<'clock' | 'schedule' | 'history'>
+          items={[
+            { id: 'clock', label: 'Absen hari ini' },
+            { id: 'schedule', label: 'Jadwal kerja', count: schedules.length },
+            { id: 'history', label: 'Riwayat', count: history.length },
+          ]}
+          value={tab}
+          onChange={setTab}
+          ariaLabel="Tab absensi karyawan"
+        />
 
         {loading ? (
           <div className="rounded-[10px] border border-border bg-card p-8 text-center text-sm text-muted-foreground" aria-busy="true">
@@ -493,7 +506,7 @@ export function EmployeeAttendancePage() {
                       />
                     </div>
                     <p className="text-xs text-muted-foreground">
-                      Pengujian demo dapat memakai objek nonidentitas sesuai persetujuan tim.
+                      Pastikan wajah dan pencahayaan terlihat jelas sebelum mengambil foto.
                     </p>
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                       <Button size="lg" onClick={() => void handleCapturePhoto()}>
@@ -547,100 +560,205 @@ export function EmployeeAttendancePage() {
           </div>
         ) : (
           <div className="space-y-3">
-            {/* Mobile stacked cards (< 640px) — zero horizontal overflow on 390px */}
-            <div data-testid="mobile-attendance-cards" className="space-y-3 sm:hidden">
-              {history.length === 0 ? (
-                <div className="rounded-[10px] border border-border bg-card p-6 text-center text-sm text-muted-foreground">
-                  Belum ada catatan absensi.
-                </div>
-              ) : (
-                history.map((row) => (
-                  <article
-                    key={row.id}
-                    className="rounded-[10px] border border-border bg-card p-4 space-y-2.5"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <p className="text-sm font-semibold text-foreground tabular-nums">
-                        {formatDateID(row.work_date)}
-                      </p>
-                      <StatusChip
-                        label={row.late_minutes > 0 ? 'Terlambat' : 'Hadir'}
-                        tone={row.late_minutes > 0 ? 'warning' : 'success'}
-                      />
-                    </div>
-                    <div className="grid grid-cols-2 gap-2 rounded-lg bg-secondary/60 p-2.5 text-xs">
-                      <div>
-                        <p className="text-muted-foreground">Masuk</p>
-                        <p className="mt-0.5 font-medium text-foreground tabular-nums">
-                          {formatTimeInTimezone(row.check_in_at, activeTimezone)}
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-muted-foreground">Pulang</p>
-                        <p className="mt-0.5 font-medium text-foreground tabular-nums">
-                          {formatTimeInTimezone(row.check_out_at, activeTimezone)}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex items-center justify-between text-xs text-muted-foreground tabular-nums">
-                      <span>Keterlambatan</span>
-                      <span className="font-medium text-foreground">
-                        {row.late_minutes > 0 ? `${row.late_minutes} mnt` : '0 mnt'}
-                      </span>
-                    </div>
-                  </article>
-                ))
-              )}
+            {/* Compact Month & Status Filters */}
+            <div className="flex flex-wrap items-end gap-2.5 rounded-[10px] border border-border bg-card p-3">
+              <div className="min-w-[140px] flex-1 sm:flex-none sm:w-44 space-y-1">
+                <label
+                  htmlFor="att-hist-month"
+                  className="block text-[11px] font-medium text-muted-foreground"
+                >
+                  Bulan
+                </label>
+                <select
+                  id="att-hist-month"
+                  name="att_hist_month"
+                  value={historyMonthFilter}
+                  onChange={(e) => setHistoryMonthFilter(e.target.value)}
+                  className="h-9 w-full rounded-lg border border-input bg-card pl-3 pr-8 text-xs text-foreground"
+                >
+                  <option value="all">Semua bulan</option>
+                  {historyMonths.map((m) => (
+                    <option key={m} value={m}>
+                      {m}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="min-w-[140px] flex-1 sm:flex-none sm:w-44 space-y-1">
+                <label
+                  htmlFor="att-hist-status"
+                  className="block text-[11px] font-medium text-muted-foreground"
+                >
+                  Status kehadiran
+                </label>
+                <select
+                  id="att-hist-status"
+                  name="att_hist_status"
+                  value={historyStatusFilter}
+                  onChange={(e) =>
+                    setHistoryStatusFilter(e.target.value as 'all' | AttendanceHistoryStatus)
+                  }
+                  className="h-9 w-full rounded-lg border border-input bg-card pl-3 pr-8 text-xs text-foreground"
+                >
+                  <option value="all">Semua status</option>
+                  <option value="hadir">Hadir</option>
+                  <option value="terlambat">Terlambat</option>
+                  <option value="alpa">Alpa</option>
+                </select>
+              </div>
+              {hasHistoryFilters ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setHistoryMonthFilter('all');
+                    setHistoryStatusFilter('all');
+                  }}
+                >
+                  Reset filter
+                </Button>
+              ) : null}
             </div>
 
-            {/* Desktop table (>= 640px) */}
-            <div className="hidden sm:block rounded-[10px] border border-border bg-card overflow-hidden">
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[540px] text-left text-sm">
-                  <thead>
-                    <tr className="border-b border-border bg-secondary/50 text-xs font-medium text-muted-foreground">
-                      <th className="h-11 px-4">Tanggal</th>
-                      <th className="h-11 px-4">Masuk</th>
-                      <th className="h-11 px-4">Pulang</th>
-                      <th className="h-11 px-4">Status</th>
-                      <th className="h-11 px-4 text-right">Telat</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {history.length === 0 ? (
-                      <tr>
-                        <td colSpan={5} className="px-4 py-8 text-center text-sm text-muted-foreground">
-                          Belum ada catatan absensi.
-                        </td>
-                      </tr>
-                    ) : (
-                      history.map((row) => (
-                        <tr key={row.id}>
-                          <td className="px-4 py-3 font-medium tabular-nums">
+            {filteredHistory.length === 0 ? (
+              <EmptyState
+                icon={Clock}
+                title={hasHistoryFilters ? 'Tidak ada catatan sesuai filter' : 'Belum ada riwayat absensi'}
+                description={
+                  hasHistoryFilters
+                    ? 'Ubah bulan atau status kehadiran untuk melihat catatan absensi lainnya.'
+                    : 'Catatan check-in dan check-out harian Anda akan tampil di sini.'
+                }
+                action={
+                  hasHistoryFilters ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setHistoryMonthFilter('all');
+                        setHistoryStatusFilter('all');
+                      }}
+                    >
+                      Reset filter
+                    </Button>
+                  ) : undefined
+                }
+              />
+            ) : (
+              <>
+                {/* Mobile stacked cards (< 640px) — zero horizontal overflow on 390px */}
+                <div data-testid="mobile-attendance-cards" className="space-y-3 sm:hidden">
+                  {filteredHistory.map((row) => {
+                    const status = getAttendanceHistoryStatus(row);
+                    const badge = getAttendanceStatusBadge(status);
+                    const needsCorrection = status === 'terlambat' || status === 'alpa';
+                    return (
+                      <article
+                        key={row.id}
+                        className="rounded-[10px] border border-border bg-card p-4 space-y-2.5"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="text-sm font-semibold text-foreground tabular-nums">
                             {formatDateID(row.work_date)}
-                          </td>
-                          <td className="px-4 py-3 tabular-nums">
-                            {formatTimeInTimezone(row.check_in_at, activeTimezone)}
-                          </td>
-                          <td className="px-4 py-3 tabular-nums">
-                            {formatTimeInTimezone(row.check_out_at, activeTimezone)}
-                          </td>
-                          <td className="px-4 py-3">
-                            <StatusChip
-                              label={row.late_minutes > 0 ? 'Terlambat' : 'Hadir'}
-                              tone={row.late_minutes > 0 ? 'warning' : 'success'}
-                            />
-                          </td>
-                          <td className="px-4 py-3 text-right tabular-nums">
+                          </p>
+                          <StatusChip label={badge.label} tone={badge.tone} />
+                        </div>
+                        <div className="grid grid-cols-2 gap-2 rounded-lg bg-secondary/60 p-2.5 text-xs">
+                          <div>
+                            <p className="text-muted-foreground">Masuk</p>
+                            <p className="mt-0.5 font-medium text-foreground tabular-nums">
+                              {formatTimeInTimezone(row.check_in_at, activeTimezone)}
+                            </p>
+                          </div>
+                          <div>
+                            <p className="text-muted-foreground">Pulang</p>
+                            <p className="mt-0.5 font-medium text-foreground tabular-nums">
+                              {formatTimeInTimezone(row.check_out_at, activeTimezone)}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex items-center justify-between text-xs text-muted-foreground tabular-nums">
+                          <span>Keterlambatan</span>
+                          <span className="font-medium text-foreground">
                             {row.late_minutes > 0 ? `${row.late_minutes} mnt` : '0 mnt'}
-                          </td>
+                          </span>
+                        </div>
+                        {needsCorrection ? (
+                          <div className="border-t border-border pt-2.5">
+                            <Link
+                              to={`/employee/attendance-corrections?date=${row.work_date}`}
+                              className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border border-border bg-secondary/50 px-3 text-xs font-medium text-primary transition-colors hover:border-primary hover:bg-accent"
+                            >
+                              <FileCheck2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              Ajukan koreksi
+                            </Link>
+                          </div>
+                        ) : null}
+                      </article>
+                    );
+                  })}
+                </div>
+
+                {/* Desktop table (>= 640px) */}
+                <div className="hidden sm:block rounded-[10px] border border-border bg-card overflow-hidden">
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[600px] text-left text-sm">
+                      <thead>
+                        <tr className="border-b border-border bg-secondary/50 text-xs font-medium text-muted-foreground">
+                          <th className="h-11 px-4">Tanggal</th>
+                          <th className="h-11 px-4">Masuk</th>
+                          <th className="h-11 px-4">Pulang</th>
+                          <th className="h-11 px-4">Status</th>
+                          <th className="h-11 px-4 text-right">Telat</th>
+                          <th className="h-11 px-4 text-right">Aksi</th>
                         </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+                      </thead>
+                      <tbody className="divide-y divide-border">
+                        {filteredHistory.map((row) => {
+                          const status = getAttendanceHistoryStatus(row);
+                          const badge = getAttendanceStatusBadge(status);
+                          const needsCorrection = status === 'terlambat' || status === 'alpa';
+                          return (
+                            <tr key={row.id}>
+                              <td className="px-4 py-3 font-medium tabular-nums">
+                                {formatDateID(row.work_date)}
+                              </td>
+                              <td className="px-4 py-3 tabular-nums">
+                                {formatTimeInTimezone(row.check_in_at, activeTimezone)}
+                              </td>
+                              <td className="px-4 py-3 tabular-nums">
+                                {formatTimeInTimezone(row.check_out_at, activeTimezone)}
+                              </td>
+                              <td className="px-4 py-3">
+                                <StatusChip label={badge.label} tone={badge.tone} />
+                              </td>
+                              <td className="px-4 py-3 text-right tabular-nums">
+                                {row.late_minutes > 0 ? `${row.late_minutes} mnt` : '0 mnt'}
+                              </td>
+                              <td className="px-4 py-3 text-right">
+                                {needsCorrection ? (
+                                  <Link
+                                    to={`/employee/attendance-corrections?date=${row.work_date}`}
+                                    className="inline-flex items-center gap-1 rounded-md border border-border bg-secondary/50 px-2.5 py-1 text-xs font-medium text-primary hover:border-primary hover:bg-accent"
+                                  >
+                                    <FileCheck2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                    Ajukan koreksi
+                                  </Link>
+                                ) : (
+                                  <span className="text-xs text-muted-foreground">—</span>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </>
+            )}
           </div>
         )}
       </div>

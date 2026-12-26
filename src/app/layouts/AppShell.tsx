@@ -432,7 +432,7 @@ export function AppShell({ role, pageTitle, children }: AppShellProps) {
             <button
               type="button"
               onClick={() => setDrawerOpen(false)}
-              className="lg:hidden rounded-md p-2 text-sidebar-foreground hover:bg-sidebar-accent focus-visible:outline-2 focus-visible:outline-sidebar-ring"
+              className="lg:hidden inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md text-sidebar-foreground hover:bg-sidebar-accent focus-visible:outline-2 focus-visible:outline-sidebar-ring"
               aria-label="Tutup menu navigasi"
             >
               <X className="h-5 w-5" />
@@ -703,7 +703,10 @@ export function AppShell({ role, pageTitle, children }: AppShellProps) {
               onClick={() => void handleLogout()}
               aria-label="Keluar dari sesi"
               title="Keluar"
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sidebar-muted hover:bg-sidebar-accent hover:text-white focus-visible:outline-2 focus-visible:outline-sidebar-ring"
+              className={cn(
+                'inline-flex shrink-0 items-center justify-center rounded-lg text-sidebar-muted hover:bg-sidebar-accent hover:text-white focus-visible:outline-2 focus-visible:outline-sidebar-ring',
+                surface === 'mobile' ? 'min-h-[44px] min-w-[44px]' : 'h-8 w-8',
+              )}
             >
               <LogOut className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -759,33 +762,25 @@ export function AppShell({ role, pageTitle, children }: AppShellProps) {
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
-              className="lg:hidden inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-foreground hover:bg-secondary"
+              className="lg:hidden inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg text-foreground hover:bg-secondary focus-visible:outline-2 focus-visible:outline-ring"
               aria-label="Buka menu navigasi"
             >
               <Menu className="h-5 w-5" aria-hidden="true" />
             </button>
-            <div className="flex items-center gap-2 min-w-0 flex-1">
-              <Link
-                to={role === 'admin' ? '/admin/dashboard' : '/employee/dashboard'}
-                className="lg:hidden shrink-0 rounded focus-visible:outline-2 focus-visible:outline-ring"
-              >
-                <BrandLogo variant="dark" size="sm" showWordmark={false} />
-              </Link>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-xs sm:text-sm font-semibold leading-tight text-foreground lg:hidden">
-                  {pageTitle}
-                </p>
-                <div className="hidden lg:flex items-center gap-1.5 text-xs text-muted-foreground min-w-0">
-                  {activeGroupForPath ? (
-                    <>
-                      <span className="truncate">{activeGroupForPath}</span>
-                      <span aria-hidden="true" className="text-border-strong">
-                        /
-                      </span>
-                    </>
-                  ) : null}
-                  <span className="truncate font-semibold text-foreground">{pageTitle}</span>
-                </div>
+            <div className="min-w-0 flex-1">
+              <p className="min-w-0 truncate text-sm font-semibold leading-tight text-foreground lg:hidden">
+                {pageTitle}
+              </p>
+              <div className="hidden lg:flex items-center gap-1.5 text-xs text-muted-foreground min-w-0">
+                {activeGroupForPath ? (
+                  <>
+                    <span className="truncate">{activeGroupForPath}</span>
+                    <span aria-hidden="true" className="text-border-strong">
+                      /
+                    </span>
+                  </>
+                ) : null}
+                <span className="truncate font-semibold text-foreground">{pageTitle}</span>
               </div>
             </div>
           </div>
@@ -795,11 +790,11 @@ export function AppShell({ role, pageTitle, children }: AppShellProps) {
               type="button"
               onClick={() => setQuickJumpOpen(true)}
               aria-label="Buka navigasi cepat (Ctrl+K)"
-              className="inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-secondary/70 px-2.5 sm:px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+              className="hidden lg:inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-secondary/70 px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
             >
               <Search className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span className="hidden sm:inline">Cari menu…</span>
-              <kbd className="hidden md:inline-flex items-center rounded border border-border bg-card px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+              <span>Cari menu…</span>
+              <kbd className="inline-flex items-center rounded border border-border bg-card px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
                 Ctrl K
               </kbd>
             </button>
@@ -867,7 +862,7 @@ export function AppShell({ role, pageTitle, children }: AppShellProps) {
       {role === 'employee' ? (
         <nav
           aria-label="Navigasi bawah karyawan"
-          className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] lg:hidden"
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card lg:hidden"
         >
           <ul className="grid grid-cols-4">
             {EMPLOYEE_BOTTOM_NAV.map((item) => {
@@ -879,14 +874,21 @@ export function AppShell({ role, pageTitle, children }: AppShellProps) {
                     to={item.to}
                     aria-current={active ? 'page' : undefined}
                     className={cn(
-                      'flex min-h-[56px] flex-col items-center justify-center gap-1 px-1 py-2 text-[12px] leading-4 font-medium transition-colors',
+                      'relative flex min-h-[60px] flex-col items-center justify-center gap-1 px-1 pt-2 pb-[max(0.625rem,env(safe-area-inset-bottom))] text-[12px] leading-4 font-medium transition-colors',
                       active
-                        ? 'bg-accent text-foreground'
+                        ? 'text-primary font-semibold'
                         : 'text-muted-foreground hover:text-foreground',
                     )}
                   >
+                    {active ? (
+                      <span
+                        aria-hidden="true"
+                        data-bottom-nav-indicator="true"
+                        className="absolute inset-x-3 top-0 h-[2px] rounded-b-full bg-primary"
+                      />
+                    ) : null}
                     <Icon className="h-5 w-5" aria-hidden="true" />
-                    <span>{item.label}</span>
+                    <span className="truncate max-w-full">{item.label}</span>
                   </Link>
                 </li>
               );

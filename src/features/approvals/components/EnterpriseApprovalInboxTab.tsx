@@ -1,4 +1,6 @@
 import * as React from 'react';
+import { Inbox } from 'lucide-react';
+import { EmptyState } from '@/components/common/EmptyState';
 import { StatusChip } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
 import { APPROVAL_MODULE_LABELS } from '@/features/approvals/approvalEngineService';
@@ -64,9 +66,11 @@ export function EnterpriseApprovalInboxTab({
         ))}
       </div>
       {filteredItems.length === 0 ? (
-        <div className="rounded-[10px] border border-border bg-card p-8 text-center text-sm text-muted-foreground">
-          Tidak ada tugas persetujuan Enterprise Engine yang menunggu Anda.
-        </div>
+        <EmptyState
+          icon={Inbox}
+          title="Kotak masuk persetujuan kosong"
+          description="Belum ada tugas persetujuan yang menunggu tindakan Anda saat ini."
+        />
       ) : (
         <div className="space-y-3">
           {filteredItems.map((item) => (

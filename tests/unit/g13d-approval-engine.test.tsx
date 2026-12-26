@@ -312,10 +312,10 @@ describe('G13D — Configurable Enterprise Approval Engine (Mocked Frontend)', (
     );
 
     await waitFor(() => {
-      expect(screen.getByRole('tab', { name: /Enterprise Inbox \(1\)/i })).toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: /Kotak Masuk Persetujuan\s*1/i })).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole('tab', { name: /Enterprise Inbox \(1\)/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /Kotak Masuk Persetujuan\s*1/i }));
     expect(screen.getByText(/Persetujuan Finalisasi Payroll/i)).toBeInTheDocument();
     expect(screen.getByText('Via Delegasi')).toBeInTheDocument();
 

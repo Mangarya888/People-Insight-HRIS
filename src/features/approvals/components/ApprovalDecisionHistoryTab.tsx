@@ -1,3 +1,5 @@
+import { History } from 'lucide-react';
+import { EmptyState } from '@/components/common/EmptyState';
 import { StatusChip } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
 import { APPROVAL_MODULE_LABELS } from '@/features/approvals/approvalEngineService';
@@ -21,9 +23,11 @@ export function ApprovalDecisionHistoryTab({
 }: ApprovalDecisionHistoryTabProps) {
   if (approvalHistory.length === 0) {
     return (
-      <div className="rounded-[10px] border border-border bg-card p-8 text-center text-sm text-muted-foreground">
-        Belum ada riwayat keputusan persetujuan yang Anda proses pada perusahaan aktif.
-      </div>
+      <EmptyState
+        icon={History}
+        title="Belum ada riwayat keputusan"
+        description="Keputusan persetujuan yang Anda proses pada perusahaan aktif akan tercatat di sini."
+      />
     );
   }
 

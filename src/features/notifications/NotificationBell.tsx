@@ -111,7 +111,7 @@ export function NotificationBell() {
         onClick={handleToggle}
         aria-label={`Notifikasi (${unreadCount} belum dibaca)`}
         aria-expanded={open}
-        className="relative inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-card text-foreground hover:bg-secondary focus-visible:outline-2 focus-visible:outline-ring"
+        className="relative inline-flex min-h-[44px] min-w-[44px] lg:min-h-0 lg:min-w-0 lg:h-9 lg:w-9 items-center justify-center rounded-lg border border-border bg-card text-foreground hover:bg-secondary focus-visible:outline-2 focus-visible:outline-ring"
       >
         <Bell className="h-4 w-4" aria-hidden="true" />
         {unreadCount > 0 ? (

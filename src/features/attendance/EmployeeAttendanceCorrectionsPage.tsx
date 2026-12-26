@@ -1,7 +1,10 @@
 import * as React from 'react';
-import { ExternalLink, History, RotateCcw } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { ClipboardCheck, ExternalLink, FileCheck2, History, RotateCcw } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
+import { EmptyState } from '@/components/common/EmptyState';
 import { PageHeader } from '@/components/common/PageHeader';
+import { PageTabs } from '@/components/common/PageTabs';
 import { StatusChip } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/ui/modal';
@@ -37,11 +40,21 @@ const TYPE_LABEL: Record<CorrectionType, string> = {
 };
 
 export function EmployeeAttendanceCorrectionsPage() {
+  const [searchParams] = useSearchParams();
+  const rawDateParam = searchParams.get('date');
+  const prefilledWorkDate =
+    rawDateParam && /^\d{4}-\d{2}-\d{2}$/.test(rawDateParam) ? rawDateParam : undefined;
   const { context, companies, activeCompanyId } = useAuth();
   const activeCompany = (companies ?? []).find((c) => c.id === activeCompanyId) ?? null;
   const activeTimezone = activeCompany?.timezone ?? 'Asia/Makassar';
   const employeeId = context?.employee_id ?? null;
   const [tab, setTab] = React.useState<'apply' | 'history' | 'team'>('apply');
+
+  React.useEffect(() => {
+    if (prefilledWorkDate) {
+      setTab('apply');
+    }
+  }, [prefilledWorkDate]);
   const [requests, setRequests] = React.useState<AttendanceCorrectionRequest[]>([]);
   const [teamRequests, setTeamRequests] = React.useState<ManagerAttendanceCorrection[]>([]);
   const [loading, setLoading] = React.useState(true);
@@ -215,7 +228,7 @@ export function EmployeeAttendanceCorrectionsPage() {
     <AppShell role="employee" pageTitle="Koreksi Absensi">
       <div className="space-y-5">
         <PageHeader
-          title="Koreksi absensi"
+          title="Koreksi Absensi"
           description="Ajukan perbaikan lupa check-in/check-out atau jam absensi beserta bukti pendukung."
         />
 
@@ -236,51 +249,24 @@ export function EmployeeAttendanceCorrectionsPage() {
           </div>
         ) : null}
 
-        <div className="flex flex-wrap gap-6 border-b border-border" role="tablist">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'apply'}
-            onClick={() => setTab('apply')}
-            className={`border-b-2 pb-2.5 text-sm font-medium ${
-              tab === 'apply'
-                ? 'border-primary text-foreground'
-                : 'border-transparent text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            Ajukan koreksi
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'history'}
-            onClick={() => setTab('history')}
-            className={`border-b-2 pb-2.5 text-sm font-medium ${
-              tab === 'history'
-                ? 'border-primary text-foreground'
-                : 'border-transparent text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            Riwayat ({requests.length})
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'team'}
-            onClick={() => setTab('team')}
-            className={`border-b-2 pb-2.5 text-sm font-medium ${
-              tab === 'team'
-                ? 'border-primary text-foreground'
-                : 'border-transparent text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            Persetujuan Tim ({pendingTeamCount})
-          </button>
-        </div>
+        <PageTabs<'apply' | 'history' | 'team'>
+          items={[
+            { id: 'apply', label: 'Ajukan koreksi' },
+            { id: 'history', label: 'Riwayat', count: requests.length },
+            { id: 'team', label: 'Persetujuan Tim', count: pendingTeamCount },
+          ]}
+          value={tab}
+          onChange={setTab}
+          ariaLabel="Tab koreksi absensi"
+        />
 
         {tab === 'apply' ? (
           <div className="max-w-xl rounded-[10px] border border-border bg-card p-5">
-            <AttendanceCorrectionForm submitting={submitting} onSubmit={handleCreate} />
+            <AttendanceCorrectionForm
+              initialWorkDate={prefilledWorkDate}
+              submitting={submitting}
+              onSubmit={handleCreate}
+            />
           </div>
         ) : loading ? (
           <div className="rounded-[10px] border border-border bg-card p-8 text-center text-sm text-muted-foreground">
@@ -288,9 +274,11 @@ export function EmployeeAttendanceCorrectionsPage() {
           </div>
         ) : tab === 'history' ? (
           requests.length === 0 ? (
-            <div className="rounded-[10px] border border-border bg-card p-8 text-center text-sm text-muted-foreground">
-              Belum ada pengajuan koreksi absensi.
-            </div>
+            <EmptyState
+              icon={FileCheck2}
+              title="Belum ada pengajuan koreksi absensi"
+              description="Pengajuan perbaikan jam masuk atau pulang yang Anda kirim akan muncul di sini."
+            />
           ) : (
             <div className="space-y-3">
               {requests.map((req) => {
@@ -354,9 +342,11 @@ export function EmployeeAttendanceCorrectionsPage() {
             </div>
           )
         ) : teamRequests.length === 0 ? (
-          <div className="rounded-[10px] border border-border bg-card p-8 text-center text-sm text-muted-foreground">
-            Tidak ada pengajuan koreksi absensi tim yang perlu ditinjau.
-          </div>
+          <EmptyState
+            icon={ClipboardCheck}
+            title="Tidak ada koreksi absensi tim"
+            description="Belum ada pengajuan koreksi absensi anggota tim yang menunggu tinjauan Anda."
+          />
         ) : (
           <div className="space-y-3">
             {teamRequests.map((item) => {

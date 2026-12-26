@@ -1,8 +1,11 @@
 import * as React from 'react';
 import { Link } from 'react-router-dom';
-import { ExternalLink, Upload, UserX, X } from 'lucide-react';
+import { ExternalLink, FileText, Upload, UserX, X } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
+import { EmptyState } from '@/components/common/EmptyState';
+import { FileUploadField } from '@/components/common/FileUploadField';
 import { PageHeader } from '@/components/common/PageHeader';
+import { PageTabs } from '@/components/common/PageTabs';
 import { StatusChip, type StatusTone } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -23,10 +26,10 @@ import { formatDateID, getInitials } from '@/lib/format';
 import type { DocumentStatus, DocumentType, Employee, EmployeeDocument } from '@/types/domain';
 
 const DOC_TYPE_LABEL: Record<DocumentType, string> = {
-  ktp_sample: 'KTP SAMPLE (Wajib)',
+  ktp_sample: 'KTP (Wajib)',
   cv: 'CV (Wajib)',
   diploma: 'Ijazah (Opsional)',
-  npwp_sample: 'NPWP SAMPLE (Opsional)',
+  npwp_sample: 'NPWP (Opsional)',
 };
 
 const DOC_STATUS_MAP: Record<DocumentStatus, { label: string; tone: StatusTone }> = {
@@ -64,7 +67,6 @@ export function EmployeeProfilePage() {
   const [selectedFile, setSelectedFile] = React.useState<File | null>(null);
   const [uploadError, setUploadError] = React.useState<string | null>(null);
   const [uploading, setUploading] = React.useState(false);
-  const fileInputRef = React.useRef<HTMLInputElement | null>(null);
 
   const loadAll = React.useCallback(async () => {
     setLoading(true);
@@ -172,9 +174,8 @@ export function EmployeeProfilePage() {
     }
   };
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = (file: File | null) => {
     setUploadError(null);
-    const file = e.target.files?.[0] ?? null;
     if (!file) {
       setSelectedFile(null);
       return;
@@ -202,7 +203,6 @@ export function EmployeeProfilePage() {
     try {
       await uploadAndRegisterDocument(docType, selectedFile);
       setSelectedFile(null);
-      if (fileInputRef.current) fileInputRef.current.value = '';
       setToastMsg('Dokumen berhasil diunggah dan menunggu verifikasi HR.');
       const docs = await listMyDocuments(employee?.id ?? context?.employee_id);
       setDocuments(docs);
@@ -223,11 +223,11 @@ export function EmployeeProfilePage() {
   };
 
   return (
-    <AppShell role="employee" pageTitle="Profil & Dokumen">
+    <AppShell role="employee" pageTitle="Profil">
       <div className="space-y-5">
         <PageHeader
-          title="Profil & dokumen"
-          description="Perbarui biodata pribadi simulasi dan unggah dokumen contoh."
+          title="Profil"
+          description="Perbarui biodata pribadi dan kelola dokumen kepegawaian Anda."
         />
 
         {toastMsg ? (
@@ -274,7 +274,7 @@ export function EmployeeProfilePage() {
               </h2>
               <p className="text-xs text-muted-foreground">
                 Setelah tim HR menautkan akun login Anda ke profil karyawan aktif, Anda dapat
-                memperbarui biodata pribadi dan mengunggah dokumen contoh di halaman ini.
+                memperbarui biodata pribadi dan mengunggah dokumen kepegawaian di halaman ini.
               </p>
             </div>
             <div>
@@ -315,34 +315,15 @@ export function EmployeeProfilePage() {
             </section>
 
             {/* Tabs */}
-            <div className="border-b border-border flex gap-6" role="tablist">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={tab === 'profile'}
-                onClick={() => setTab('profile')}
-                className={`border-b-2 pb-2.5 text-sm font-medium ${
-                  tab === 'profile'
-                    ? 'border-primary text-foreground'
-                    : 'border-transparent text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                Data diri
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={tab === 'documents'}
-                onClick={() => setTab('documents')}
-                className={`border-b-2 pb-2.5 text-sm font-medium ${
-                  tab === 'documents'
-                    ? 'border-primary text-foreground'
-                    : 'border-transparent text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                Dokumen ({documents.length})
-              </button>
-            </div>
+            <PageTabs<'profile' | 'documents'>
+              items={[
+                { id: 'profile', label: 'Data diri' },
+                { id: 'documents', label: 'Dokumen', count: documents.length },
+              ]}
+              value={tab}
+              onChange={setTab}
+              ariaLabel="Tab profil dan dokumen"
+            />
 
             {tab === 'profile' ? (
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -354,7 +335,8 @@ export function EmployeeProfilePage() {
                   <div>
                     <h3 className="text-base font-semibold text-foreground">Biodata pribadi</h3>
                     <p className="mt-0.5 text-xs text-muted-foreground">
-                      Seluruh biodata bersifat data sintetis (non-produksi). Jangan masukkan data sensitif asli.
+                      Pastikan biodata pribadi selalu mutakhir untuk keperluan administrasi
+                      kepegawaian Anda.
                     </p>
                   </div>
 
@@ -422,7 +404,7 @@ export function EmployeeProfilePage() {
                       id="prof-address"
                       value={address}
                       onChange={(e) => setAddress(e.target.value)}
-                      placeholder="Jl. Contoh Simulasi No. 10"
+                      placeholder="Jl. Merdeka No. 10, Makassar"
                     />
                     {fieldErrors.address ? (
                       <p className="text-xs text-[var(--danger-text)]">{fieldErrors.address}</p>
@@ -449,7 +431,7 @@ export function EmployeeProfilePage() {
 
                     <div className="space-y-1">
                       <label htmlFor="prof-nik" className="text-xs font-medium text-foreground">
-                        NIK demo (16 digit sintetis)
+                        Nomor Induk Kependudukan (16 digit)
                       </label>
                       <Input
                         id="prof-nik"
@@ -514,9 +496,9 @@ export function EmployeeProfilePage() {
                 >
                   <div>
                     <h3 className="text-base font-semibold text-foreground">Unggah dokumen</h3>
-                    <p className="mt-1 rounded-md border border-[var(--warning-border)] bg-[var(--warning-bg)] px-3 py-2 text-xs text-[var(--warning-text)]">
-                      Gunakan dokumen contoh bertanda <strong>SAMPLE</strong>. Jangan unggah KTP,
-                      KK, atau NPWP asli.
+                    <p className="mt-1 rounded-md border border-[var(--info-border)] bg-[var(--info-bg)]/60 px-3 py-2 text-xs text-[var(--info-text)]">
+                      Unggah berkas yang jelas dan terbaca dalam format JPG, PNG, atau PDF
+                      (maksimal 1 MB).
                     </p>
                   </div>
 
@@ -548,19 +530,13 @@ export function EmployeeProfilePage() {
                     </select>
                   </div>
 
-                  <div className="space-y-1">
-                    <label htmlFor="doc-file" className="text-xs font-medium text-foreground">
-                      File (JPG, PNG, PDF · maks 1 MB)
-                    </label>
-                    <input
-                      ref={fileInputRef}
-                      id="doc-file"
-                      type="file"
-                      accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
-                      onChange={handleFileChange}
-                      className="block w-full text-sm text-muted-foreground file:mr-3 file:rounded-lg file:border file:border-border file:bg-secondary file:px-3 file:py-2 file:text-xs file:font-medium file:text-foreground"
-                    />
-                  </div>
+                  <FileUploadField
+                    id="doc-file"
+                    label="Berkas dokumen"
+                    file={selectedFile}
+                    onFileChange={handleFileChange}
+                    disabled={uploading}
+                  />
 
                   <Button type="submit" disabled={!selectedFile || uploading} className="w-full">
                     <Upload className="h-4 w-4" aria-hidden="true" />
@@ -573,9 +549,12 @@ export function EmployeeProfilePage() {
                     Riwayat versi dokumen
                   </h3>
                   {documents.length === 0 ? (
-                    <p className="py-6 text-center text-sm text-muted-foreground">
-                      Belum ada dokumen yang diunggah.
-                    </p>
+                    <EmptyState
+                      icon={FileText}
+                      compact
+                      title="Belum ada dokumen yang diunggah"
+                      description="Unggah KTP, CV, atau dokumen pendukung lainnya melalui formulir di samping."
+                    />
                   ) : (
                     <div className="divide-y divide-border">
                       {documents.map((doc) => {

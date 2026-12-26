@@ -403,7 +403,7 @@ describe('G15-B.3 — RBAC, Delegation Edit, Workflow Scope, Monitoring Dept Fil
       </AuthContext.Provider>,
     );
 
-    const histTab = await screen.findByRole('tab', { name: /Riwayat Keputusan \(1\)/i });
+    const histTab = await screen.findByRole('tab', { name: /Riwayat Keputusan\s*1/i });
     fireEvent.click(histTab);
     expect(await screen.findByText(/\[Delegasi\] Setuju/)).toBeInTheDocument();
   });

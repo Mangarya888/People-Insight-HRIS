@@ -1,4 +1,5 @@
-import { History, RotateCcw } from 'lucide-react';
+import { History, Hourglass, RotateCcw } from 'lucide-react';
+import { EmptyState } from '@/components/common/EmptyState';
 import { StatusChip } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
 import { useActiveTimezone } from '@/features/auth/useActiveTimezone';
@@ -35,9 +36,11 @@ export function OvertimeHistory({
 
   if (requests.length === 0) {
     return (
-      <div className="rounded-[10px] border border-border bg-card p-8 text-center text-sm text-muted-foreground">
-        Belum ada riwayat pengajuan lembur.
-      </div>
+      <EmptyState
+        icon={Hourglass}
+        title="Belum ada riwayat pengajuan lembur"
+        description="Pengajuan lembur yang Anda kirim beserta status verifikasinya akan tampil di sini."
+      />
     );
   }
 

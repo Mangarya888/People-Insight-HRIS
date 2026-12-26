@@ -203,7 +203,7 @@ describe('HRIS 2.0 Task 02 — Manager Hierarchy & Multi-Level Leave Approval', 
       </MemoryRouter>,
     );
 
-    const teamTab = await screen.findByRole('tab', { name: /Persetujuan Tim \(1\)/i });
+    const teamTab = await screen.findByRole('tab', { name: /Persetujuan Tim\s*1/i });
     fireEvent.click(teamTab);
 
     expect(await screen.findByText('Siti Rahmawati')).toBeInTheDocument();

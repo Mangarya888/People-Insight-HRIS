@@ -1,3 +1,5 @@
+import { CalendarDays, FileCheck2, Hourglass } from 'lucide-react';
+import { EmptyState } from '@/components/common/EmptyState';
 import { StatusChip } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
 import type {
@@ -39,9 +41,11 @@ export function TeamDomainApprovalQueues({
   if (domain === 'leave') {
     if (leaveQueue.length === 0) {
       return (
-        <div className="rounded-[10px] border border-border bg-card p-8 text-center text-sm text-muted-foreground">
-          Tidak ada pengajuan izin/cuti tim atau delegasi untuk ditinjau.
-        </div>
+        <EmptyState
+          icon={CalendarDays}
+          title="Tidak ada antrean izin & cuti"
+          description="Belum ada pengajuan izin atau cuti tim maupun delegasi untuk ditinjau."
+        />
       );
     }
     return (
@@ -144,9 +148,11 @@ export function TeamDomainApprovalQueues({
   if (domain === 'overtime') {
     if (overtimeQueue.length === 0) {
       return (
-        <div className="rounded-[10px] border border-border bg-card p-8 text-center text-sm text-muted-foreground">
-          Tidak ada pengajuan lembur tim atau delegasi untuk ditinjau.
-        </div>
+        <EmptyState
+          icon={Hourglass}
+          title="Tidak ada antrean lembur"
+          description="Belum ada pengajuan lembur tim maupun delegasi untuk ditinjau."
+        />
       );
     }
     return (
@@ -246,9 +252,11 @@ export function TeamDomainApprovalQueues({
 
   if (correctionQueue.length === 0) {
     return (
-      <div className="rounded-[10px] border border-border bg-card p-8 text-center text-sm text-muted-foreground">
-        Tidak ada pengajuan koreksi absensi tim atau delegasi untuk ditinjau.
-      </div>
+      <EmptyState
+        icon={FileCheck2}
+        title="Tidak ada antrean koreksi absensi"
+        description="Belum ada pengajuan koreksi absensi tim maupun delegasi untuk ditinjau."
+      />
     );
   }
 

@@ -1,6 +1,9 @@
 import * as React from 'react';
+import { ClipboardCheck } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
+import { EmptyState } from '@/components/common/EmptyState';
 import { PageHeader } from '@/components/common/PageHeader';
+import { PageTabs } from '@/components/common/PageTabs';
 import { StatusChip } from '@/components/common/StatusChip';
 import { TimePicker24h } from '@/components/common/TimePicker24h';
 import { Button } from '@/components/ui/button';
@@ -247,7 +250,7 @@ export function EmployeeOvertimePage() {
     <AppShell role="employee" pageTitle="Lembur">
       <div className="space-y-5">
         <PageHeader
-          title="Pengajuan lembur"
+          title="Lembur"
           description="Ajukan lembur, pantau status verifikasi, dan tinjau lembur tim (untuk atasan)."
         />
 
@@ -268,47 +271,16 @@ export function EmployeeOvertimePage() {
           </div>
         ) : null}
 
-        <div className="flex flex-wrap gap-6 border-b border-border" role="tablist">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'apply'}
-            onClick={() => setTab('apply')}
-            className={`border-b-2 pb-2.5 text-sm font-medium ${
-              tab === 'apply'
-                ? 'border-primary text-foreground'
-                : 'border-transparent text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            Ajukan lembur
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'history'}
-            onClick={() => setTab('history')}
-            className={`border-b-2 pb-2.5 text-sm font-medium ${
-              tab === 'history'
-                ? 'border-primary text-foreground'
-                : 'border-transparent text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            Riwayat ({requests.length})
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'team'}
-            onClick={() => setTab('team')}
-            className={`border-b-2 pb-2.5 text-sm font-medium ${
-              tab === 'team'
-                ? 'border-primary text-foreground'
-                : 'border-transparent text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            Persetujuan Tim ({pendingTeamCount})
-          </button>
-        </div>
+        <PageTabs<'apply' | 'history' | 'team'>
+          items={[
+            { id: 'apply', label: 'Ajukan lembur' },
+            { id: 'history', label: 'Riwayat', count: requests.length },
+            { id: 'team', label: 'Persetujuan Tim', count: pendingTeamCount },
+          ]}
+          value={tab}
+          onChange={setTab}
+          ariaLabel="Tab pengajuan lembur"
+        />
 
         {tab === 'apply' ? (
           <form
@@ -357,9 +329,14 @@ export function EmployeeOvertimePage() {
             </div>
 
             <div className="space-y-1">
-              <label htmlFor="ot-reason" className="text-xs font-medium text-foreground">
-                Alasan &amp; Target Pekerjaan (5–500 karakter) *
-              </label>
+              <div className="flex items-center justify-between gap-2">
+                <label htmlFor="ot-reason" className="text-xs font-medium text-foreground">
+                  Alasan &amp; Target Pekerjaan (5–500 karakter) *
+                </label>
+                <span className="text-xs text-muted-foreground tabular-nums">
+                  {reason.length}/500
+                </span>
+              </div>
               <textarea
                 id="ot-reason"
                 rows={3}
@@ -391,9 +368,11 @@ export function EmployeeOvertimePage() {
             onCancel={(id) => void handleCancel(id)}
           />
         ) : teamRequests.length === 0 ? (
-          <div className="rounded-[10px] border border-border bg-card p-8 text-center text-sm text-muted-foreground">
-            Tidak ada pengajuan lembur tim untuk ditinjau.
-          </div>
+          <EmptyState
+            icon={ClipboardCheck}
+            title="Tidak ada pengajuan lembur tim"
+            description="Belum ada pengajuan lembur dari anggota tim yang perlu ditinjau."
+          />
         ) : (
           <div className="space-y-3">
             {teamRequests.map((item) => {
@@ -507,12 +486,21 @@ export function EmployeeOvertimePage() {
                 <TimePicker24h id="ot-rev-s" label="Jam Mulai" value={revStart} onChange={setRevStart} />
                 <TimePicker24h id="ot-rev-e" label="Jam Selesai" value={revEnd} onChange={setRevEnd} />
               </div>
-              <textarea
-                rows={3}
-                value={revReason}
-                onChange={(e) => setRevReason(e.target.value)}
-                className="w-full rounded-lg border border-input bg-card p-2 text-sm text-foreground"
-              />
+              <div className="space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-foreground">Alasan lembur</span>
+                  <span className="text-xs text-muted-foreground tabular-nums">
+                    {revReason.length}/500
+                  </span>
+                </div>
+                <textarea
+                  rows={3}
+                  maxLength={500}
+                  value={revReason}
+                  onChange={(e) => setRevReason(e.target.value)}
+                  className="w-full rounded-lg border border-input bg-card p-2 text-sm text-foreground"
+                />
+              </div>
               <div className="flex justify-end gap-2">
                 <Button type="button" variant="outline" onClick={() => setResubmitting(null)}>
                   Batal

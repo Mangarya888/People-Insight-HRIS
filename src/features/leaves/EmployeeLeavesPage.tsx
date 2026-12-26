@@ -1,7 +1,10 @@
 import * as React from 'react';
-import { ExternalLink, History, RotateCcw } from 'lucide-react';
+import { CalendarDays, ClipboardCheck, ExternalLink, History, RotateCcw } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
+import { EmptyState } from '@/components/common/EmptyState';
+import { FileUploadField } from '@/components/common/FileUploadField';
 import { PageHeader } from '@/components/common/PageHeader';
+import { PageTabs } from '@/components/common/PageTabs';
 import { StatusChip } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -31,7 +34,7 @@ import {
 import { listLeaveTypes } from '@/features/leaves/leaveTypeService';
 import { mapFriendlyError } from '@/lib/friendlyErrors';
 import { formatDateID } from '@/lib/format';
-import { getTodayWitaISO } from '@/lib/geo';
+import { getTimezoneShortLabel, getTodayInTimezoneISO } from '@/lib/geo';
 import type {
   EmployeeLeavePolicyAssignment,
   LeaveApprovalLog,
@@ -96,6 +99,7 @@ export function EmployeeLeavesPage() {
   const employeeId = context?.employee_id ?? null;
   const activeCompany = (companies ?? []).find((c) => c.id === activeCompanyId) ?? null;
   const activeTimezone = activeCompany?.timezone ?? 'Asia/Makassar';
+  const tzLabel = getTimezoneShortLabel(activeTimezone);
   const [tab, setTab] = React.useState<'apply' | 'balance' | 'ledger' | 'history' | 'team'>('apply');
   const [leaves, setLeaves] = React.useState<LeaveRequest[]>([]);
   const [teamLeaves, setTeamLeaves] = React.useState<ManagerLeaveRequest[]>([]);
@@ -109,7 +113,7 @@ export function EmployeeLeavesPage() {
   const [ledgerError, setLedgerError] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(true);
 
-  const todayWita = getTodayWitaISO();
+  const todayWita = getTodayInTimezoneISO(activeTimezone);
   const [asOfDate, setAsOfDate] = React.useState(todayWita);
   const [leaveType, setLeaveType] = React.useState<LeaveType>('permission');
   const [startDate, setStartDate] = React.useState(todayWita);
@@ -247,7 +251,7 @@ export function EmployeeLeavesPage() {
     setSuccessMsg(null);
 
     if (!startDate || !endDate || startDate < todayWita || endDate < startDate) {
-      setErrorMsg(`Rentang tanggal tidak valid (minimal hari ini · ${activeTimezone}).`);
+      setErrorMsg(`Rentang tanggal tidak valid (minimal hari ini · ${tzLabel}).`);
       return;
     }
     if (selectedTypeConfig && requestedCalendarDays > selectedTypeConfig.max_days_per_request) {
@@ -321,7 +325,7 @@ export function EmployeeLeavesPage() {
     setRevError(null);
 
     if (!revStart || !revEnd || revStart < todayWita || revEnd < revStart) {
-      setRevError(`Rentang tanggal tidak valid (minimal hari ini · ${activeTimezone}).`);
+      setRevError(`Rentang tanggal tidak valid (minimal hari ini · ${tzLabel}).`);
       return;
     }
     if (revReason.trim().length < 5 || revReason.trim().length > 500) {
@@ -430,11 +434,11 @@ export function EmployeeLeavesPage() {
   ).length;
 
   return (
-    <AppShell role="employee" pageTitle="Pengajuan Izin">
+    <AppShell role="employee" pageTitle="Izin & Cuti">
       <div className="space-y-5">
         <PageHeader
-          title="Pengajuan izin"
-          description="Ajukan izin, pantau tahap persetujuan, dan tinjau pengajuan tim (untuk atasan)."
+          title="Izin & Cuti"
+          description="Ajukan izin atau cuti, pantau saldo kuota, dan tinjau pengajuan tim (untuk atasan)."
         />
 
         {errorMsg ? (
@@ -454,73 +458,18 @@ export function EmployeeLeavesPage() {
           </div>
         ) : null}
 
-        <div className="border-b border-border flex flex-wrap gap-6" role="tablist">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'apply'}
-            onClick={() => setTab('apply')}
-            className={`border-b-2 pb-2.5 text-sm font-medium ${
-              tab === 'apply'
-                ? 'border-primary text-foreground'
-                : 'border-transparent text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            Ajukan izin
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'balance'}
-            onClick={() => setTab('balance')}
-            className={`border-b-2 pb-2.5 text-sm font-medium ${
-              tab === 'balance'
-                ? 'border-primary text-foreground'
-                : 'border-transparent text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            Saldo &amp; Hak Cuti
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'ledger'}
-            onClick={() => setTab('ledger')}
-            className={`border-b-2 pb-2.5 text-sm font-medium ${
-              tab === 'ledger'
-                ? 'border-primary text-foreground'
-                : 'border-transparent text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            Transaksi Saldo
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'history'}
-            onClick={() => setTab('history')}
-            className={`border-b-2 pb-2.5 text-sm font-medium ${
-              tab === 'history'
-                ? 'border-primary text-foreground'
-                : 'border-transparent text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            Riwayat ({leaves.length})
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'team'}
-            onClick={() => setTab('team')}
-            className={`border-b-2 pb-2.5 text-sm font-medium ${
-              tab === 'team'
-                ? 'border-primary text-foreground'
-                : 'border-transparent text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            Persetujuan Tim ({pendingTeamCount})
-          </button>
-        </div>
+        <PageTabs<'apply' | 'balance' | 'ledger' | 'history' | 'team'>
+          items={[
+            { id: 'apply', label: 'Ajukan izin' },
+            { id: 'balance', label: 'Saldo & Hak Cuti' },
+            { id: 'ledger', label: 'Transaksi Saldo' },
+            { id: 'history', label: 'Riwayat', count: leaves.length },
+            { id: 'team', label: 'Persetujuan Tim', count: pendingTeamCount },
+          ]}
+          value={tab}
+          onChange={setTab}
+          ariaLabel="Tab izin dan cuti"
+        />
 
         {tab === 'balance' ? (
           <EmployeeBalanceDashboard
@@ -633,20 +582,17 @@ export function EmployeeLeavesPage() {
               />
             </div>
 
-            <div className="space-y-1">
-              <label htmlFor="lv-file" className="text-xs font-medium text-foreground">
-                {isEvidenceRequired
-                  ? 'Bukti pendukung wajib * (JPG, PNG, PDF · maks 1 MB)'
-                  : 'Bukti pendukung opsional (JPG, PNG, PDF · maks 1 MB · data sintetis)'}
-              </label>
-              <input
-                id="lv-file"
-                type="file"
-                accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
-                onChange={(e) => setEvidenceFile(e.target.files?.[0] ?? null)}
-                className="block w-full text-sm text-muted-foreground file:mr-3 file:rounded-lg file:border file:border-border file:bg-secondary file:px-3 file:py-2 file:text-xs file:font-medium file:text-foreground"
-              />
-            </div>
+            <FileUploadField
+              id="lv-file"
+              label={
+                isEvidenceRequired
+                  ? 'Bukti pendukung wajib *'
+                  : 'Bukti pendukung (opsional)'
+              }
+              file={evidenceFile}
+              onFileChange={setEvidenceFile}
+              disabled={submitting}
+            />
 
             <Button type="submit" size="lg" className="w-full" disabled={submitting}>
               {submitting ? 'Mengirim…' : 'Ajukan izin'}
@@ -658,9 +604,11 @@ export function EmployeeLeavesPage() {
           </div>
         ) : tab === 'history' ? (
           leaves.length === 0 ? (
-            <div className="rounded-[10px] border border-border bg-card p-8 text-center text-sm text-muted-foreground">
-              Belum ada pengajuan izin.
-            </div>
+            <EmptyState
+              icon={CalendarDays}
+              title="Belum ada pengajuan izin atau cuti"
+              description="Riwayat pengajuan izin, sakit, dan cuti tahunan Anda akan muncul di sini."
+            />
           ) : (
             <div className="space-y-3">
               {leaves.map((lv) => {
@@ -748,9 +696,11 @@ export function EmployeeLeavesPage() {
             </div>
           )
         ) : teamLeaves.length === 0 ? (
-          <div className="rounded-[10px] border border-border bg-card p-8 text-center text-sm text-muted-foreground">
-            Tidak ada pengajuan izin yang perlu ditinjau dari tim Anda.
-          </div>
+          <EmptyState
+            icon={ClipboardCheck}
+            title="Tidak ada pengajuan tim"
+            description="Belum ada pengajuan izin atau cuti dari anggota tim yang menunggu tinjauan Anda."
+          />
         ) : (
           <div className="space-y-3">
             {teamLeaves.map((item) => {
@@ -919,18 +869,13 @@ export function EmployeeLeavesPage() {
                   />
                 </div>
 
-                <div className="space-y-1">
-                  <label htmlFor="rev-file" className="text-xs font-medium text-foreground">
-                    Ganti bukti lampiran (opsional)
-                  </label>
-                  <input
-                    id="rev-file"
-                    type="file"
-                    accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
-                    onChange={(e) => setRevFile(e.target.files?.[0] ?? null)}
-                    className="block w-full text-sm text-muted-foreground file:mr-3 file:rounded-lg file:border file:border-border file:bg-secondary file:px-3 file:py-2 file:text-xs file:font-medium file:text-foreground"
-                  />
-                </div>
+                <FileUploadField
+                  id="rev-file"
+                  label="Ganti bukti lampiran (opsional)"
+                  file={revFile}
+                  onFileChange={setRevFile}
+                  disabled={submitting}
+                />
 
                 <div className="flex justify-end gap-2 border-t border-border pt-3">
                   <Button

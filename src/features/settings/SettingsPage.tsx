@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { MapPin } from 'lucide-react';
+import { Eye, EyeOff, LogOut, MapPin } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { PageHeader } from '@/components/common/PageHeader';
 import { TimePicker24h } from '@/components/common/TimePicker24h';
@@ -45,6 +45,8 @@ export function SettingsPage({ role }: SettingsPageProps) {
   // Password change
   const [newPassword, setNewPassword] = React.useState('');
   const [confirmPassword, setConfirmPassword] = React.useState('');
+  const [showNewPassword, setShowNewPassword] = React.useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = React.useState(false);
   const [submitting, setSubmitting] = React.useState(false);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
   const [successMsg, setSuccessMsg] = React.useState<string | null>(null);
@@ -194,13 +196,17 @@ export function SettingsPage({ role }: SettingsPageProps) {
   };
 
   const pageHeading = role === 'admin' ? 'Pengaturan Kantor' : 'Pengaturan';
+  const pageDescription =
+    role === 'admin'
+      ? 'Kelola konfigurasi lokasi kantor, jam kerja, dan keamanan akun Anda.'
+      : 'Kelola keamanan kata sandi dan sesi akun Anda';
 
   return (
     <AppShell role={role} pageTitle={pageHeading}>
       <div className={role === 'admin' ? 'space-y-6' : 'space-y-6 max-w-2xl'}>
         <PageHeader
           title={pageHeading}
-          description="Kelola konfigurasi lokasi kantor, jam kerja, dan keamanan akun Anda."
+          description={pageDescription}
         />
 
         <div className={role === 'admin' ? 'grid grid-cols-1 gap-6 lg:grid-cols-2 items-start' : 'space-y-6'}>
@@ -383,48 +389,101 @@ export function SettingsPage({ role }: SettingsPageProps) {
               <label htmlFor="new-pw" className="text-xs font-medium text-foreground">
                 Kata sandi baru (minimal 8 karakter)
               </label>
-              <Input
-                id="new-pw"
-                type="password"
-                autoComplete="new-password"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                disabled={submitting}
-              />
+              <div className="relative">
+                <Input
+                  id="new-pw"
+                  type={showNewPassword ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  disabled={submitting}
+                  className="pr-12"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowNewPassword((prev) => !prev)}
+                  aria-label={
+                    showNewPassword ? 'Sembunyikan kata sandi baru' : 'Tampilkan kata sandi baru'
+                  }
+                  aria-pressed={showNewPassword}
+                  className="absolute inset-y-0 right-0 inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-r-lg text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+                >
+                  {showNewPassword ? (
+                    <EyeOff className="h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <Eye className="h-4 w-4" aria-hidden="true" />
+                  )}
+                </button>
+              </div>
             </div>
 
             <div className="space-y-1">
               <label htmlFor="confirm-pw" className="text-xs font-medium text-foreground">
                 Konfirmasi kata sandi baru
               </label>
-              <Input
-                id="confirm-pw"
-                type="password"
-                autoComplete="new-password"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                disabled={submitting}
-              />
+              <div className="relative">
+                <Input
+                  id="confirm-pw"
+                  type={showConfirmPassword ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  disabled={submitting}
+                  className="pr-12"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowConfirmPassword((prev) => !prev)}
+                  aria-label={
+                    showConfirmPassword
+                      ? 'Sembunyikan konfirmasi kata sandi'
+                      : 'Tampilkan konfirmasi kata sandi'
+                  }
+                  aria-pressed={showConfirmPassword}
+                  className="absolute inset-y-0 right-0 inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-r-lg text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+                >
+                  {showConfirmPassword ? (
+                    <EyeOff className="h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <Eye className="h-4 w-4" aria-hidden="true" />
+                  )}
+                </button>
+              </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3">
-              <Button type="submit" disabled={submitting}>
+            <div className="pt-1">
+              <Button type="submit" disabled={submitting} className="w-full sm:w-auto">
                 {submitting ? 'Menyimpan…' : 'Simpan kata sandi'}
-              </Button>
-              <Button variant="outline" onClick={() => void signOut()}>
-                Keluar dari sesi
               </Button>
             </div>
           </form>
         </section>
 
         <section className="rounded-[10px] border border-border bg-card p-5 space-y-1.5">
-          <h2 className="text-sm font-semibold text-foreground">Pemberitahuan privasi &amp; simulasi</h2>
+          <h2 className="text-sm font-semibold text-foreground">Privasi &amp; keamanan</h2>
           <p className="text-xs text-muted-foreground">
-            PeopleInsight HRIS 2.0 menggunakan data sintetis pada lingkungan uji ini. Kamera dan
-            lokasi hanya digunakan saat absensi mandiri dan tidak melakukan pelacakan latar
-            belakang. Lokasi dan kamera browser bukan bukti anti-fraud atau verifikasi biometrik.
+            Kamera dan lokasi hanya digunakan saat proses absensi mandiri berlangsung dan tidak
+            melakukan pelacakan di latar belakang.
           </p>
+        </section>
+
+        <section className="rounded-[10px] border border-[var(--danger-border)] bg-card p-5 space-y-3">
+          <div>
+            <h2 className="text-sm font-semibold text-foreground">Zona Sesi</h2>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              Keluar dari sesi aktif pada perangkat ini. Anda perlu masuk kembali untuk mengakses
+              portal.
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => void signOut()}
+            className="w-full sm:w-auto border-[var(--danger-border)] text-[var(--danger-text)] hover:bg-[var(--danger-bg)] hover:text-[var(--danger-text)]"
+          >
+            <LogOut className="h-4 w-4" aria-hidden="true" />
+            Keluar dari sesi
+          </Button>
         </section>
         </div>
         </div>

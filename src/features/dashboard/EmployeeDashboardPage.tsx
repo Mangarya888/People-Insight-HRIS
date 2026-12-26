@@ -111,9 +111,10 @@ export function EmployeeDashboardPage() {
       <div className="space-y-5">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-            Halo, {firstName}
+            Beranda
           </h1>
           <p className="mt-0.5 text-sm text-muted-foreground">
+            Halo, {firstName} ·{' '}
             {context?.employee_code
               ? `${context.employee_code} · ${context.department_name ?? 'Departemen belum ditetapkan'}`
               : 'Akun Anda belum tertaut ke data master karyawan. Hubungi HR.'}
@@ -168,13 +169,13 @@ export function EmployeeDashboardPage() {
 
             <div className="grid grid-cols-2 gap-3 rounded-lg bg-secondary/70 p-3">
               <div>
-                <p className="text-xs text-muted-foreground">Jam masuk ({activeTimezone})</p>
+                <p className="text-xs text-muted-foreground">Jam masuk ({tzLabel})</p>
                 <p className="mt-0.5 text-sm font-semibold tabular-nums">
                   {formatTimeInTimezone(todayAtt?.check_in_at, activeTimezone)}
                 </p>
               </div>
               <div>
-                <p className="text-xs text-muted-foreground">Jam pulang ({activeTimezone})</p>
+                <p className="text-xs text-muted-foreground">Jam pulang ({tzLabel})</p>
                 <p className="mt-0.5 text-sm font-semibold tabular-nums">
                   {formatTimeInTimezone(todayAtt?.check_out_at, activeTimezone)}
                 </p>

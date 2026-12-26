@@ -243,8 +243,8 @@ export const EMPLOYEE_NAV_ITEMS: NavItem[] = [
     group: 'Layanan Mandiri',
   },
   {
-    label: 'Persetujuan tim',
-    keywords: 'persetujuan approval delegasi inbox',
+    label: 'Persetujuan Tim',
+    keywords: 'persetujuan approval delegasi inbox tim',
     to: '/employee/approvals',
     icon: ClipboardCheck,
     group: 'Layanan Mandiri',
@@ -257,7 +257,7 @@ export const EMPLOYEE_NAV_ITEMS: NavItem[] = [
     group: 'Layanan Mandiri',
   },
   {
-    label: 'Koreksi absen',
+    label: 'Koreksi Absensi',
     keywords: 'koreksi lupa absen correction',
     to: '/employee/attendance-corrections',
     icon: FileCheck2,
@@ -271,7 +271,7 @@ export const EMPLOYEE_NAV_ITEMS: NavItem[] = [
     group: 'Layanan Mandiri',
   },
   {
-    label: 'Izin',
+    label: 'Izin & Cuti',
     keywords: 'cuti izin sakit leave',
     to: '/employee/leaves',
     icon: CalendarDays,
@@ -285,7 +285,7 @@ export const EMPLOYEE_NAV_ITEMS: NavItem[] = [
     group: 'Layanan Mandiri',
   },
   {
-    label: 'Gaji & slip',
+    label: 'Gaji & Slip',
     keywords: 'gaji slip payslip payroll pajak pdf',
     to: '/employee/payroll',
     icon: Wallet,

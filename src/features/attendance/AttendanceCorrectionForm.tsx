@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { FileUploadField } from '@/components/common/FileUploadField';
 import { TimePicker24h } from '@/components/common/TimePicker24h';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -8,7 +9,7 @@ import {
   attendanceCorrectionSchema,
   buildCorrectionTimestampsWita,
 } from '@/features/attendance/attendanceCorrectionSchemas';
-import { getTodayWitaISO } from '@/lib/geo';
+import { getTimezoneShortLabel, getTodayInTimezoneISO } from '@/lib/geo';
 import type { CorrectionType } from '@/types/domain';
 
 interface AttendanceCorrectionFormProps {
@@ -38,8 +39,15 @@ export function AttendanceCorrectionForm({
   const { companies, activeCompanyId } = useAuth();
   const activeCompany = (companies ?? []).find((c) => c.id === activeCompanyId) ?? null;
   const activeTimezone = activeCompany?.timezone ?? 'Asia/Makassar';
-  const todayWita = getTodayWitaISO();
-  const [workDate, setWorkDate] = React.useState(initialWorkDate ?? todayWita);
+  const tzLabel = getTimezoneShortLabel(activeTimezone);
+  const todayLocal = getTodayInTimezoneISO(activeTimezone);
+  const [workDate, setWorkDate] = React.useState(initialWorkDate ?? todayLocal);
+
+  React.useEffect(() => {
+    if (initialWorkDate) {
+      setWorkDate(initialWorkDate);
+    }
+  }, [initialWorkDate]);
   const [correctionType, setCorrectionType] = React.useState<CorrectionType>(initialType);
   const [checkInTime, setCheckInTime] = React.useState('08:00');
   const [checkOutTime, setCheckOutTime] = React.useState('17:00');
@@ -119,12 +127,12 @@ export function AttendanceCorrectionForm({
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="space-y-1">
           <label htmlFor="corr-date" className="text-xs font-medium text-foreground">
-            Tanggal Absensi ({activeTimezone}) *
+            Tanggal Absensi ({tzLabel}) *
           </label>
           <Input
             id="corr-date"
             type="date"
-            max={todayWita}
+            max={todayLocal}
             value={workDate}
             onChange={(e) => setWorkDate(e.target.value)}
           />
@@ -154,7 +162,7 @@ export function AttendanceCorrectionForm({
         {needsCheckIn ? (
           <TimePicker24h
             id="corr-in-time"
-            label={`Jam Masuk Usulan (${activeTimezone}) *`}
+            label={`Jam Masuk Usulan (${tzLabel}) *`}
             value={checkInTime}
             onChange={setCheckInTime}
           />
@@ -162,7 +170,7 @@ export function AttendanceCorrectionForm({
         {needsCheckOut ? (
           <TimePicker24h
             id="corr-out-time"
-            label={`Jam Pulang Usulan (${activeTimezone}) *`}
+            label={`Jam Pulang Usulan (${tzLabel}) *`}
             value={checkOutTime}
             onChange={setCheckOutTime}
           />
@@ -181,9 +189,12 @@ export function AttendanceCorrectionForm({
       ) : null}
 
       <div className="space-y-1">
-        <label htmlFor="corr-reason" className="text-xs font-medium text-foreground">
-          Alasan Koreksi (5–500 karakter) *
-        </label>
+        <div className="flex items-center justify-between gap-2">
+          <label htmlFor="corr-reason" className="text-xs font-medium text-foreground">
+            Alasan Koreksi (5–500 karakter) *
+          </label>
+          <span className="text-xs text-muted-foreground tabular-nums">{reason.length}/500</span>
+        </div>
         <textarea
           id="corr-reason"
           rows={3}
@@ -195,18 +206,13 @@ export function AttendanceCorrectionForm({
         />
       </div>
 
-      <div className="space-y-1">
-        <label htmlFor="corr-file" className="text-xs font-medium text-foreground">
-          Bukti Pendukung (JPG, PNG, PDF · maks 1 MB · data sintetis)
-        </label>
-        <input
-          id="corr-file"
-          type="file"
-          accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
-          onChange={(e) => setEvidenceFile(e.target.files?.[0] ?? null)}
-          className="block w-full text-sm text-muted-foreground file:mr-3 file:rounded-lg file:border file:border-border file:bg-secondary file:px-3 file:py-2 file:text-xs file:font-medium file:text-foreground"
-        />
-      </div>
+      <FileUploadField
+        id="corr-file"
+        label="Bukti Pendukung (opsional)"
+        file={evidenceFile}
+        onFileChange={setEvidenceFile}
+        disabled={submitting}
+      />
 
       <Button type="submit" size="lg" className="w-full" disabled={submitting}>
         {submitting ? 'Mengirim…' : submitLabel}

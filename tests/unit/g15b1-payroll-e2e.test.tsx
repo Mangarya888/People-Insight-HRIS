@@ -286,7 +286,7 @@ describe('G15-B.1 Payroll Management Frontend Audit & Remediation', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText(/Take-home pay \(SGD\)/i)).toBeInTheDocument();
+      expect(screen.getByText(/Gaji Bersih Diterima \(SGD\)/i)).toBeInTheDocument();
     });
 
     fireEvent.click(screen.getByRole('button', { name: /Pratinjau PDF/i }));

@@ -13,7 +13,7 @@ vi.mock('@/features/notifications/NotificationBell', () => ({
 }));
 
 vi.mock('@/features/attendance/attendanceService', () => ({
-  getActiveOfficeLocation: vi.fn().mockResolvedValue(null),
+  getActiveOffice: vi.fn().mockResolvedValue(null),
   getMyTodayAttendance: vi.fn().mockResolvedValue(null),
   getMyTodayApprovedLeave: vi.fn().mockResolvedValue(null),
   listMyAttendances: vi.fn().mockResolvedValue([
@@ -38,7 +38,7 @@ vi.mock('@/features/attendance/attendanceService', () => ({
 }));
 
 vi.mock('@/features/workforce/workforceService', () => ({
-  listMySchedules: vi.fn().mockResolvedValue([]),
+  listEmployeeSchedules: vi.fn().mockResolvedValue([]),
 }));
 
 function makeEmployeeAuth(): AuthState {

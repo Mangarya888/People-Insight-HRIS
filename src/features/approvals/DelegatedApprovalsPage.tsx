@@ -2,6 +2,7 @@ import * as React from 'react';
 import { RefreshCw } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { PageHeader } from '@/components/common/PageHeader';
+import { PageTabs } from '@/components/common/PageTabs';
 import { Button } from '@/components/ui/button';
 import {
   getApprovalInstanceHistory,
@@ -252,10 +253,10 @@ export function DelegatedApprovalsPage() {
     activeDelegations.some((d) => d.delegated_permissions.includes(permCode));
 
   return (
-    <AppShell role="employee" pageTitle="Persetujuan Tim & Delegasi">
+    <AppShell role="employee" pageTitle="Persetujuan Tim">
       <div className="space-y-5">
         <PageHeader
-          title="Persetujuan Tim & Delegasi"
+          title="Persetujuan Tim"
           description="Antrean terpadu persetujuan tahap atasan untuk izin/cuti, lembur, dan koreksi absensi (termasuk delegasi aktif)."
           action={
             <Button
@@ -295,73 +296,18 @@ export function DelegatedApprovalsPage() {
           </div>
         ) : null}
 
-        <div className="flex flex-wrap gap-6 border-b border-border" role="tablist">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'engine'}
-            onClick={() => setTab('engine')}
-            className={`border-b-2 pb-2.5 text-sm font-medium ${
-              tab === 'engine'
-                ? 'border-primary text-foreground'
-                : 'border-transparent text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            Enterprise Inbox ({engineInbox.length})
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'leave'}
-            onClick={() => setTab('leave')}
-            className={`border-b-2 pb-2.5 text-sm font-medium ${
-              tab === 'leave'
-                ? 'border-primary text-foreground'
-                : 'border-transparent text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            Izin &amp; Cuti ({pendingLeaveCount})
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'overtime'}
-            onClick={() => setTab('overtime')}
-            className={`border-b-2 pb-2.5 text-sm font-medium ${
-              tab === 'overtime'
-                ? 'border-primary text-foreground'
-                : 'border-transparent text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            Lembur ({pendingOvertimeCount})
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'correction'}
-            onClick={() => setTab('correction')}
-            className={`border-b-2 pb-2.5 text-sm font-medium ${
-              tab === 'correction'
-                ? 'border-primary text-foreground'
-                : 'border-transparent text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            Koreksi Absensi ({pendingCorrectionCount})
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'history'}
-            onClick={() => setTab('history')}
-            className={`border-b-2 pb-2.5 text-sm font-medium ${
-              tab === 'history'
-                ? 'border-primary text-foreground'
-                : 'border-transparent text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            Riwayat Keputusan ({approvalHistory.length})
-          </button>
-        </div>
+        <PageTabs<QueueDomain>
+          items={[
+            { id: 'engine', label: 'Kotak Masuk Persetujuan', count: engineInbox.length },
+            { id: 'leave', label: 'Izin & Cuti', count: pendingLeaveCount },
+            { id: 'overtime', label: 'Lembur', count: pendingOvertimeCount },
+            { id: 'correction', label: 'Koreksi Absensi', count: pendingCorrectionCount },
+            { id: 'history', label: 'Riwayat Keputusan', count: approvalHistory.length },
+          ]}
+          value={tab}
+          onChange={setTab}
+          ariaLabel="Tab persetujuan tim"
+        />
 
         {loading ? (
           <div className="rounded-[10px] border border-border bg-card p-8 text-center text-sm text-muted-foreground">

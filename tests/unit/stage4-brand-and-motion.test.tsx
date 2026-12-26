@@ -48,6 +48,7 @@ describe('Stage 4 — [BRAND-LOGO & MICRO-ANIM] PeopleInsight SVG Brand Logo & R
       'utf8',
     );
     expect(loginSrc).toContain('BrandLogo');
+    expect(loginSrc).toContain('variant="dark"');
 
     const shellSrc = readFileSync(
       resolve(process.cwd(), 'src/app/layouts/AppShell.tsx'),
@@ -55,7 +56,6 @@ describe('Stage 4 — [BRAND-LOGO & MICRO-ANIM] PeopleInsight SVG Brand Logo & R
     );
     expect(shellSrc).toContain('BrandLogo');
     expect(shellSrc).toContain('variant="light"');
-    expect(shellSrc).toContain('variant="dark"');
 
     const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf8');
     expect(html).toContain('%2313222E');

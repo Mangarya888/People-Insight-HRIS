@@ -483,12 +483,12 @@ describe('G15-B.5 Payroll Expansion UI & Payslip PDF v2', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText(/Rincian Prorata & Statutory Simulasi/i)).toBeInTheDocument();
+      expect(screen.getByText(/Rincian Prorata & Potongan Wajib/i)).toBeInTheDocument();
     });
 
     expect(screen.queryByText(/simulasi akademik/i)).not.toBeInTheDocument();
     expect(screen.getByText(/PPh 21 TER B/i)).toBeInTheDocument();
     expect(screen.getByText(/BPJS Kesehatan \(Karyawan\)/i)).toBeInTheDocument();
-    expect(screen.getByText(/Prorata: 31\/31 hr/i)).toBeInTheDocument();
+    expect(screen.getByText(/Prorata: 31\/31 hari/i)).toBeInTheDocument();
   });
 });

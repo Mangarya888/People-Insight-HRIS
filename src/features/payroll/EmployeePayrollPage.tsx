@@ -14,6 +14,7 @@ import {
 } from '@/features/payroll/payslipPdf';
 import { mapFriendlyError } from '@/lib/friendlyErrors';
 import { formatCurrency, formatDateID } from '@/lib/format';
+import { getTimezoneShortLabel } from '@/lib/geo';
 import type { EmployeePayslip, PayrollStatutoryBreakdown } from '@/types/domain';
 
 export function EmployeePayrollPage() {
@@ -22,6 +23,7 @@ export function EmployeePayrollPage() {
   const activeCompany = (companies ?? []).find((c) => c.id === activeCompanyId) ?? null;
   const activeCurrency = activeCompany?.currency ?? 'IDR';
   const activeTimezone = activeCompany?.timezone ?? 'Asia/Makassar';
+  const tzLabel = getTimezoneShortLabel(activeTimezone);
 
   const [loading, setLoading] = React.useState(true);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
@@ -127,8 +129,8 @@ export function EmployeePayrollPage() {
     <AppShell role="employee" pageTitle="Gaji & Slip">
       <div className="space-y-5">
         <PageHeader
-          title="Gaji & slip"
-          description={`Menampilkan slip gaji final (${activeCurrency} · ${activeTimezone} · Simulasi non-filing).`}
+          title="Gaji & Slip"
+          description={`Menampilkan rincian slip gaji final yang telah disetujui HR (${activeCurrency} · ${tzLabel}).`}
           action={
             selected ? (
               <div className="flex flex-wrap gap-2">
@@ -222,7 +224,7 @@ export function EmployeePayrollPage() {
                 <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
                   <div>
                     <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                      SIMULASI SLIP GAJI · {formatDateID(selected.period_start)} –{' '}
+                      SLIP GAJI FINAL · {formatDateID(selected.period_start)} –{' '}
                       {formatDateID(selected.period_end)}
                     </p>
                     <h2 className="mt-1 text-lg font-semibold text-foreground">
@@ -237,7 +239,7 @@ export function EmployeePayrollPage() {
                     <StatusChip
                       label={
                         selected.payment_status === 'paid'
-                          ? 'Dibayar (Simulasi)'
+                          ? 'Sudah dibayar'
                           : 'Belum dibayar'
                       }
                       tone={selected.payment_status === 'paid' ? 'success' : 'neutral'}
@@ -280,7 +282,7 @@ export function EmployeePayrollPage() {
                     </dd>
                   </div>
                   <div className="flex justify-between gap-4 border-t border-border pt-2.5 font-medium">
-                    <dt>Total gross</dt>
+                    <dt>Total Gaji Kotor</dt>
                     <dd className="tabular-nums">
                       {formatCurrency(selected.gross, activeCurrency)}
                     </dd>
@@ -292,7 +294,7 @@ export function EmployeePayrollPage() {
                     </dd>
                   </div>
                   <div className="flex justify-between gap-4 border-t border-border pt-3 text-base font-semibold text-foreground">
-                    <dt>Take-home pay ({activeCurrency})</dt>
+                    <dt>Gaji Bersih Diterima ({activeCurrency})</dt>
                     <dd className="tabular-nums">
                       {formatCurrency(selected.net, activeCurrency)}
                     </dd>
@@ -305,14 +307,14 @@ export function EmployeePayrollPage() {
                       <div className="flex items-center gap-2 text-xs font-semibold text-[var(--info-text)]">
                         <Calculator className="h-4 w-4" aria-hidden="true" />
                         <span>
-                          Rincian Prorata &amp; Statutory Simulasi (
-                          {breakdown.country_code === 'SG' ? 'SG Statutory Sim' : 'PPh 21 TER & BPJS'}
+                          Rincian Prorata &amp; Potongan Wajib (
+                          {breakdown.country_code === 'SG' ? 'CPF Singapura' : 'PPh 21 TER & BPJS'}
                           )
                         </span>
                       </div>
                       <span className="text-xs font-medium text-muted-foreground tabular-nums">
-                        Prorata: {breakdown.active_contract_days}/{breakdown.total_period_days} hr (
-                        {(Number(breakdown.prorata_factor) * 100).toFixed(1)}%)
+                        Prorata: {breakdown.active_contract_days}/{breakdown.total_period_days} hari (
+                        {(Number(breakdown.prorata_factor) * 100).toFixed(1).replace('.', ',')}%)
                       </span>
                     </div>
 
@@ -320,13 +322,13 @@ export function EmployeePayrollPage() {
                       {breakdown.country_code === 'SG' ? (
                         <>
                           <div className="flex justify-between gap-3 rounded-md bg-card px-3 py-2 border border-border">
-                            <dt className="text-muted-foreground">SG Statutory Sim (CPF Karyawan)</dt>
+                            <dt className="text-muted-foreground">CPF Karyawan</dt>
                             <dd className="font-medium tabular-nums text-[var(--danger-text)]">
                               -{formatCurrency(breakdown.sg_cpf_employee, activeCurrency)}
                             </dd>
                           </div>
                           <div className="flex justify-between gap-3 rounded-md bg-card px-3 py-2 border border-border">
-                            <dt className="text-muted-foreground">SG Statutory Sim (CPF Perusahaan)</dt>
+                            <dt className="text-muted-foreground">CPF Perusahaan</dt>
                             <dd className="font-medium tabular-nums text-foreground">
                               {formatCurrency(breakdown.sg_cpf_employer, activeCurrency)}
                             </dd>
@@ -337,7 +339,7 @@ export function EmployeePayrollPage() {
                           <div className="flex justify-between gap-3 rounded-md bg-card px-3 py-2 border border-border">
                             <dt className="text-muted-foreground">
                               PPh 21 TER {breakdown.ter_category ?? 'A'} (
-                              {Number(breakdown.tax_rate_pct).toFixed(2)}%)
+                              {Number(breakdown.tax_rate_pct).toFixed(2).replace('.', ',')}%)
                             </dt>
                             <dd className="font-medium tabular-nums text-[var(--danger-text)]">
                               -{formatCurrency(breakdown.pph21_amount, activeCurrency)}
@@ -371,7 +373,8 @@ export function EmployeePayrollPage() {
 
                     <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
                       <ShieldCheck className="h-3.5 w-3.5 text-primary shrink-0" aria-hidden="true" />
-                      SIMULASI — BUKAN DOKUMEN PAJAK/BANK RIIL.
+                      Perhitungan pajak dan iuran di atas merupakan rincian internal sistem dan bukan
+                      bukti potong pajak resmi.
                     </p>
                   </div>
                 ) : null}
