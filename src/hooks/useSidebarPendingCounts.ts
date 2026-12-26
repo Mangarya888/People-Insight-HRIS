@@ -3,7 +3,8 @@ import {
   getApprovalMonitoring,
   getMyApprovalInbox,
 } from '@/features/approvals/approvalEngineService';
-import { isSupabaseConfigured } from '@/lib/supabase';
+import { useCompanyRealtimeSync } from '@/hooks/useCompanyRealtimeSync';
+import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import type { UserRole } from '@/types/domain';
 
 interface UseSidebarPendingCountsOptions {
@@ -12,11 +13,89 @@ interface UseSidebarPendingCountsOptions {
   companyId?: string | null;
   companySwitchNonce?: number;
   canQueryAdminPending: boolean;
+  /** Internal test hook: defaults to false so legacy unit suites stay offline. */
+  allowInTest?: boolean;
+}
+
+const ADMIN_PENDING_REALTIME_TABLES = [
+  'leave_requests',
+  'attendance_correction_requests',
+] as const;
+
+async function countDomainPendingHr(
+  table: 'leave_requests' | 'attendance_correction_requests' | 'overtime_requests',
+  companyId: string,
+): Promise<number | null> {
+  if (!supabase || typeof supabase.from !== 'function') return null;
+  const { count, error } = await supabase
+    .from(table)
+    .select('id', { count: 'exact', head: true })
+    .eq('company_id', companyId)
+    .eq('status', 'pending')
+    .eq('approval_stage', 'hr');
+
+  if (error || typeof count !== 'number') return null;
+  return count;
+}
+
+/**
+ * Computes exact Admin sidebar pending pill counts by querying each domain table's
+ * HR-pending queue directly (independent of whether `approval_instance_id` is populated),
+ * while still querying `approval_instances` for Monitoring Persetujuan and fallback counts.
+ */
+export async function fetchAdminSidebarPendingCounts(
+  companyId: string,
+): Promise<Record<string, number>> {
+  const [leaveRes, corrRes, otRes, monitorRes] = await Promise.allSettled([
+    countDomainPendingHr('leave_requests', companyId),
+    countDomainPendingHr('attendance_correction_requests', companyId),
+    countDomainPendingHr('overtime_requests', companyId),
+    getApprovalMonitoring({ status: 'pending' }),
+  ]);
+
+  const fallbackByRoute: Record<string, number> = {};
+  let monitoringTotal = 0;
+
+  if (monitorRes.status === 'fulfilled') {
+    for (const row of monitorRes.value) {
+      if (row.overall_status !== 'pending') continue;
+      monitoringTotal += 1;
+      if (row.module_type === 'leave') {
+        fallbackByRoute['/admin/leaves'] = (fallbackByRoute['/admin/leaves'] ?? 0) + 1;
+      } else if (row.module_type === 'attendance_correction') {
+        fallbackByRoute['/admin/attendance-corrections'] =
+          (fallbackByRoute['/admin/attendance-corrections'] ?? 0) + 1;
+      } else if (row.module_type === 'overtime') {
+        fallbackByRoute['/admin/overtime'] = (fallbackByRoute['/admin/overtime'] ?? 0) + 1;
+      }
+    }
+  }
+
+  const leaveCount =
+    leaveRes.status === 'fulfilled' && leaveRes.value !== null
+      ? leaveRes.value
+      : (fallbackByRoute['/admin/leaves'] ?? 0);
+  const corrCount =
+    corrRes.status === 'fulfilled' && corrRes.value !== null
+      ? corrRes.value
+      : (fallbackByRoute['/admin/attendance-corrections'] ?? 0);
+  const otCount =
+    otRes.status === 'fulfilled' && otRes.value !== null
+      ? otRes.value
+      : (fallbackByRoute['/admin/overtime'] ?? 0);
+
+  const next: Record<string, number> = {};
+  if (leaveCount > 0) next['/admin/leaves'] = leaveCount;
+  if (corrCount > 0) next['/admin/attendance-corrections'] = corrCount;
+  if (otCount > 0) next['/admin/overtime'] = otCount;
+  if (monitoringTotal > 0) next['/admin/approval-monitoring'] = monitoringTotal;
+
+  return next;
 }
 
 /**
  * Lightweight, non-blocking, fail-silent hook for sidebar pending pill counters.
- * Never throws or logs console errors if an RPC is unavailable or unauthorized.
+ * Never throws or logs console errors if an RPC or query is unavailable or unauthorized.
  */
 export function useSidebarPendingCounts({
   role,
@@ -24,16 +103,37 @@ export function useSidebarPendingCounts({
   companyId,
   companySwitchNonce = 0,
   canQueryAdminPending,
+  allowInTest = false,
 }: UseSidebarPendingCountsOptions): Record<string, number> {
   const [counts, setCounts] = React.useState<Record<string, number>>({});
+  const [refreshTick, setRefreshTick] = React.useState(0);
+
+  const isDisabled =
+    !isSupabaseConfigured ||
+    (import.meta.env.MODE === 'test' && !allowInTest) ||
+    !userId ||
+    !companyId;
+
+  const handleRealtimeEvent = React.useCallback(() => {
+    setRefreshTick((prev) => prev + 1);
+  }, []);
+
+  useCompanyRealtimeSync({
+    companyId: !isDisabled && role === 'admin' && canQueryAdminPending ? companyId : null,
+    tables: ADMIN_PENDING_REALTIME_TABLES,
+    onEvent: handleRealtimeEvent,
+    channelKey: 'sidebar-pending-counts',
+    debounceMs: 450,
+  });
 
   React.useEffect(() => {
-    if (!isSupabaseConfigured || import.meta.env.MODE === 'test' || !userId || !companyId) {
-      setCounts({});
+    if (isDisabled || !companyId) {
+      setCounts((prev) => (Object.keys(prev).length === 0 ? prev : {}));
       return;
     }
 
     let cancelled = false;
+    const activeCompanyId = companyId;
 
     async function load() {
       try {
@@ -42,26 +142,8 @@ export function useSidebarPendingCounts({
             if (!cancelled) setCounts({});
             return;
           }
-          const rows = await getApprovalMonitoring({ status: 'pending' });
-          if (cancelled) return;
-          const next: Record<string, number> = {};
-          let total = 0;
-          for (const row of rows) {
-            if (row.overall_status !== 'pending') continue;
-            total += 1;
-            if (row.module_type === 'leave') {
-              next['/admin/leaves'] = (next['/admin/leaves'] ?? 0) + 1;
-            } else if (row.module_type === 'attendance_correction') {
-              next['/admin/attendance-corrections'] =
-                (next['/admin/attendance-corrections'] ?? 0) + 1;
-            } else if (row.module_type === 'overtime') {
-              next['/admin/overtime'] = (next['/admin/overtime'] ?? 0) + 1;
-            }
-          }
-          if (total > 0) {
-            next['/admin/approval-monitoring'] = total;
-          }
-          setCounts(next);
+          const next = await fetchAdminSidebarPendingCounts(activeCompanyId);
+          if (!cancelled) setCounts(next);
           return;
         }
 
@@ -80,7 +162,7 @@ export function useSidebarPendingCounts({
     return () => {
       cancelled = true;
     };
-  }, [role, userId, companyId, companySwitchNonce, canQueryAdminPending]);
+  }, [isDisabled, role, companyId, companySwitchNonce, canQueryAdminPending, refreshTick]);
 
   return counts;
 }

@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Download, ExternalLink, FileCheck2, ShieldAlert, X } from 'lucide-react';
+import { Download, ExternalLink, FileCheck2, Loader2, Paperclip, ShieldAlert, X } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { AdminPaginationFooter } from '@/components/common/AdminPaginationFooter';
 import { EmptyState } from '@/components/common/EmptyState';
@@ -62,6 +62,8 @@ export function AdminAttendanceCorrectionsPage() {
 
   const [selected, setSelected] = React.useState<AttendanceCorrectionRequest | null>(null);
   const [evidenceUrl, setEvidenceUrl] = React.useState<string | null>(null);
+  const [evidenceLoading, setEvidenceLoading] = React.useState(false);
+  const [evidenceError, setEvidenceError] = React.useState<string | null>(null);
   const [logs, setLogs] = React.useState<AttendanceCorrectionLog[]>([]);
   const [logsLoading, setLogsLoading] = React.useState(false);
   const [note, setNote] = React.useState('');
@@ -158,23 +160,40 @@ export function AdminAttendanceCorrectionsPage() {
   const openDetail = async (req: AttendanceCorrectionRequest) => {
     setSelected(req);
     setEvidenceUrl(null);
+    setEvidenceLoading(false);
+    setEvidenceError(null);
     setNote('');
     setReviewError(null);
     setLogs([]);
     setLogsLoading(true);
 
-    const logPromise = getAttendanceCorrectionLogs(req.id)
-      .then((res) => setLogs(res))
-      .catch(() => setLogs([]))
-      .finally(() => setLogsLoading(false));
+    try {
+      const res = await getAttendanceCorrectionLogs(req.id);
+      setLogs(res);
+    } catch {
+      setLogs([]);
+    } finally {
+      setLogsLoading(false);
+    }
+  };
 
-    const urlPromise = req.evidence_path
-      ? createCorrectionEvidenceSignedUrl(req.evidence_path)
-          .then((u) => setEvidenceUrl(u))
-          .catch(() => setEvidenceUrl(null))
-      : Promise.resolve();
-
-    await Promise.all([logPromise, urlPromise]);
+  const handleViewEvidence = async () => {
+    if (!selected?.evidence_path || evidenceLoading) return;
+    setEvidenceLoading(true);
+    setEvidenceError(null);
+    try {
+      const signedUrl = await createCorrectionEvidenceSignedUrl(selected.evidence_path);
+      setEvidenceUrl(signedUrl);
+      window.open(signedUrl, '_blank', 'noopener,noreferrer');
+    } catch (err) {
+      setEvidenceError(
+        err instanceof Error
+          ? err.message
+          : 'Gagal memuat bukti lampiran. Silakan coba beberapa saat lagi.',
+      );
+    } finally {
+      setEvidenceLoading(false);
+    }
   };
 
   const handleDecision = async (decision: 'approved' | 'returned' | 'rejected') => {
@@ -356,6 +375,12 @@ export function AdminAttendanceCorrectionsPage() {
                       <td className="px-4 py-3 text-xs">
                         <div className="font-medium text-foreground">{TYPE_LABEL[req.correction_type]}</div>
                         <div className="text-muted-foreground">{formatDateID(req.work_date)}</div>
+                        {req.evidence_path ? (
+                          <span className="mt-1 inline-flex items-center gap-1 rounded-md border border-border bg-secondary/50 px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+                            <Paperclip className="h-3 w-3 shrink-0" aria-hidden="true" />
+                            Ada lampiran
+                          </span>
+                        ) : null}
                       </td>
                       <td className="px-4 py-3 text-xs text-muted-foreground tabular-nums">
                         <div>
@@ -443,16 +468,53 @@ export function AdminAttendanceCorrectionsPage() {
                 <p className="rounded border border-border p-2.5 text-foreground">{selected.reason}</p>
               </div>
 
-              {selected.evidence_path && evidenceUrl ? (
-                <a
-                  href={evidenceUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline"
-                >
-                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                  Lihat bukti koreksi (60 detik)
-                </a>
+              {selected.evidence_path ? (
+                <div className="space-y-2 rounded-lg border border-border bg-secondary/30 p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground">
+                      <Paperclip className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                      Bukti Lampiran
+                    </span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => void handleViewEvidence()}
+                      disabled={evidenceLoading}
+                    >
+                      {evidenceLoading ? (
+                        <>
+                          <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                          Memuat bukti…
+                        </>
+                      ) : (
+                        <>
+                          <ExternalLink className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                          Lihat Bukti Lampiran
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                  {evidenceUrl ? (
+                    <a
+                      href={evidenceUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                    >
+                      <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                      Buka tautan bukti (berlaku 60 detik)
+                    </a>
+                  ) : null}
+                  {evidenceError ? (
+                    <div
+                      role="alert"
+                      className="rounded-md border border-[var(--danger-border)] bg-[var(--danger-bg)] px-2.5 py-1.5 text-xs text-[var(--danger-text)]"
+                    >
+                      {evidenceError}
+                    </div>
+                  ) : null}
+                </div>
               ) : null}
 
               <div className="border-t border-border pt-3 space-y-2">

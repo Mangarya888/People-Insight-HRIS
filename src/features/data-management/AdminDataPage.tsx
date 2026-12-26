@@ -85,7 +85,7 @@ export function AdminDataPage() {
     <AppShell role="admin" pageTitle="Manajemen Data">
       <div className="space-y-5">
         <PageHeader
-          title="Manajemen data"
+          title="Manajemen Data"
           description="Pipeline impor CSV master karyawan, monitoring ETL fakta harian, dan pusat ekspor laporan (CSV, Excel .xlsx, PDF)."
         />
 

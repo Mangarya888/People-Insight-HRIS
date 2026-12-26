@@ -9,6 +9,7 @@ import { listMyDocuments } from '@/features/documents/documentService';
 import { listMyLeavePolicyAssignments } from '@/features/leaves/employeeLeavePolicyService';
 import { listMyLeaves } from '@/features/leaves/leaveService';
 import { listMyOvertimeRequests } from '@/features/overtime/overtimeService';
+import { getTodayWitaISO } from '@/lib/geo';
 
 interface RecordedQuery {
   table: string;
@@ -79,10 +80,11 @@ describe('Sprint 1 — [CODE-P0-1] Self-Service employee_id Filtering', () => {
   beforeEach(() => {
     mockDb.queries = [];
     // Simulate department_manager whose RLS returns BOTH own ('mgr-1') and subordinate ('sub-2') rows
+    const todayIso = getTodayWitaISO();
     mockDb.rowsByTable = {
       attendances: [
-        { id: 'att-mgr', employee_id: 'mgr-1', work_date: '2026-12-26', check_out_at: '2026-12-26T09:00:00Z' },
-        { id: 'att-sub', employee_id: 'sub-2', work_date: '2026-12-26', check_out_at: '2026-12-26T09:05:00Z' },
+        { id: 'att-mgr', employee_id: 'mgr-1', work_date: todayIso, check_out_at: `${todayIso}T09:00:00Z` },
+        { id: 'att-sub', employee_id: 'sub-2', work_date: todayIso, check_out_at: `${todayIso}T09:05:00Z` },
       ],
       leave_requests: [
         { id: 'lv-mgr', employee_id: 'mgr-1', status: 'approved' },

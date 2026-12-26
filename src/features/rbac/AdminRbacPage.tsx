@@ -94,7 +94,7 @@ export function AdminRbacPage() {
     <AppShell role="admin" pageTitle="Hak Akses">
       <div className="space-y-6">
         <PageHeader
-          title="Hak Akses & Delegasi"
+          title="Hak Akses"
           description="Kelola role dinamis, katalog permission modular, penugasan scope organisasi, delegasi sementara, serta log audit keamanan."
           action={
             <div className="flex flex-wrap items-center gap-2">

@@ -368,7 +368,7 @@ describe('G13C Advanced RBAC & Scope-Based Delegation', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText('Hak Akses & Delegasi')).toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 1, name: 'Hak Akses' })).toBeInTheDocument();
     });
 
     expect(screen.getByText('Mode Transisi: Admin Perusahaan')).toBeInTheDocument();

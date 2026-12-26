@@ -42,7 +42,6 @@ DECLARE
   v_first_sla       integer;
   v_inst_id         uuid;
   v_req_profile_id  uuid;
-  v_hist_start_ts   timestamptz;
   v_etl_start       timestamptz := clock_timestamp();
   v_fact_rows       integer;
   v_etl_dur_ms      integer;
@@ -286,7 +285,11 @@ BEGIN
     (v_co_hq,  'Kantor Pusat Makassar',     -5.147665, 119.432731, 150, '08:00:00', '17:00:00', 0, true),
     (v_co_jkt, 'Kantor Cabang Jakarta',     -6.208763, 106.845599, 150, '08:00:00', '17:00:00', 0, true),
     (v_co_sg,  'Singapore Regional Office',  1.283333, 103.851667, 150, '09:00:00', '18:00:00', 0, true)
-  ON CONFLICT (company_id) WHERE is_active = true DO NOTHING;
+  ON CONFLICT (company_id) WHERE is_active = true DO UPDATE
+  SET
+    work_start         = EXCLUDED.work_start,
+    work_end           = EXCLUDED.work_end,
+    late_grace_minutes = EXCLUDED.late_grace_minutes;
 
   -- 9 Departemen: PI-HQ (4), PI-JKT (3), PI-SG (2)
   INSERT INTO public.departments (company_id, code, name, is_active)
@@ -724,10 +727,6 @@ BEGIN
     )
   ON CONFLICT (idempotency_key) DO NOTHING;
 
-  -- Catat stempel waktu sebelum backfill historis approved (5a–5c) agar notifikasi
-  -- otomatis dari trigger historis 2025–Nov 2026 dapat dibersihkan secara DML murni (0 ALTER TABLE).
-  v_hist_start_ts := clock_timestamp();
-
   -- 5a. Pengajuan Cuti/Izin Approved (tersebar sepanjang 2025 & Jan–Nov 2026, ~100 baris)
   WITH emp_ranked AS (
     SELECT
@@ -1083,11 +1082,31 @@ BEGIN
   );
 
   -- Bersihkan notifikasi otomatis yang dipicu oleh backfill historis approved (5a–5c)
-  -- agar akun karyawan tidak dibanjiri notifikasi "menunggu persetujuan" dari tahun 2025 (DML murni).
+  -- memakai entity_id deterministik (bukan clock_timestamp() vs now()) agar 0 notifikasi
+  -- backfill historis menumpuk belum terbaca pada akun karyawan demo (DML murni).
   DELETE FROM public.notifications
   WHERE company_id IN (v_co_hq, v_co_jkt, v_co_sg)
     AND event_type = 'request_created'
-    AND created_at >= v_hist_start_ts;
+    AND (
+      entity_id IN (
+        SELECT id FROM public.leave_requests
+        WHERE company_id IN (v_co_hq, v_co_jkt, v_co_sg)
+          AND status = 'approved'
+          AND start_date BETWEEN '2025-01-01'::date AND '2026-11-30'::date
+      )
+      OR entity_id IN (
+        SELECT id FROM public.overtime_requests
+        WHERE company_id IN (v_co_hq, v_co_jkt, v_co_sg)
+          AND status = 'approved'
+          AND work_date BETWEEN '2025-01-01'::date AND '2026-11-30'::date
+      )
+      OR entity_id IN (
+        SELECT id FROM public.attendance_correction_requests
+        WHERE company_id IN (v_co_hq, v_co_jkt, v_co_sg)
+          AND status = 'approved'
+          AND work_date BETWEEN '2025-01-01'::date AND '2026-11-30'::date
+      )
+    );
 
   -- 5d. Antrean PENDING Desember 2026 di PI-HQ (3 Cuti, 2 Koreksi, 2 Lembur)
   --     Lengkap dengan approval_instances agar counter badge sidebar & Monitoring aktif!
