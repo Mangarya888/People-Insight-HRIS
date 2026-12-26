@@ -19,8 +19,9 @@
 --      periode 2026-09..2026-12 dibersihkan agar 0 baris & siap uji manual UI.
 --   6. Antrean Pending Des 2026 di PI-HQ (3 Cuti, 2 Koreksi, 2 Lembur) lengkap
 --      dengan approval_instances agar badge counter sidebar langsung aktif.
---   7. Sinkronisasi penuh attendance_daily_facts (2025-01-01..2026-12-26) +
+--   7. Sinkronisasi penuh attendance_daily_facts (2025-01-01..2026-12-27) +
 --      etl_runs di akhir transaksi agar seluruh grafik Analitik & Group BI fresh.
+--   8. 100% DML murni (0 CREATE/ALTER/DROP tabel, tanpa perubahan skema).
 -- ============================================================================
 
 BEGIN;
@@ -41,6 +42,7 @@ DECLARE
   v_first_sla       integer;
   v_inst_id         uuid;
   v_req_profile_id  uuid;
+  v_hist_start_ts   timestamptz;
   v_etl_start       timestamptz := clock_timestamp();
   v_fact_rows       integer;
   v_etl_dur_ms      integer;
@@ -512,7 +514,7 @@ BEGIN
   WHERE d.company_id = dh.company_id
     AND upper(d.code) = dh.dept_code;
 
-  -- Sinkronkan tanggal mulai kontrak aktif & membership agar mencakup penuh 2025-01-01..2026-12-26
+  -- Sinkronkan tanggal mulai kontrak aktif & membership agar mencakup penuh 2025-01-01..2026-12-27
   -- Hanya perluas valid_from mundur bila karyawan hanya memiliki 1 kontrak (anti-overlap ex_emp_contracts_no_overlap)
   UPDATE public.employee_contracts ec
   SET valid_from = LEAST(ec.valid_from, e.hire_date), valid_to = NULL, status = 'active'
@@ -722,11 +724,9 @@ BEGIN
     )
   ON CONFLICT (idempotency_key) DO NOTHING;
 
-  -- Nonaktifkan sementara trigger notifikasi hanya selama backfill historis approved (5a–5c)
-  -- agar akun karyawan tidak dibanjiri notifikasi "menunggu persetujuan" dari tahun 2025.
-  ALTER TABLE public.leave_requests                 DISABLE TRIGGER trg_notify_leave_created;
-  ALTER TABLE public.overtime_requests              DISABLE TRIGGER trg_notify_overtime_created;
-  ALTER TABLE public.attendance_correction_requests DISABLE TRIGGER trg_notify_correction_created;
+  -- Catat stempel waktu sebelum backfill historis approved (5a–5c) agar notifikasi
+  -- otomatis dari trigger historis 2025–Nov 2026 dapat dibersihkan secara DML murni (0 ALTER TABLE).
+  v_hist_start_ts := clock_timestamp();
 
   -- 5a. Pengajuan Cuti/Izin Approved (tersebar sepanjang 2025 & Jan–Nov 2026, ~100 baris)
   WITH emp_ranked AS (
@@ -1082,20 +1082,22 @@ BEGIN
     WHERE acr.employee_id = cc.employee_id AND acr.work_date = cc.work_date
   );
 
-  -- Aktifkan kembali trigger notifikasi sebelum membuat 7 antrean pending nyata Des 2026
-  ALTER TABLE public.attendance_correction_requests ENABLE TRIGGER trg_notify_correction_created;
-  ALTER TABLE public.overtime_requests              ENABLE TRIGGER trg_notify_overtime_created;
-  ALTER TABLE public.leave_requests                 ENABLE TRIGGER trg_notify_leave_created;
+  -- Bersihkan notifikasi otomatis yang dipicu oleh backfill historis approved (5a–5c)
+  -- agar akun karyawan tidak dibanjiri notifikasi "menunggu persetujuan" dari tahun 2025 (DML murni).
+  DELETE FROM public.notifications
+  WHERE company_id IN (v_co_hq, v_co_jkt, v_co_sg)
+    AND event_type = 'request_created'
+    AND created_at >= v_hist_start_ts;
 
   -- 5d. Antrean PENDING Desember 2026 di PI-HQ (3 Cuti, 2 Koreksi, 2 Lembur)
   --     Lengkap dengan approval_instances agar counter badge sidebar & Monitoring aktif!
 
-  -- 3 Pending Leave Requests (PI-001, PI-002, PI-003)
+  -- 3 Pending Leave Requests (PI-002, PI-003, PI-005 — menghindari bentrok izin eksisting PI-001)
   WITH pending_lv(emp_code, leave_code, s_date, e_date, dur_days, reason_txt) AS (
     VALUES
-      ('PI-001', 'annual_leave', '2026-12-28'::date, '2026-12-29'::date, 2, 'Cuti akhir tahun bersama keluarga'),
       ('PI-002', 'permission',   '2026-12-29'::date, '2026-12-29'::date, 1, 'Izin pengurusan dokumen kependudukan'),
-      ('PI-003', 'annual_leave', '2026-12-30'::date, '2026-12-31'::date, 2, 'Cuti tahunan penutup tahun 2026')
+      ('PI-003', 'annual_leave', '2026-12-30'::date, '2026-12-31'::date, 2, 'Cuti tahunan penutup tahun 2026'),
+      ('PI-005', 'annual_leave', '2026-12-28'::date, '2026-12-29'::date, 2, 'Cuti akhir tahun bersama keluarga')
   )
   INSERT INTO public.leave_requests (
     company_id, employee_id, leave_type, leave_type_id,
@@ -1399,12 +1401,12 @@ BEGIN
   END IF;
 
   -- ==========================================================================
-  -- 6. ABSENSI SET-BASED 2 TAHUN PENUH (2025-01-01 s.d. 2026-12-26)
+  -- 6. ABSENSI SET-BASED 2 TAHUN PENUH (2025-01-01 s.d. 2026-12-27)
   --    - Hari kerja Senin–Jumat (~9.500–10.000 baris dalam 1 query INSERT..SELECT)
   --    - Tren bulanan bervariasi & realistis (2025 ~90–93%, 2026 naik ~92–96%
   --      melintasi garis Target 95%, Terlambat 4–8%, Cuti 2–4%, Alpa 1–2%)
   --    - Menghindari tanggal cuti yang sudah disetujui
-  --    - Termasuk absensi hari ini (2026-12-26) untuk 8 dari 10 karyawan PI-HQ
+  --    - Termasuk absensi hari ini (2026-12-27) untuk 8 dari 10 karyawan PI-HQ
   -- ==========================================================================
   WITH active_emps AS (
     SELECT
@@ -1440,14 +1442,14 @@ BEGIN
     WHERE lr.company_id IN (v_co_hq, v_co_jkt, v_co_sg)
       AND lr.status = 'approved'
       AND lr.end_date >= '2025-01-01'::date
-      AND lr.start_date <= '2026-12-26'::date
+      AND lr.start_date <= '2026-12-27'::date
   ),
   approved_ot_days AS (
     SELECT o.employee_id, o.work_date, COALESCE(SUM(o.approved_minutes), 0)::integer AS ot_mins
     FROM public.overtime_requests o
     WHERE o.company_id IN (v_co_hq, v_co_jkt, v_co_sg)
       AND o.status = 'approved'
-      AND o.work_date BETWEEN '2025-01-01'::date AND '2026-12-26'::date
+      AND o.work_date BETWEEN '2025-01-01'::date AND '2026-12-27'::date
     GROUP BY o.employee_id, o.work_date
   ),
   grid_scored AS (
@@ -1565,7 +1567,8 @@ BEGIN
   )
   ON CONFLICT (employee_id, work_date) DO NOTHING;
 
-  -- Absensi HARI INI (2026-12-26) untuk 8 dari 10 karyawan aktif PI-HQ agar strip Ringkasan SDM aktif
+  -- Absensi HARI INI (2026-12-27) untuk 8 dari 10 karyawan aktif PI-HQ agar strip Ringkasan SDM aktif
+  -- (PI-002..PI-009 hadir; PI-001 memiliki izin disetujui 2026-12-27..2026-12-31, PI-010 belum check-in)
   WITH hq_today AS (
     SELECT
       e.id AS employee_id,
@@ -1587,20 +1590,20 @@ BEGIN
     JOIN public.office_locations o ON o.company_id = e.company_id AND o.is_active = true
     WHERE e.company_id = v_co_hq
       AND e.status = 'active'
-      AND upper(e.employee_code) IN ('PI-001','PI-002','PI-003','PI-004','PI-005','PI-006','PI-007','PI-008')
+      AND upper(e.employee_code) IN ('PI-002','PI-003','PI-004','PI-005','PI-006','PI-007','PI-008','PI-009')
   ),
   hq_today_ts AS (
     SELECT
       ht.*,
-      DATE '2026-12-26' AS work_date,
-      ('2026-12-26 ' || ht.work_start::text)::timestamp AT TIME ZONE 'Asia/Makassar' AS sched_start_at,
-      ('2026-12-26 ' || ht.work_end::text)::timestamp AT TIME ZONE 'Asia/Makassar'   AS sched_end_at,
+      DATE '2026-12-27' AS work_date,
+      ('2026-12-27 ' || ht.work_start::text)::timestamp AT TIME ZONE 'Asia/Makassar' AS sched_start_at,
+      ('2026-12-27 ' || ht.work_end::text)::timestamp AT TIME ZONE 'Asia/Makassar'   AS sched_end_at,
       CASE WHEN ht.late_mins > 0
-           THEN (('2026-12-26 ' || ht.work_start::text)::timestamp + make_interval(mins => ht.late_mins)) AT TIME ZONE 'Asia/Makassar'
-           ELSE (('2026-12-26 ' || ht.work_start::text)::timestamp - interval '6 minutes') AT TIME ZONE 'Asia/Makassar'
+           THEN (('2026-12-27 ' || ht.work_start::text)::timestamp + make_interval(mins => ht.late_mins)) AT TIME ZONE 'Asia/Makassar'
+           ELSE (('2026-12-27 ' || ht.work_start::text)::timestamp - interval '6 minutes') AT TIME ZONE 'Asia/Makassar'
       END AS check_in_at,
       CASE WHEN ht.has_checkout
-           THEN (('2026-12-26 ' || ht.work_end::text)::timestamp + interval '8 minutes') AT TIME ZONE 'Asia/Makassar'
+           THEN (('2026-12-27 ' || ht.work_end::text)::timestamp + interval '8 minutes') AT TIME ZONE 'Asia/Makassar'
            ELSE NULL
       END AS check_out_at
     FROM hq_today ht
@@ -1620,8 +1623,8 @@ BEGIN
   SELECT
     t.company_id, t.employee_id, t.work_date, t.office_id, t.department_id,
     t.check_in_at, t.check_out_at,
-    'showcase/pi-hq/' || upper(t.employee_code) || '/2026-12-26-in.jpg',
-    CASE WHEN t.check_out_at IS NOT NULL THEN 'showcase/pi-hq/' || upper(t.employee_code) || '/2026-12-26-out.jpg' ELSE NULL END,
+    'showcase/pi-hq/' || upper(t.employee_code) || '/2026-12-27-in.jpg',
+    CASE WHEN t.check_out_at IS NOT NULL THEN 'showcase/pi-hq/' || upper(t.employee_code) || '/2026-12-27-out.jpg' ELSE NULL END,
     t.office_lat, t.office_lng, 9, 14,
     CASE WHEN t.check_out_at IS NOT NULL THEN t.office_lat ELSE NULL END,
     CASE WHEN t.check_out_at IS NOT NULL THEN t.office_lng ELSE NULL END,
@@ -1643,91 +1646,111 @@ BEGIN
     WHERE ax.employee_id = t.employee_id AND ax.work_date = t.work_date
   )
   ON CONFLICT (employee_id, work_date) DO NOTHING;
+END $$;
 
-  -- ==========================================================================
-  -- 7. BERSIHKAN PAYROLL SEP–DES 2026 (100% KOSONG UNTUK UJI MANUAL UI) &
-  --    GENERATE 20 PERIODE PAYROLL FINAL (2025-01..2025-12 & 2026-01..2026-08)
-  -- ==========================================================================
-  -- 7a. Bersihkan periode 2026-09 s.d. 2026-12 pada ketiga entitas secara aman
-  IF EXISTS (
-    SELECT 1 FROM public.payroll_periods
-    WHERE company_id IN (v_co_hq, v_co_jkt, v_co_sg)
-      AND period_start BETWEEN '2026-09-01'::date AND '2026-12-01'::date
-  ) THEN
-    ALTER TABLE public.payroll_statutory_breakdowns DISABLE TRIGGER trg_psb_immutable_final;
-    ALTER TABLE public.payroll_revision_items       DISABLE TRIGGER trg_revision_items_immutable_final;
-    ALTER TABLE public.payroll_revision_runs        DISABLE TRIGGER trg_revision_runs_immutable_final;
+-- ==========================================================================
+-- 7. BERSIHKAN PAYROLL SEP–DES 2026 (100% KOSONG UNTUK UJI MANUAL UI) &
+--    GENERATE 20 PERIODE PAYROLL FINAL (2025-01..2025-12 & 2026-01..2026-08)
+-- ==========================================================================
+-- 7a. Bersihkan periode 2026-09 s.d. 2026-12 pada ketiga entitas secara DML murni (0 ALTER TABLE).
+--     Menggunakan SET LOCAL session_replication_role = 'replica' di level SQL transaksi
+--     (didukung oleh Supabase Postgres / supautils) lalu segera dikembalikan ke 'origin'.
+SET LOCAL session_replication_role = 'replica';
 
-    UPDATE public.post_lock_adjustment_queue
-    SET applied_payroll_period_id = NULL, applied_at = NULL
-    WHERE applied_payroll_period_id IN (
-      SELECT id FROM public.payroll_periods
-      WHERE company_id IN (v_co_hq, v_co_jkt, v_co_sg)
-        AND period_start BETWEEN '2026-09-01'::date AND '2026-12-01'::date
-    );
+UPDATE public.post_lock_adjustment_queue
+SET applied_payroll_period_id = NULL, applied_at = NULL
+WHERE applied_payroll_period_id IN (
+  SELECT pp.id FROM public.payroll_periods pp
+  JOIN public.companies c ON c.id = pp.company_id
+  WHERE c.code IN ('PI-HQ', 'PI-JKT', 'PI-SG')
+    AND pp.period_start BETWEEN '2026-09-01'::date AND '2026-12-01'::date
+);
 
-    UPDATE public.overtime_requests
-    SET payroll_period_id = NULL, is_locked_in_payroll = false
-    WHERE payroll_period_id IN (
-      SELECT id FROM public.payroll_periods
-      WHERE company_id IN (v_co_hq, v_co_jkt, v_co_sg)
-        AND period_start BETWEEN '2026-09-01'::date AND '2026-12-01'::date
-    );
+UPDATE public.overtime_requests
+SET payroll_period_id = NULL, is_locked_in_payroll = false
+WHERE payroll_period_id IN (
+  SELECT pp.id FROM public.payroll_periods pp
+  JOIN public.companies c ON c.id = pp.company_id
+  WHERE c.code IN ('PI-HQ', 'PI-JKT', 'PI-SG')
+    AND pp.period_start BETWEEN '2026-09-01'::date AND '2026-12-01'::date
+);
 
-    UPDATE public.approval_instances
-    SET overall_status = 'cancelled', completed_at = now()
-    WHERE module_type = 'payroll'
-      AND overall_status IN ('pending', 'returned')
-      AND entity_id IN (
-        SELECT id FROM public.payroll_periods
-        WHERE company_id IN (v_co_hq, v_co_jkt, v_co_sg)
-          AND period_start BETWEEN '2026-09-01'::date AND '2026-12-01'::date
-      );
+UPDATE public.approval_instances
+SET overall_status = 'cancelled', completed_at = now()
+WHERE module_type = 'payroll'
+  AND overall_status IN ('pending', 'returned')
+  AND entity_id IN (
+    SELECT pp.id FROM public.payroll_periods pp
+    JOIN public.companies c ON c.id = pp.company_id
+    WHERE c.code IN ('PI-HQ', 'PI-JKT', 'PI-SG')
+      AND pp.period_start BETWEEN '2026-09-01'::date AND '2026-12-01'::date
+  );
 
-    DELETE FROM public.payroll_bank_batches
-    WHERE source_type = 'regular'
-      AND source_id IN (
-        SELECT id FROM public.payroll_periods
-        WHERE company_id IN (v_co_hq, v_co_jkt, v_co_sg)
-          AND period_start BETWEEN '2026-09-01'::date AND '2026-12-01'::date
-      );
+DELETE FROM public.payroll_bank_batches
+WHERE source_type = 'regular'
+  AND source_id IN (
+    SELECT pp.id FROM public.payroll_periods pp
+    JOIN public.companies c ON c.id = pp.company_id
+    WHERE c.code IN ('PI-HQ', 'PI-JKT', 'PI-SG')
+      AND pp.period_start BETWEEN '2026-09-01'::date AND '2026-12-01'::date
+  );
 
-    DELETE FROM public.payroll_revision_items
-    WHERE revision_run_id IN (
-      SELECT rr.id FROM public.payroll_revision_runs rr
-      JOIN public.payroll_periods pp ON pp.id = rr.source_period_id
-      WHERE pp.company_id IN (v_co_hq, v_co_jkt, v_co_sg)
-        AND pp.period_start BETWEEN '2026-09-01'::date AND '2026-12-01'::date
-    );
+DELETE FROM public.payroll_revision_items
+WHERE revision_run_id IN (
+  SELECT rr.id FROM public.payroll_revision_runs rr
+  JOIN public.payroll_periods pp ON pp.id = rr.source_period_id
+  JOIN public.companies c ON c.id = pp.company_id
+  WHERE c.code IN ('PI-HQ', 'PI-JKT', 'PI-SG')
+    AND pp.period_start BETWEEN '2026-09-01'::date AND '2026-12-01'::date
+);
 
-    DELETE FROM public.payroll_revision_runs
-    WHERE source_period_id IN (
-      SELECT id FROM public.payroll_periods
-      WHERE company_id IN (v_co_hq, v_co_jkt, v_co_sg)
-        AND period_start BETWEEN '2026-09-01'::date AND '2026-12-01'::date
-    );
+DELETE FROM public.payroll_revision_runs
+WHERE source_period_id IN (
+  SELECT pp.id FROM public.payroll_periods pp
+  JOIN public.companies c ON c.id = pp.company_id
+  WHERE c.code IN ('PI-HQ', 'PI-JKT', 'PI-SG')
+    AND pp.period_start BETWEEN '2026-09-01'::date AND '2026-12-01'::date
+);
 
-    DELETE FROM public.payroll_statutory_breakdowns
-    WHERE period_id IN (
-      SELECT id FROM public.payroll_periods
-      WHERE company_id IN (v_co_hq, v_co_jkt, v_co_sg)
-        AND period_start BETWEEN '2026-09-01'::date AND '2026-12-01'::date
-    );
+DELETE FROM public.payroll_statutory_breakdowns
+WHERE period_id IN (
+  SELECT pp.id FROM public.payroll_periods pp
+  JOIN public.companies c ON c.id = pp.company_id
+  WHERE c.code IN ('PI-HQ', 'PI-JKT', 'PI-SG')
+    AND pp.period_start BETWEEN '2026-09-01'::date AND '2026-12-01'::date
+);
 
-    DELETE FROM public.payroll_records
-    WHERE period_id IN (
-      SELECT id FROM public.payroll_periods
-      WHERE company_id IN (v_co_hq, v_co_jkt, v_co_sg)
-        AND period_start BETWEEN '2026-09-01'::date AND '2026-12-01'::date
-    );
+DELETE FROM public.payroll_records
+WHERE period_id IN (
+  SELECT pp.id FROM public.payroll_periods pp
+  JOIN public.companies c ON c.id = pp.company_id
+  WHERE c.code IN ('PI-HQ', 'PI-JKT', 'PI-SG')
+    AND pp.period_start BETWEEN '2026-09-01'::date AND '2026-12-01'::date
+);
 
-    DELETE FROM public.payroll_periods
-    WHERE company_id IN (v_co_hq, v_co_jkt, v_co_sg)
-      AND period_start BETWEEN '2026-09-01'::date AND '2026-12-01'::date;
+DELETE FROM public.payroll_periods
+WHERE company_id IN (SELECT id FROM public.companies WHERE code IN ('PI-HQ', 'PI-JKT', 'PI-SG'))
+  AND period_start BETWEEN '2026-09-01'::date AND '2026-12-01'::date;
 
-    ALTER TABLE public.payroll_revision_runs        ENABLE TRIGGER trg_revision_runs_immutable_final;
-    ALTER TABLE public.payroll_revision_items       ENABLE TRIGGER trg_revision_items_immutable_final;
-    ALTER TABLE public.payroll_statutory_breakdowns ENABLE TRIGGER trg_psb_immutable_final;
+SET LOCAL session_replication_role = 'origin';
+
+DO $$
+DECLARE
+  v_co_hq      uuid;
+  v_co_jkt     uuid;
+  v_co_sg      uuid;
+  v_admin_uid  uuid;
+  v_etl_start  timestamptz := clock_timestamp();
+  v_fact_rows  integer;
+  v_etl_dur_ms integer;
+BEGIN
+  SELECT id INTO v_co_hq  FROM public.companies WHERE code = 'PI-HQ';
+  SELECT id INTO v_co_jkt FROM public.companies WHERE code = 'PI-JKT';
+  SELECT id INTO v_co_sg  FROM public.companies WHERE code = 'PI-SG';
+
+  SELECT u.id INTO v_admin_uid FROM auth.users u WHERE lower(u.email) = 'admin@peopleinsight.demo' LIMIT 1;
+  IF v_admin_uid IS NULL THEN
+    SELECT p.id INTO v_admin_uid FROM public.profiles p WHERE p.role = 'admin' ORDER BY p.created_at ASC LIMIT 1;
   END IF;
 
   -- 7b. Buat 20 periode payroll (2025-01..2025-12 & 2026-01..2026-08) sebagai draft terlebih dahulu
@@ -1742,9 +1765,7 @@ BEGIN
   CROSS JOIN generate_series('2025-01-01'::date, '2026-08-01'::date, interval '1 month') AS m
   ON CONFLICT (company_id, period_start) DO NOTHING;
 
-  -- 7c. Hitung & simpan payroll_records + payroll_statutory_breakdowns untuk periode draft
-  DROP TABLE IF EXISTS pg_temp.tmp_showcase_payroll_calc;
-  CREATE TEMP TABLE tmp_showcase_payroll_calc ON COMMIT DROP AS
+  -- 7c. Hitung & simpan payroll_records + payroll_statutory_breakdowns dalam 1 DML CTE (0 CREATE/DROP TABLE)
   WITH draft_periods AS (
     SELECT pp.id AS period_id, pp.company_id, pp.period_start, pp.period_end, c.currency, c.code AS company_code
     FROM public.payroll_periods pp
@@ -1872,52 +1893,55 @@ BEGIN
       ORDER BY (b.company_id IS NOT NULL) DESC, b.effective_from DESC
       LIMIT 1
     ) tb ON true
+  ),
+  calc_final AS (
+    SELECT
+      ct.*,
+      CASE
+        WHEN ct.country_code = 'ID' THEN (ct.pph21_amount + ct.bpjs_kes_emp + ct.jht_emp + ct.jp_emp)::bigint
+        ELSE ct.sg_cpf_emp
+      END AS total_emp_statutory,
+      CASE
+        WHEN ct.country_code = 'ID' THEN (ct.bpjs_kes_comp + ct.jht_comp + ct.jp_comp + ct.jkk_comp + ct.jkm_comp)::bigint
+        ELSE ct.sg_cpf_comp
+      END AS total_comp_statutory
+    FROM calc_tax ct
+  ),
+  inserted_records AS (
+    INSERT INTO public.payroll_records (
+      company_id, period_id, employee_id,
+      employee_code_snapshot, name_snapshot, department_id, department_name_snapshot,
+      base_salary, fixed_allowance, meal_rate, present_days, meal_total,
+      overtime_auto, overtime_manual_adjustment, overtime,
+      bonus, deduction, gross, net,
+      payment_status, paid_at
+    )
+    SELECT
+      cf.company_id,
+      cf.period_id,
+      cf.employee_id,
+      cf.employee_code,
+      cf.full_name,
+      cf.department_id,
+      cf.department_name,
+      cf.base_salary,
+      cf.fixed_allowance,
+      cf.meal_rate,
+      cf.present_days,
+      cf.meal_total,
+      cf.overtime_auto,
+      0::bigint,
+      cf.overtime_auto,
+      cf.bonus,
+      LEAST(cf.gross, cf.total_emp_statutory),
+      cf.gross,
+      GREATEST(0::bigint, cf.gross - LEAST(cf.gross, cf.total_emp_statutory)),
+      'paid',
+      (cf.period_end + 2)::timestamptz + interval '10 hours'
+    FROM calc_final cf
+    ON CONFLICT (period_id, employee_id) DO NOTHING
+    RETURNING id, company_id, period_id, employee_id
   )
-  SELECT
-    ct.*,
-    CASE
-      WHEN ct.country_code = 'ID' THEN (ct.pph21_amount + ct.bpjs_kes_emp + ct.jht_emp + ct.jp_emp)::bigint
-      ELSE ct.sg_cpf_emp
-    END AS total_emp_statutory,
-    CASE
-      WHEN ct.country_code = 'ID' THEN (ct.bpjs_kes_comp + ct.jht_comp + ct.jp_comp + ct.jkk_comp + ct.jkm_comp)::bigint
-      ELSE ct.sg_cpf_comp
-    END AS total_comp_statutory
-  FROM calc_tax ct;
-
-  INSERT INTO public.payroll_records (
-    company_id, period_id, employee_id,
-    employee_code_snapshot, name_snapshot, department_id, department_name_snapshot,
-    base_salary, fixed_allowance, meal_rate, present_days, meal_total,
-    overtime_auto, overtime_manual_adjustment, overtime,
-    bonus, deduction, gross, net,
-    payment_status, paid_at
-  )
-  SELECT
-    cf.company_id,
-    cf.period_id,
-    cf.employee_id,
-    cf.employee_code,
-    cf.full_name,
-    cf.department_id,
-    cf.department_name,
-    cf.base_salary,
-    cf.fixed_allowance,
-    cf.meal_rate,
-    cf.present_days,
-    cf.meal_total,
-    cf.overtime_auto,
-    0::bigint,
-    cf.overtime_auto,
-    cf.bonus,
-    LEAST(cf.gross, cf.total_emp_statutory),
-    cf.gross,
-    GREATEST(0::bigint, cf.gross - LEAST(cf.gross, cf.total_emp_statutory)),
-    'paid',
-    (cf.period_end + 2)::timestamptz + interval '10 hours'
-  FROM tmp_showcase_payroll_calc cf
-  ON CONFLICT (period_id, employee_id) DO NOTHING;
-
   INSERT INTO public.payroll_statutory_breakdowns (
     company_id, period_id, payroll_record_id, employee_id,
     prorata_factor, active_contract_days, total_period_days,
@@ -1963,8 +1987,8 @@ BEGIN
       'country_code', cf.country_code,
       'source', 'seed_showcase_2025_2026'
     )
-  FROM public.payroll_records pr
-  JOIN tmp_showcase_payroll_calc cf
+  FROM inserted_records pr
+  JOIN calc_final cf
     ON cf.period_id = pr.period_id AND cf.employee_id = pr.employee_id
   ON CONFLICT (payroll_record_id) DO NOTHING;
 
@@ -1991,17 +2015,17 @@ BEGIN
 
   -- ==========================================================================
   -- 8. SINKRONISASI ANALITIK (attendance_daily_facts + etl_runs)
-  --    Rentang penuh 2025-01-01 s.d. 2026-12-26 lintas 3 perusahaan
+  --    Rentang penuh 2025-01-01 s.d. 2026-12-27 lintas 3 perusahaan
   -- ==========================================================================
   v_etl_start := clock_timestamp();
 
   DELETE FROM public.attendance_daily_facts
   WHERE company_id IN (v_co_hq, v_co_jkt, v_co_sg)
-    AND work_date BETWEEN '2025-01-01'::date AND '2026-12-26'::date;
+    AND work_date BETWEEN '2025-01-01'::date AND '2026-12-27'::date;
 
   WITH all_dates AS (
     SELECT d::date AS work_date
-    FROM generate_series('2025-01-01'::date, '2026-12-26'::date, interval '1 day') AS d
+    FROM generate_series('2025-01-01'::date, '2026-12-27'::date, interval '1 day') AS d
   ),
   eligible_emp_days AS (
     SELECT
@@ -2030,9 +2054,16 @@ BEGIN
       AND (
         (es.id IS NOT NULL AND es.is_day_off = false)
         OR (es.id IS NULL AND EXTRACT(ISODOW FROM ad.work_date) BETWEEN 1 AND 5)
-        OR (ad.work_date = DATE '2026-12-26' AND EXISTS (
-              SELECT 1 FROM public.attendances ax
-              WHERE ax.employee_id = e.id AND ax.work_date = DATE '2026-12-26'
+        OR (ad.work_date = DATE '2026-12-27' AND (
+              EXISTS (
+                SELECT 1 FROM public.attendances ax
+                WHERE ax.employee_id = e.id AND ax.work_date = DATE '2026-12-27'
+              )
+              OR EXISTS (
+                SELECT 1 FROM public.leave_requests lx
+                WHERE lx.employee_id = e.id AND lx.status = 'approved'
+                  AND DATE '2026-12-27' BETWEEN lx.start_date AND lx.end_date
+              )
            ))
       )
   ),
@@ -2041,7 +2072,7 @@ BEGIN
     FROM public.overtime_requests o
     WHERE o.company_id IN (v_co_hq, v_co_jkt, v_co_sg)
       AND o.status = 'approved'
-      AND o.work_date BETWEEN '2025-01-01'::date AND '2026-12-26'::date
+      AND o.work_date BETWEEN '2025-01-01'::date AND '2026-12-27'::date
     GROUP BY o.employee_id, o.work_date
   ),
   lv_approved AS (
@@ -2055,7 +2086,7 @@ BEGIN
     WHERE l.company_id IN (v_co_hq, v_co_jkt, v_co_sg)
       AND l.status = 'approved'
       AND l.end_date >= '2025-01-01'::date
-      AND l.start_date <= '2026-12-26'::date
+      AND l.start_date <= '2026-12-27'::date
     ORDER BY l.employee_id, d.work_date, l.created_at DESC
   )
   INSERT INTO public.attendance_daily_facts (
@@ -2079,7 +2110,7 @@ BEGIN
     (
       a.id IS NOT NULL
       AND a.check_out_at IS NULL
-      AND eed.work_date < DATE '2026-12-26'
+      AND eed.work_date < DATE '2026-12-27'
     ),
     eed.shift_id,
     eed.has_schedule,
@@ -2128,7 +2159,7 @@ BEGIN
     JOIN (
       VALUES
         ('2025-01-01'::date, '2025-12-31'::date),
-        ('2026-01-01'::date, '2026-12-26'::date)
+        ('2026-01-01'::date, '2026-12-27'::date)
     ) AS yr(r_start, r_end)
       ON f.work_date BETWEEN yr.r_start AND yr.r_end
     WHERE f.company_id IN (v_co_hq, v_co_jkt, v_co_sg)
@@ -2172,7 +2203,7 @@ SELECT
   count(*) FILTER (WHERE f.status = 'leave') AS cuti_izin,
   count(*) FILTER (WHERE f.status = 'absent') AS alpa,
   ROUND(100.0 * count(*) FILTER (WHERE f.status = 'present') / NULLIF(count(*), 0), 1) AS kehadiran_pct,
-  count(*) FILTER (WHERE f.work_date = DATE '2026-12-26' AND f.status = 'present') AS hadir_2026_12_26
+  count(*) FILTER (WHERE f.work_date = DATE '2026-12-27' AND f.status = 'present') AS hadir_2026_12_27
 FROM public.attendance_daily_facts f
 JOIN public.companies c ON c.id = f.company_id
 WHERE c.code IN ('PI-HQ', 'PI-JKT', 'PI-SG')
