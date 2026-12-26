@@ -1,0 +1,220 @@
+import * as React from 'react';
+import { Pencil, Plus, Search, UsersRound } from 'lucide-react';
+import { AdminPaginationFooter } from '@/components/common/AdminPaginationFooter';
+import { StatusChip } from '@/components/common/StatusChip';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { EMPLOYMENT_LABEL } from '@/features/employees/components/employeeConstants';
+import { formatDateID, getInitials } from '@/lib/format';
+import type { PaginationMeta } from '@/lib/pagination';
+import type { Department, Employee } from '@/types/domain';
+
+interface EmployeesDirectoryTabProps {
+  employees: Employee[];
+  departments: Department[];
+  canCreateEmployee: boolean;
+  pageMeta: PaginationMeta;
+  loadingMore: boolean;
+  onLoadMore: () => void;
+  onOpenCreate: () => void;
+  onSelectDetail: (emp: Employee) => void;
+  onOpenEdit: (emp: Employee) => void;
+}
+
+export function EmployeesDirectoryTab({
+  employees,
+  departments,
+  canCreateEmployee,
+  pageMeta,
+  loadingMore,
+  onLoadMore,
+  onOpenCreate,
+  onSelectDetail,
+  onOpenEdit,
+}: EmployeesDirectoryTabProps) {
+  const [search, setSearch] = React.useState('');
+  const [departmentFilter, setDepartmentFilter] = React.useState('all');
+  const [statusFilter, setStatusFilter] = React.useState('all');
+
+  const filteredEmployees = React.useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return employees.filter((emp) => {
+      const matchesQuery =
+        !q ||
+        emp.full_name.toLowerCase().includes(q) ||
+        emp.employee_code.toLowerCase().includes(q);
+      const matchesDept = departmentFilter === 'all' || emp.department_id === departmentFilter;
+      const matchesStatus = statusFilter === 'all' || emp.status === statusFilter;
+      return matchesQuery && matchesDept && matchesStatus;
+    });
+  }, [employees, search, departmentFilter, statusFilter]);
+
+  const resetFilters = () => {
+    setSearch('');
+    setDepartmentFilter('all');
+    setStatusFilter('all');
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-col gap-3 md:flex-row md:items-center">
+        <div className="relative flex-1 max-w-sm">
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <Input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Cari nama atau kode karyawan..."
+            aria-label="Cari nama atau kode karyawan"
+            className="pl-9"
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            aria-label="Filter departemen"
+            value={departmentFilter}
+            onChange={(e) => setDepartmentFilter(e.target.value)}
+            className="min-h-[40px] rounded-lg border border-input bg-card px-3 text-sm text-foreground"
+          >
+            <option value="all">Semua departemen</option>
+            {departments.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.name}
+              </option>
+            ))}
+          </select>
+
+          <select
+            aria-label="Filter status"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="min-h-[40px] rounded-lg border border-input bg-card px-3 text-sm text-foreground"
+          >
+            <option value="all">Semua status</option>
+            <option value="active">Aktif</option>
+            <option value="inactive">Nonaktif</option>
+          </select>
+
+          {search || departmentFilter !== 'all' || statusFilter !== 'all' ? (
+            <Button variant="ghost" size="sm" onClick={resetFilters}>
+              Reset
+            </Button>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="rounded-[10px] border border-border bg-card overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[760px] text-left text-sm">
+            <thead>
+              <tr className="border-b border-border bg-secondary/50 text-xs font-medium text-muted-foreground">
+                <th className="h-11 px-4">Kode</th>
+                <th className="h-11 px-4">Karyawan</th>
+                <th className="h-11 px-4">Departemen</th>
+                <th className="h-11 px-4">Jabatan</th>
+                <th className="h-11 px-4">Bergabung</th>
+                <th className="h-11 px-4">Jenis</th>
+                <th className="h-11 px-4">Status</th>
+                <th className="h-11 px-4 text-right whitespace-nowrap">Aksi</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {filteredEmployees.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="px-4 py-10 text-center">
+                    <div className="mx-auto max-w-md space-y-2.5">
+                      <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-accent text-primary">
+                        <UsersRound className="h-5 w-5" aria-hidden="true" />
+                      </div>
+                      <p className="text-sm font-medium text-foreground">
+                        Belum ada data karyawan yang sesuai filter.
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {employees.length === 0
+                          ? 'Mulai dengan menambahkan data karyawan pertama dan menautkannya ke akun pengguna.'
+                          : 'Coba sesuaikan kata kunci pencarian atau reset filter departemen & status.'}
+                      </p>
+                      <div className="flex justify-center gap-2 pt-1">
+                        {employees.length === 0 && canCreateEmployee ? (
+                          <Button size="sm" onClick={onOpenCreate}>
+                            <Plus className="h-4 w-4" aria-hidden="true" />
+                            Tambah karyawan
+                          </Button>
+                        ) : search || departmentFilter !== 'all' || statusFilter !== 'all' ? (
+                          <Button variant="outline" size="sm" onClick={resetFilters}>
+                            Reset filter
+                          </Button>
+                        ) : null}
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+              ) : (
+                filteredEmployees.map((emp) => (
+                  <tr key={emp.id} className="hover:bg-secondary/40">
+                    <td className="px-4 py-3 font-medium tabular-nums">{emp.employee_code}</td>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-2.5">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-semibold text-foreground">
+                          {getInitials(emp.full_name)}
+                        </span>
+                        <span className="font-medium text-foreground">{emp.full_name}</span>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3 text-muted-foreground">
+                      {emp.department?.name ?? '—'}
+                    </td>
+                    <td className="px-4 py-3">{emp.position}</td>
+                    <td className="px-4 py-3 tabular-nums text-muted-foreground">
+                      {formatDateID(emp.hire_date)}
+                    </td>
+                    <td className="px-4 py-3 text-muted-foreground">
+                      {EMPLOYMENT_LABEL[emp.employment_type]}
+                    </td>
+                    <td className="px-4 py-3">
+                      <StatusChip
+                        label={emp.status === 'active' ? 'Aktif' : 'Nonaktif'}
+                        tone={emp.status === 'active' ? 'success' : 'neutral'}
+                      />
+                    </td>
+                    <td className="px-4 py-3 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center justify-end gap-1.5">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => onSelectDetail(emp)}
+                        >
+                          Detail
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          aria-label={`Edit ${emp.full_name}`}
+                          onClick={() => onOpenEdit(emp)}
+                        >
+                          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <AdminPaginationFooter
+        loadedCount={employees.length}
+        totalCount={pageMeta.totalCount}
+        hasMore={pageMeta.hasMore}
+        loadingMore={loadingMore}
+        onLoadMore={onLoadMore}
+        itemLabel="karyawan"
+        pageSize={pageMeta.pageSize}
+      />
+    </div>
+  );
+}

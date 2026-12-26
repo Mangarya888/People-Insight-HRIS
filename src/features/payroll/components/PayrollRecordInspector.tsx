@@ -1,0 +1,347 @@
+import * as React from 'react';
+import { Calculator, Download, Eye, Lock } from 'lucide-react';
+import { StatusChip } from '@/components/common/StatusChip';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import {
+  parseNonNegativeInt,
+  toPayslipView,
+} from '@/features/payroll/components/payrollHelpers';
+import * as payrollService from '@/features/payroll/payrollService';
+import { downloadPayslipPdf } from '@/features/payroll/payslipPdf';
+import { formatCurrency, formatDateID } from '@/lib/format';
+import { mapFriendlyError } from '@/lib/friendlyErrors';
+import type {
+  PayrollPeriod,
+  PayrollRecord,
+  PayrollStatutoryBreakdown,
+} from '@/types/domain';
+
+interface PayrollRecordInspectorProps {
+  selectedPeriod: PayrollPeriod;
+  selectedRecord: PayrollRecord;
+  selectedBreakdown: PayrollStatutoryBreakdown | null;
+  activeCurrency: string;
+  canManagePayroll: boolean;
+  canApprovePayroll: boolean;
+  onDraftUpdated: (updated: PayrollRecord) => Promise<void>;
+  onMarkPaid: (rec: PayrollRecord) => Promise<void>;
+  onOpenPreview: () => void;
+  onError: (msg: string | null) => void;
+  onToast: (msg: string | null) => void;
+}
+
+export function PayrollRecordInspector({
+  selectedPeriod,
+  selectedRecord,
+  selectedBreakdown,
+  activeCurrency,
+  canManagePayroll,
+  canApprovePayroll,
+  onDraftUpdated,
+  onMarkPaid,
+  onOpenPreview,
+  onError,
+  onToast,
+}: PayrollRecordInspectorProps) {
+  const [adjOvertime, setAdjOvertime] = React.useState(String(selectedRecord.overtime));
+  const [adjBonus, setAdjBonus] = React.useState(String(selectedRecord.bonus));
+  const [adjDeduction, setAdjDeduction] = React.useState(String(selectedRecord.deduction));
+  const [savingDraft, setSavingDraft] = React.useState(false);
+
+  React.useEffect(() => {
+    setAdjOvertime(String(selectedRecord.overtime));
+    setAdjBonus(String(selectedRecord.bonus));
+    setAdjDeduction(String(selectedRecord.deduction));
+  }, [selectedRecord]);
+
+  const handleSaveDraftAdjustment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    onError(null);
+    onToast(null);
+
+    const otParsed = parseNonNegativeInt(adjOvertime, 'Lembur');
+    const bonusParsed = parseNonNegativeInt(adjBonus, 'Bonus');
+    const dedParsed = parseNonNegativeInt(adjDeduction, 'Potongan');
+    const firstErr = otParsed.error ?? bonusParsed.error ?? dedParsed.error;
+    if (firstErr) {
+      onError(firstErr);
+      return;
+    }
+
+    const minOtAuto = selectedRecord.overtime_auto ?? 0;
+    if (otParsed.value < minOtAuto) {
+      onError(
+        `Total lembur tidak boleh lebih kecil dari lembur otomatis terverifikasi (${formatCurrency(minOtAuto, activeCurrency)}).`,
+      );
+      return;
+    }
+
+    const previewGross =
+      selectedRecord.base_salary +
+      selectedRecord.fixed_allowance +
+      selectedRecord.meal_total +
+      otParsed.value +
+      bonusParsed.value;
+    if (dedParsed.value > previewGross) {
+      onError('Potongan tidak boleh melebihi total gross (gaji bersih tidak boleh negatif).');
+      return;
+    }
+
+    setSavingDraft(true);
+    try {
+      const updated = await payrollService.updatePayrollDraft({
+        recordId: selectedRecord.id,
+        overtime: otParsed.value,
+        bonus: bonusParsed.value,
+        deduction: dedParsed.value,
+      });
+      onToast(`Draft ${updated.name_snapshot} berhasil diperbarui.`);
+      await onDraftUpdated(updated);
+    } catch (err) {
+      onError(mapFriendlyError(err, 'Gagal menyimpan penyesuaian draft.'));
+    } finally {
+      setSavingDraft(false);
+    }
+  };
+
+  return (
+    <aside className="lg:col-span-5 rounded-[10px] border border-border bg-card p-5 space-y-4 h-fit">
+      <div className="flex items-start justify-between border-b border-border pb-3">
+        <div>
+          <h2 className="text-base font-semibold text-foreground">
+            {selectedRecord.name_snapshot}
+          </h2>
+          <p className="text-xs text-muted-foreground">
+            {selectedRecord.employee_code_snapshot} · {formatDateID(selectedPeriod.period_start)} –{' '}
+            {formatDateID(selectedPeriod.period_end)}
+          </p>
+        </div>
+        <StatusChip
+          label={selectedPeriod.status === 'finalized' ? 'Final' : 'Draft'}
+          tone={selectedPeriod.status === 'finalized' ? 'info' : 'neutral'}
+        />
+      </div>
+
+      <dl className="space-y-2 text-sm">
+        <div className="flex justify-between">
+          <dt className="text-muted-foreground">Gaji pokok</dt>
+          <dd className="tabular-nums">
+            {formatCurrency(selectedRecord.base_salary, activeCurrency)}
+          </dd>
+        </div>
+        <div className="flex justify-between">
+          <dt className="text-muted-foreground">Tunjangan tetap</dt>
+          <dd className="tabular-nums">
+            {formatCurrency(selectedRecord.fixed_allowance, activeCurrency)}
+          </dd>
+        </div>
+        <div className="flex justify-between">
+          <dt className="text-muted-foreground">
+            Uang makan ({selectedRecord.present_days} ×{' '}
+            {formatCurrency(selectedRecord.meal_rate, activeCurrency)})
+          </dt>
+          <dd className="tabular-nums">
+            {formatCurrency(selectedRecord.meal_total, activeCurrency)}
+          </dd>
+        </div>
+        <div className="flex justify-between">
+          <dt className="text-muted-foreground">Lembur total</dt>
+          <dd className="tabular-nums">
+            {formatCurrency(selectedRecord.overtime, activeCurrency)}
+          </dd>
+        </div>
+        {(selectedRecord.overtime_auto ?? 0) > 0 ? (
+          <div className="flex justify-between pl-3 text-xs text-muted-foreground">
+            <dt>• Lembur terverifikasi</dt>
+            <dd className="tabular-nums">
+              {formatCurrency(selectedRecord.overtime_auto ?? 0, activeCurrency)}
+            </dd>
+          </div>
+        ) : null}
+        <div className="flex justify-between">
+          <dt className="text-muted-foreground">Bonus</dt>
+          <dd className="tabular-nums">{formatCurrency(selectedRecord.bonus, activeCurrency)}</dd>
+        </div>
+        <div className="flex justify-between border-t border-border pt-2 font-medium">
+          <dt>Total gross</dt>
+          <dd className="tabular-nums">{formatCurrency(selectedRecord.gross, activeCurrency)}</dd>
+        </div>
+        <div className="flex justify-between text-[var(--danger-text)]">
+          <dt>Potongan</dt>
+          <dd className="tabular-nums">
+            -{formatCurrency(selectedRecord.deduction, activeCurrency)}
+          </dd>
+        </div>
+        <div className="flex justify-between border-t border-border pt-2 text-base font-semibold">
+          <dt>Gaji bersih (Net)</dt>
+          <dd className="tabular-nums">{formatCurrency(selectedRecord.net, activeCurrency)}</dd>
+        </div>
+      </dl>
+
+      {selectedBreakdown ? (
+        <div className="rounded-lg border border-[var(--info-border)] bg-[var(--info-bg)]/50 p-3 space-y-2 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-semibold text-[var(--info-text)] flex items-center gap-1.5">
+              <Calculator className="h-3.5 w-3.5" aria-hidden="true" />
+              {selectedBreakdown.country_code === 'SG'
+                ? 'SG Statutory Sim (CPF)'
+                : 'PPh 21 TER & BPJS (Simulasi)'}
+            </span>
+            <span className="text-muted-foreground tabular-nums">
+              Prorata {selectedBreakdown.active_contract_days}/{selectedBreakdown.total_period_days}{' '}
+              hr ({(Number(selectedBreakdown.prorata_factor) * 100).toFixed(1)}%)
+            </span>
+          </div>
+          {selectedBreakdown.attendance_locked_period_id ? (
+            <p className="flex items-center gap-1 text-[11px] text-[var(--info-text)]">
+              <Lock className="h-3 w-3" aria-hidden="true" />
+              Terkoneksi Attendance Locked Period · Antrean pasca-kunci:{' '}
+              {selectedBreakdown.post_lock_adjustments_applied}
+            </p>
+          ) : null}
+          <dl className="space-y-1">
+            {selectedBreakdown.country_code === 'SG' ? (
+              <>
+                <div className="flex justify-between">
+                  <dt className="text-muted-foreground">CPF Karyawan (Sim)</dt>
+                  <dd className="tabular-nums text-[var(--danger-text)]">
+                    -{formatCurrency(selectedBreakdown.sg_cpf_employee, activeCurrency)}
+                  </dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt className="text-muted-foreground">CPF Perusahaan (Info)</dt>
+                  <dd className="tabular-nums">
+                    {formatCurrency(selectedBreakdown.sg_cpf_employer, activeCurrency)}
+                  </dd>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="flex justify-between">
+                  <dt className="text-muted-foreground">
+                    PPh 21 TER {selectedBreakdown.ter_category ?? 'A'} (
+                    {Number(selectedBreakdown.tax_rate_pct).toFixed(2)}%)
+                  </dt>
+                  <dd className="tabular-nums text-[var(--danger-text)]">
+                    -{formatCurrency(selectedBreakdown.pph21_amount, activeCurrency)}
+                  </dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt className="text-muted-foreground">BPJS Kesehatan (1%)</dt>
+                  <dd className="tabular-nums text-[var(--danger-text)]">
+                    -{formatCurrency(selectedBreakdown.bpjs_kes_employee, activeCurrency)}
+                  </dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt className="text-muted-foreground">BPJS TK JHT + JP</dt>
+                  <dd className="tabular-nums text-[var(--danger-text)]">
+                    -
+                    {formatCurrency(
+                      selectedBreakdown.bpjs_tk_jht_employee +
+                        selectedBreakdown.bpjs_tk_jp_employee,
+                      activeCurrency,
+                    )}
+                  </dd>
+                </div>
+                <div className="flex justify-between border-t border-border/70 pt-1">
+                  <dt className="text-muted-foreground">Kontribusi Perusahaan</dt>
+                  <dd className="tabular-nums font-medium">
+                    {formatCurrency(selectedBreakdown.total_employer_statutory, activeCurrency)}
+                  </dd>
+                </div>
+              </>
+            )}
+          </dl>
+        </div>
+      ) : null}
+
+      {selectedPeriod.status === 'draft' ? (
+        canManagePayroll ? (
+          <form
+            onSubmit={handleSaveDraftAdjustment}
+            className="space-y-3 border-t border-border pt-4"
+          >
+            <p className="text-xs font-semibold text-foreground">
+              Penyesuaian draft ({activeCurrency})
+            </p>
+            <div className="grid grid-cols-3 gap-2">
+              <div>
+                <label htmlFor="adj-ot" className="text-[11px] text-muted-foreground">
+                  Lembur
+                </label>
+                <Input
+                  id="adj-ot"
+                  type="number"
+                  min={0}
+                  value={adjOvertime}
+                  onChange={(e) => setAdjOvertime(e.target.value)}
+                />
+              </div>
+              <div>
+                <label htmlFor="adj-bonus" className="text-[11px] text-muted-foreground">
+                  Bonus
+                </label>
+                <Input
+                  id="adj-bonus"
+                  type="number"
+                  min={0}
+                  value={adjBonus}
+                  onChange={(e) => setAdjBonus(e.target.value)}
+                />
+              </div>
+              <div>
+                <label htmlFor="adj-ded" className="text-[11px] text-muted-foreground">
+                  Potongan
+                </label>
+                <Input
+                  id="adj-ded"
+                  type="number"
+                  min={0}
+                  value={adjDeduction}
+                  onChange={(e) => setAdjDeduction(e.target.value)}
+                />
+              </div>
+            </div>
+            <Button type="submit" size="sm" className="w-full" disabled={savingDraft}>
+              {savingDraft ? 'Menghitung…' : 'Simpan penyesuaian'}
+            </Button>
+          </form>
+        ) : null
+      ) : (
+        <div className="space-y-2 border-t border-border pt-4">
+          {selectedRecord.payment_status === 'unpaid' && canApprovePayroll ? (
+            <Button
+              size="sm"
+              className="w-full"
+              onClick={() => void onMarkPaid(selectedRecord)}
+            >
+              Tandai dibayar (simulasi)
+            </Button>
+          ) : null}
+          <div className="grid grid-cols-2 gap-2">
+            <Button variant="outline" size="sm" onClick={onOpenPreview}>
+              <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+              Pratinjau PDF
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                const slip = toPayslipView(selectedRecord, selectedPeriod);
+                if (selectedBreakdown) {
+                  downloadPayslipPdf(slip, activeCurrency, selectedBreakdown);
+                } else {
+                  downloadPayslipPdf(slip, activeCurrency);
+                }
+              }}
+            >
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              Unduh PDF
+            </Button>
+          </div>
+        </div>
+      )}
+    </aside>
+  );
+}
