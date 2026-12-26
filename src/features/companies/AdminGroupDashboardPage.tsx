@@ -8,9 +8,10 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { Download, FileSpreadsheet, FileText, RefreshCw } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { ChartCard } from '@/components/common/ChartCard';
+import { ExportDropdown } from '@/components/common/ExportDropdown';
 import { MetricCard } from '@/components/common/MetricCard';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Button } from '@/components/ui/button';
@@ -278,20 +279,7 @@ export function AdminGroupDashboardPage() {
           action={
             <div className="flex flex-wrap gap-2">
               {canExport && dashboard && dashboard.companies.length > 0 ? (
-                <>
-                  <Button type="button" variant="outline" size="sm" onClick={() => handleExport('csv')}>
-                    <Download className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-                    CSV
-                  </Button>
-                  <Button type="button" variant="outline" size="sm" onClick={() => handleExport('xlsx')}>
-                    <FileSpreadsheet className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-                    Excel
-                  </Button>
-                  <Button type="button" variant="outline" size="sm" onClick={() => handleExport('pdf')}>
-                    <FileText className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-                    PDF
-                  </Button>
-                </>
+                <ExportDropdown onExport={(format) => handleExport(format)} />
               ) : null}
               <Button
                 type="button"
@@ -650,26 +638,55 @@ export function AdminGroupDashboardPage() {
             <ChartCard
               className="lg:col-span-6"
               title="Tren Kehadiran Bulanan Grup"
-              subtitle="Hadir vs Alpa dari fakta ETL terotorisasi"
+              subtitle="Hadir vs Alpa dari ringkasan data kehadiran terotorisasi"
+              isEmpty={
+                (dashboard.monthly_trends ?? []).length === 0 ||
+                (dashboard.monthly_trends ?? []).every(
+                  (m) => m.present_days === 0 && m.absent_days === 0,
+                )
+              }
+              emptyMessage="Belum ada data tren bulanan pada rentang ini."
+              tableView={
+                (dashboard.monthly_trends ?? []).length === 0 ? (
+                  <p className="py-6 text-center text-xs text-muted-foreground">
+                    Belum ada data tren bulanan pada rentang ini.
+                  </p>
+                ) : (
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-border text-muted-foreground">
+                        <th className="py-2 font-medium">Bulan</th>
+                        <th className="py-2 text-right font-medium">Hadir</th>
+                        <th className="py-2 text-right font-medium">Telat</th>
+                        <th className="py-2 text-right font-medium">Alpa</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      {(dashboard.monthly_trends ?? []).map((m) => (
+                        <tr key={m.month}>
+                          <td className="py-2 font-mono">{m.month}</td>
+                          <td className="py-2 text-right tabular-nums">{m.present_days}</td>
+                          <td className="py-2 text-right tabular-nums">{m.late_days}</td>
+                          <td className="py-2 text-right tabular-nums">{m.absent_days}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )
+              }
             >
-              {(dashboard.monthly_trends ?? []).length === 0 ? (
-                <p className="py-10 text-center text-xs text-muted-foreground">
-                  Belum ada data tren bulanan pada rentang ini.
-                </p>
-              ) : (
-                <div className="h-[220px] w-full">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={dashboard.monthly_trends} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
-                      <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
-                      <XAxis dataKey="month" tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }} />
-                      <YAxis allowDecimals={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }} />
-                      <Tooltip contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px', fontSize: '12px' }} />
-                      <Bar dataKey="present_days" name="Hadir" fill="var(--chart-1)" radius={[4, 4, 0, 0]} />
-                      <Bar dataKey="absent_days" name="Alpa" fill="var(--destructive)" radius={[4, 4, 0, 0]} />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-              )}
+              <div className="h-[220px] w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={dashboard.monthly_trends} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
+                    <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
+                    <XAxis dataKey="month" tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }} />
+                    <YAxis allowDecimals={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }} />
+                    <Tooltip contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px', fontSize: '12px' }} />
+                    <Bar dataKey="present_days" name="Hadir" fill="var(--chart-1)" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="absent_days" name="Alpa" fill="var(--destructive)" radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
             </ChartCard>
 
             <div className="lg:col-span-6 rounded-[10px] border border-border bg-card overflow-hidden">

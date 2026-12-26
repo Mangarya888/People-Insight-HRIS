@@ -68,12 +68,12 @@ function createRlsSimBuilder(table: string) {
   return builder;
 }
 
-vi.mock('@/lib/supabase', () => ({
+vi.mock('@/lib/supabase', () => { const mocked = {
   isSupabaseConfigured: true,
   supabase: {
     from: (table: string) => createRlsSimBuilder(table),
   },
-}));
+}; return { ...mocked, requireSupabaseClient: () => mocked.supabase }; });
 
 describe('Sprint 1 — [CODE-P0-1] Self-Service employee_id Filtering', () => {
   beforeEach(() => {

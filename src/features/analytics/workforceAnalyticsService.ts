@@ -1,5 +1,5 @@
-import { mapServerError } from '@/lib/errors';
-import { supabase } from '@/lib/supabase';
+import { mapFriendlyError } from '@/lib/friendlyErrors';
+import { requireSupabaseClient } from '@/lib/supabase';
 
 export interface WorkforceAnalyticsSummary {
   scheduled_working_days: number;
@@ -96,35 +96,31 @@ export interface MyWorkforceSummary {
 }
 
 export function formatOptionalHours(hours: number | null): string {
-  if (hours === null || Number.isNaN(hours)) return 'Tidak tersedia';
+  if (hours === null || Number.isNaN(hours)) return '—';
   return `${hours.toLocaleString('id-ID', { maximumFractionDigits: 1 })} jam`;
 }
 
 export function formatOptionalCoverage(filled: number, scheduled: number): string {
-  if (scheduled <= 0) return 'Tidak tersedia';
+  if (scheduled <= 0) return '—';
   return `${((filled / scheduled) * 100).toLocaleString('id-ID', {
     minimumFractionDigits: 1,
     maximumFractionDigits: 1,
   })}%`;
 }
 
-function requireClient() {
-  if (!supabase) throw new Error('NETWORK_ERROR');
-  return supabase;
-}
 
 export async function getWorkforceAnalytics(
   startDate: string,
   endDate: string,
   departmentId?: string | null,
 ): Promise<WorkforceAnalyticsResponse> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.rpc('get_workforce_analytics', {
     p_start_date: startDate,
     p_end_date: endDate,
     p_department_id: departmentId || null,
   });
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return data as WorkforceAnalyticsResponse;
 }
 
@@ -132,11 +128,11 @@ export async function getMyWorkforceSummary(
   startDate: string,
   endDate: string,
 ): Promise<MyWorkforceSummary> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.rpc('get_my_workforce_summary', {
     p_start_date: startDate,
     p_end_date: endDate,
   });
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return data as MyWorkforceSummary;
 }

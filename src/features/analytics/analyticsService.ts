@@ -1,5 +1,5 @@
-import { mapServerError } from '@/lib/errors';
-import { supabase } from '@/lib/supabase';
+import { mapFriendlyError } from '@/lib/friendlyErrors';
+import { requireSupabaseClient } from '@/lib/supabase';
 
 export interface AnalyticsFreshness {
   last_refreshed_at: string | null;
@@ -183,21 +183,17 @@ export interface ReportExportLog {
   created_at: string;
 }
 
-function requireClient() {
-  if (!supabase) throw new Error('NETWORK_ERROR');
-  return supabase;
-}
 
 export async function refreshAttendanceFacts(
   startDate: string,
   endDate: string,
 ): Promise<{ run_id: string; rows_written: number; status: string; duration_ms?: number }> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.rpc('refresh_attendance_facts', {
     p_start_date: startDate,
     p_end_date: endDate,
   });
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return data as { run_id: string; rows_written: number; status: string; duration_ms?: number };
 }
 
@@ -215,14 +211,14 @@ export async function refreshAttendanceFactsV2(options: {
   range_start: string;
   range_end: string;
 }> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.rpc('refresh_attendance_facts_v2', {
     p_start_date: options.startDate || null,
     p_end_date: options.endDate || null,
     p_mode: options.mode,
     p_retry_of_run_id: options.retryOfRunId || null,
   });
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return data as {
     run_id: string;
     rows_written: number;
@@ -239,13 +235,13 @@ export async function getHrAnalytics(
   endDate: string,
   departmentId?: string | null,
 ): Promise<HrAnalyticsResponse> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.rpc('get_hr_analytics', {
     p_start_date: startDate,
     p_end_date: endDate,
     p_department_id: departmentId || null,
   });
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return data as HrAnalyticsResponse;
 }
 
@@ -255,14 +251,14 @@ export async function getHrReport(
   endDate?: string | null,
   departmentId?: string | null,
 ): Promise<Record<string, unknown>[]> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.rpc('get_hr_report', {
     p_report_type: reportType,
     p_start_date: startDate || null,
     p_end_date: endDate || null,
     p_department_id: departmentId || null,
   });
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return (data ?? []) as Record<string, unknown>[];
 }
 
@@ -274,7 +270,7 @@ export async function logReportExport(input: {
   status?: 'success' | 'failed';
   errorMessage?: string | null;
 }): Promise<ReportExportLog> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.rpc('log_report_export', {
     p_report_type: input.reportType,
     p_export_format: input.exportFormat,
@@ -283,29 +279,29 @@ export async function logReportExport(input: {
     p_status: input.status ?? 'success',
     p_error_message: input.errorMessage ?? null,
   });
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return data as ReportExportLog;
 }
 
 export async function listReportExportLogs(): Promise<ReportExportLog[]> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client
     .from('report_export_logs')
     .select('*')
     .order('created_at', { ascending: false })
     .limit(30);
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return (data ?? []) as ReportExportLog[];
 }
 
 export async function listEtlRuns(): Promise<EtlRun[]> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client
     .from('etl_runs')
     .select('*')
     .order('started_at', { ascending: false })
     .limit(30);
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return (data ?? []) as EtlRun[];
 }
 
@@ -322,11 +318,11 @@ export interface GroupWorkforceHeadcountRow {
 export async function getGroupWorkforceHeadcount(
   asOfDate?: string | null,
 ): Promise<GroupWorkforceHeadcountRow[]> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.rpc('get_group_workforce_headcount', {
     p_as_of_date: asOfDate || null,
   });
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return (data ?? []) as GroupWorkforceHeadcountRow[];
 }
 
@@ -346,11 +342,11 @@ export async function importEmployeeRows(
   rows_rejected: number;
   rejections: { row: number; employee_code: string; reason: string }[];
 }> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.rpc('import_employee_rows', {
     p_rows: rows,
   });
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return data as {
     run_id: string;
     rows_read: number;

@@ -23,7 +23,7 @@ const mockFrom = vi.fn();
 const mockUpload = vi.fn();
 let mockRole: 'admin' | 'employee' = 'employee';
 
-vi.mock('@/lib/supabase', () => ({
+vi.mock('@/lib/supabase', () => { const mocked = {
   isSupabaseConfigured: true,
   supabase: {
     rpc: (...args: unknown[]) => mockRpc(...args),
@@ -43,7 +43,7 @@ vi.mock('@/lib/supabase', () => ({
       }),
     },
   },
-}));
+}; return { ...mocked, requireSupabaseClient: () => mocked.supabase }; });
 
 vi.mock('@/features/auth/useAuth', () => ({
   useAuth: () => ({

@@ -1,14 +1,10 @@
-import { mapServerError } from '@/lib/errors';
-import { supabase } from '@/lib/supabase';
+import { mapFriendlyError } from '@/lib/friendlyErrors';
+import { requireSupabaseClient } from '@/lib/supabase';
 import type { AccrualMethod, EmploymentType, LeavePolicy, RoundingMode } from '@/types/domain';
 
-function requireClient() {
-  if (!supabase) throw new Error('NETWORK_ERROR');
-  return supabase;
-}
 
 export async function listLeavePolicies(): Promise<LeavePolicy[]> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client
     .from('leave_policies')
     .select(
@@ -17,7 +13,7 @@ export async function listLeavePolicies(): Promise<LeavePolicy[]> {
     .order('policy_code', { ascending: true })
     .order('version', { ascending: false });
 
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return (data ?? []) as unknown as LeavePolicy[];
 }
 
@@ -43,7 +39,7 @@ export async function upsertLeavePolicy(input: {
     department_id: string | null;
   }>;
 }): Promise<LeavePolicy> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.rpc('admin_upsert_leave_policy', {
     p_id: input.id ?? null,
     p_policy_code: input.policy_code,
@@ -66,6 +62,6 @@ export async function upsertLeavePolicy(input: {
     p_eligibilities: input.eligibilities,
   });
 
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return data as LeavePolicy;
 }

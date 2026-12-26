@@ -28,7 +28,7 @@ let mockPermissions: MyPermissionsResponse | null = {
   delegated_grants: [],
 };
 
-vi.mock('@/lib/supabase', () => ({
+vi.mock('@/lib/supabase', () => { const mocked = {
   isSupabaseConfigured: true,
   supabase: {
     rpc: (...args: unknown[]) => mockRpc(...args),
@@ -40,7 +40,7 @@ vi.mock('@/lib/supabase', () => ({
       }),
     },
   },
-}));
+}; return { ...mocked, requireSupabaseClient: () => mocked.supabase }; });
 
 vi.mock('@/features/auth/useAuth', () => ({
   useAuth: () => ({
@@ -368,16 +368,16 @@ describe('G13C Advanced RBAC & Scope-Based Delegation', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText('Kontrol Akses & Delegasi RBAC (G13C)')).toBeInTheDocument();
+      expect(screen.getByText('Hak Akses & Delegasi')).toBeInTheDocument();
     });
 
-    expect(screen.getByText('Mode Transisi: Legacy Admin Fallback')).toBeInTheDocument();
+    expect(screen.getByText('Mode Transisi: Admin Perusahaan')).toBeInTheDocument();
     expect(screen.getByText('24')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Role & Matriks' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Role & Matriks' }));
     expect(screen.getByText('Super Admin')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Delegasi' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Delegasi' }));
     expect(screen.getByText(/Pelaksana harian/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Cabut' }));
 
@@ -389,7 +389,7 @@ describe('G13C Advanced RBAC & Scope-Based Delegation', () => {
       expect(mockRefreshPermissions).toHaveBeenCalled();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Audit Log RBAC' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Audit Log RBAC' }));
     expect(screen.getByText('Log Audit RBAC (Append-Only)')).toBeInTheDocument();
     expect(screen.getAllByText('role_assigned').length).toBeGreaterThanOrEqual(2);
   });

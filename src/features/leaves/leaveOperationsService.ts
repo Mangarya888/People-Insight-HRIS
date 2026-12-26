@@ -1,11 +1,7 @@
-import { mapServerError } from '@/lib/errors';
-import { supabase } from '@/lib/supabase';
+import { mapFriendlyError } from '@/lib/friendlyErrors';
+import { requireSupabaseClient } from '@/lib/supabase';
 import type { LeaveBalanceLedgerEntry, LeaveRequest } from '@/types/domain';
 
-function requireClient() {
-  if (!supabase) throw new Error('NETWORK_ERROR');
-  return supabase;
-}
 
 export interface AccrualRunResult {
   processed: number;
@@ -28,13 +24,13 @@ export async function runLeaveAccrual(input: {
   periodMonth: string; // YYYY-MM-01
   policyId?: string | null;
 }): Promise<AccrualRunResult> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.rpc('admin_run_leave_accrual', {
     p_period_month: input.periodMonth,
     p_policy_id: input.policyId ?? null,
   });
 
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return data as AccrualRunResult;
 }
 
@@ -43,24 +39,24 @@ export async function runLeaveCarryForward(input: {
   toYear: number;
   leaveTypeId?: string | null;
 }): Promise<CarryForwardRunResult> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.rpc('admin_run_leave_carry_forward', {
     p_from_year: input.fromYear,
     p_to_year: input.toYear,
     p_leave_type_id: input.leaveTypeId ?? null,
   });
 
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return data as CarryForwardRunResult;
 }
 
 export async function expireLeaveBalances(asOfDate?: string | null): Promise<ExpiryRunResult> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.rpc('admin_expire_leave_balances', {
     p_as_of_date: asOfDate || null,
   });
 
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return data as ExpiryRunResult;
 }
 
@@ -74,7 +70,7 @@ export async function adjustLeaveBalance(input: {
   expires_at?: string | null;
   idempotency_key?: string | null;
 }): Promise<LeaveBalanceLedgerEntry> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.rpc('admin_adjust_leave_balance', {
     p_employee_id: input.employee_id,
     p_leave_type_id: input.leave_type_id,
@@ -86,7 +82,7 @@ export async function adjustLeaveBalance(input: {
     p_idempotency_key: input.idempotency_key ?? null,
   });
 
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return data as LeaveBalanceLedgerEntry;
 }
 
@@ -96,7 +92,7 @@ export async function reverseLeaveDeduction(input: {
   note: string;
   idempotency_key?: string | null;
 }): Promise<LeaveBalanceLedgerEntry> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.rpc('admin_reverse_leave_deduction', {
     p_original_debit_ledger_id: input.original_debit_ledger_id,
     p_reverse_days: input.reverse_days,
@@ -104,7 +100,7 @@ export async function reverseLeaveDeduction(input: {
     p_idempotency_key: input.idempotency_key ?? null,
   });
 
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return data as LeaveBalanceLedgerEntry;
 }
 
@@ -112,13 +108,13 @@ export async function attachLeavePolicySnapshot(input: {
   leave_id: string;
   employee_leave_policy_id: string;
 }): Promise<LeaveRequest> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.rpc('admin_attach_leave_policy_snapshot', {
     p_leave_id: input.leave_id,
     p_employee_leave_policy_id: input.employee_leave_policy_id,
   });
 
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return data as LeaveRequest;
 }
 
@@ -126,12 +122,12 @@ export async function listEmployeeLeaveLedger(input: {
   employeeId?: string | null;
   leaveTypeId?: string | null;
 }): Promise<LeaveBalanceLedgerEntry[]> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.rpc('get_employee_leave_ledger', {
     p_employee_id: input.employeeId ?? null,
     p_leave_type_id: input.leaveTypeId ?? null,
   });
 
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return (data ?? []) as LeaveBalanceLedgerEntry[];
 }

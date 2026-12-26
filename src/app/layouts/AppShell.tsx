@@ -255,6 +255,24 @@ interface AppShellProps {
   children: React.ReactNode;
 }
 
+function formatDisplayRoleLabel(
+  roleName: string | null | undefined,
+  effectiveRole: UserRole,
+): string {
+  const raw = roleName?.trim();
+  if (!raw) {
+    return effectiveRole === 'admin' ? 'HR Admin' : 'Karyawan';
+  }
+  if (/company admin/i.test(raw) && /legacy|fallback/i.test(raw)) {
+    return 'Admin Perusahaan';
+  }
+  if (/super admin/i.test(raw) && /legacy|fallback/i.test(raw)) {
+    return 'Super Admin';
+  }
+  const cleaned = raw.replace(/\s*\([^)]*(legacy|fallback)[^)]*\)\s*/gi, '').trim();
+  return cleaned || (effectiveRole === 'admin' ? 'Admin Perusahaan' : 'Karyawan');
+}
+
 export function AppShell({ role, pageTitle, children }: AppShellProps) {
   const location = useLocation();
   const navigate = useNavigate();
@@ -292,9 +310,7 @@ export function AppShell({ role, pageTitle, children }: AppShellProps) {
   }, [activeCompanyId]);
 
   const primaryRbacRole = permissions?.roles.find((r) => r.role_code !== 'employee_self');
-  const roleLabel =
-    primaryRbacRole?.role_name ??
-    (effectiveRole === 'admin' ? 'HR Admin' : 'Karyawan');
+  const roleLabel = formatDisplayRoleLabel(primaryRbacRole?.role_name, effectiveRole);
 
   const hasOperationalNav = hasOperationalConsoleAccess(
     permissions,

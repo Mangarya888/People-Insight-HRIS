@@ -1,12 +1,12 @@
 import type { StatusTone } from '@/components/common/StatusChip';
 import { validateDocumentFile } from '@/features/ess/essSchemas';
-import { mapServerError } from '@/lib/errors';
+import { mapFriendlyError } from '@/lib/friendlyErrors';
 import {
   attachPaginationMeta,
   resolvePageRange,
   type AdminListPaginationOptions,
 } from '@/lib/pagination';
-import { supabase } from '@/lib/supabase';
+import { requireSupabaseClient } from '@/lib/supabase';
 import type {
   ApprovalStage,
   LeaveApprovalLog,
@@ -19,10 +19,6 @@ import type {
 
 const EVIDENCE_BUCKET = 'leave-evidence';
 
-function requireClient() {
-  if (!supabase) throw new Error('NETWORK_ERROR');
-  return supabase;
-}
 
 function extForMime(mime: string): string {
   if (mime === 'image/jpeg') return 'jpg';
@@ -67,11 +63,11 @@ export function getLeaveWorkingDays(startDate: string, endDate: string): number 
 }
 
 export async function getMyLeaveBalances(asOfDate?: string | null): Promise<LeaveBalanceSummary[]> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.rpc('get_my_leave_balances', {
     p_as_of_date: asOfDate || null,
   });
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return (data ?? []) as LeaveBalanceSummary[];
 }
 
@@ -80,14 +76,14 @@ export async function listMyLeaves(
 ): Promise<LeaveRequest[]> {
   const normalizedId = typeof employeeId === 'string' ? employeeId.trim() : '';
   if (!normalizedId) return [];
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client
     .from('leave_requests')
     .select('*')
     .eq('employee_id', normalizedId)
     .order('created_at', { ascending: false });
 
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return (data ?? []) as LeaveRequest[];
 }
 
@@ -99,7 +95,7 @@ export interface LeaveAdminListOptions extends AdminListPaginationOptions {
 export async function listAdminLeaves(
   options?: LeaveAdminListOptions,
 ): Promise<LeaveRequest[]> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { page, pageSize, from, to } = resolvePageRange(options);
   let query = client
     .from('leave_requests')
@@ -119,7 +115,7 @@ export async function listAdminLeaves(
     .order('created_at', { ascending: false })
     .range(from, to);
 
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   const rows = (data ?? []) as unknown as LeaveRequest[];
   return attachPaginationMeta(rows, { count, page, pageSize, to });
 }
@@ -128,7 +124,7 @@ async function uploadLeaveEvidence(file: File): Promise<string> {
   const fileErr = validateDocumentFile(file);
   if (fileErr) throw new Error(fileErr);
 
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data: userData } = await client.auth.getUser();
   const uid = userData.user?.id;
   if (!uid) throw new Error('AUTH_REQUIRED');
@@ -141,7 +137,7 @@ async function uploadLeaveEvidence(file: File): Promise<string> {
       upsert: false,
     });
 
-  if (uploadErr) throw new Error(mapServerError(uploadErr));
+  if (uploadErr) throw new Error(mapFriendlyError(uploadErr));
   return path;
 }
 
@@ -152,7 +148,7 @@ export async function createLeaveRequest(input: {
   reason: string;
   evidenceFile?: File | null;
 }): Promise<LeaveRequest> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   let evidencePath: string | null = null;
 
   if (input.evidenceFile) {
@@ -171,7 +167,7 @@ export async function createLeaveRequest(input: {
     if (evidencePath) {
       await client.storage.from(EVIDENCE_BUCKET).remove([evidencePath]);
     }
-    throw new Error(mapServerError(rpcErr));
+    throw new Error(mapFriendlyError(rpcErr));
   }
 
   return data as LeaveRequest;
@@ -186,7 +182,7 @@ export async function resubmitLeaveRequest(input: {
   existingEvidencePath?: string | null;
   newEvidenceFile?: File | null;
 }): Promise<LeaveRequest> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   let uploadedPath: string | null = null;
   let finalPath = input.existingEvidencePath ?? null;
 
@@ -208,19 +204,19 @@ export async function resubmitLeaveRequest(input: {
     if (uploadedPath) {
       await client.storage.from(EVIDENCE_BUCKET).remove([uploadedPath]);
     }
-    throw new Error(mapServerError(rpcErr));
+    throw new Error(mapFriendlyError(rpcErr));
   }
 
   return data as LeaveRequest;
 }
 
 export async function cancelLeaveRequest(leaveId: string): Promise<LeaveRequest> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.rpc('cancel_leave_request', {
     p_leave_id: leaveId,
   });
 
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return data as LeaveRequest;
 }
 
@@ -229,14 +225,14 @@ export async function managerReviewLeaveRequest(input: {
   decision: 'approved' | 'rejected' | 'returned';
   note?: string;
 }): Promise<LeaveRequest> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.rpc('manager_review_leave_request', {
     p_leave_id: input.leaveId,
     p_decision: input.decision,
     p_note: input.note?.trim() || null,
   });
 
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return data as LeaveRequest;
 }
 
@@ -245,14 +241,14 @@ export async function reviewLeaveRequest(input: {
   decision: 'approved' | 'rejected';
   note?: string;
 }): Promise<LeaveRequest> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.rpc('review_leave_request', {
     p_leave_id: input.leaveId,
     p_decision: input.decision,
     p_note: input.note?.trim() || null,
   });
 
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return data as LeaveRequest;
 }
 
@@ -260,34 +256,34 @@ export async function adminEscalateLeaveToHr(input: {
   leaveId: string;
   note?: string;
 }): Promise<LeaveRequest> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.rpc('admin_escalate_leave_to_hr', {
     p_leave_id: input.leaveId,
     p_note: input.note?.trim() || null,
   });
 
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return data as LeaveRequest;
 }
 
 export async function getManagerLeaveRequests(): Promise<ManagerLeaveRequest[]> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.rpc('get_manager_leave_requests');
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return (data ?? []) as ManagerLeaveRequest[];
 }
 
 export async function getLeaveApprovalLogs(leaveId: string): Promise<LeaveApprovalLog[]> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.rpc('get_leave_approval_logs', {
     p_leave_id: leaveId,
   });
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return (data ?? []) as LeaveApprovalLog[];
 }
 
 export async function createLeaveEvidenceSignedUrl(path: string): Promise<string> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.storage
     .from(EVIDENCE_BUCKET)
     .createSignedUrl(path, 60);

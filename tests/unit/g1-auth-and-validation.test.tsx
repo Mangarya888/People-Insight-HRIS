@@ -8,7 +8,7 @@ import {
   departmentSchema,
   employeeSchema,
 } from '@/features/employees/employeeSchemas';
-import { mapServerError } from '@/lib/errors';
+import { mapFriendlyError } from '@/lib/friendlyErrors';
 
 describe('Gate G1 Auth Guards & Validation', () => {
   it('renders /login without public signup or prototype bypass', async () => {
@@ -73,10 +73,10 @@ describe('Gate G1 Auth Guards & Validation', () => {
   });
 
   it('maps server error codes cleanly without exposing SQL', () => {
-    expect(mapServerError(new Error('FORBIDDEN'))).toContain('tidak memiliki akses');
-    expect(mapServerError(new Error('ACCOUNT_INACTIVE'))).toContain('tidak aktif');
+    expect(mapFriendlyError(new Error('FORBIDDEN'))).toContain('tidak memiliki akses');
+    expect(mapFriendlyError(new Error('ACCOUNT_INACTIVE'))).toContain('tidak aktif');
     expect(
-      mapServerError(new Error('VALIDATION_FAILED: Kode karyawan sudah digunakan.')),
+      mapFriendlyError(new Error('VALIDATION_FAILED: Kode karyawan sudah digunakan.')),
     ).toBe('Kode karyawan sudah digunakan.');
   });
 });

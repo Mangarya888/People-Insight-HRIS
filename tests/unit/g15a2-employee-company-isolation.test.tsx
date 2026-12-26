@@ -96,13 +96,13 @@ const { mockFrom, mockRpc } = vi.hoisted(() => {
   return { mockFrom: fromFn, mockRpc: rpcFn };
 });
 
-vi.mock('@/lib/supabase', () => ({
+vi.mock('@/lib/supabase', () => { const mocked = {
   isSupabaseConfigured: true,
   supabase: {
     from: (...args: unknown[]) => mockFrom(...args),
     rpc: (...args: unknown[]) => mockRpc(...args),
   },
-}));
+}; return { ...mocked, requireSupabaseClient: () => mocked.supabase }; });
 
 function setupMockSupabase() {
   rlsState.eqCalls = [];

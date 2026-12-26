@@ -2,6 +2,7 @@ import * as React from 'react';
 import { Download, RefreshCw } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { PageHeader } from '@/components/common/PageHeader';
+import { PageTabs } from '@/components/common/PageTabs';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { AttendanceAnalytics } from '@/features/analytics/AttendanceAnalytics';
@@ -97,8 +98,8 @@ export function AdminWorkforceAnalyticsPage() {
       Alpa: d.absent_days,
       'Shift Terjadwal': d.scheduled_shifts,
       'Shift Terisi': d.filled_shifts,
-      'Jam Terjadwal': d.scheduled_hours ?? 'Tidak tersedia',
-      'Jam Aktual': d.actual_hours ?? 'Tidak tersedia',
+      'Jam Terjadwal': d.scheduled_hours ?? '—',
+      'Jam Aktual': d.actual_hours ?? '—',
       'Lembur Disetujui (Jam)': d.overtime_hours,
       [`Biaya Lembur (${cur})`]: d.overtime_cost,
     }));
@@ -110,8 +111,8 @@ export function AdminWorkforceAnalyticsPage() {
     <AppShell role="admin" pageTitle="Analitik Tenaga Kerja">
       <div className="space-y-6">
         <PageHeader
-          title="Analitik Tenaga Kerja (G8)"
-          description={`Konsolidasi kehadiran, cakupan shift, lembur disetujui, dan koreksi absensi (${formatDateID(startDate)} – ${formatDateID(endDate)}, WITA).`}
+          title="Analitik Tenaga Kerja"
+          description={`Konsolidasi kehadiran, cakupan shift, lembur disetujui, dan koreksi absensi (${formatDateID(startDate)} – ${formatDateID(endDate)}).`}
           action={
             <div className="flex flex-wrap items-center gap-2">
               <Button
@@ -211,30 +212,18 @@ export function AdminWorkforceAnalyticsPage() {
           <div className="space-y-6">
             <WorkforceKpiCards summary={data.summary} currency={data.currency ?? activeCurrency} />
 
-            <div className="flex flex-wrap gap-2 border-b border-border pb-3">
-              {(
-                [
-                  { id: 'all', label: 'Semua ringkasan' },
-                  { id: 'attendance', label: 'Kehadiran' },
-                  { id: 'overtime', label: 'Lembur' },
-                  { id: 'coverage', label: 'Cakupan shift & jam' },
-                  { id: 'corrections', label: 'Koreksi absensi' },
-                ] as { id: WorkforceSectionTab; label: string }[]
-              ).map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setActiveTab(tab.id)}
-                  className={
-                    activeTab === tab.id
-                      ? 'rounded-[8px] bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground'
-                      : 'rounded-[8px] border border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground'
-                  }
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
+            <PageTabs
+              value={activeTab}
+              onChange={setActiveTab}
+              ariaLabel="Tab analitik tenaga kerja"
+              items={[
+                { id: 'all', label: 'Semua ringkasan' },
+                { id: 'attendance', label: 'Kehadiran' },
+                { id: 'overtime', label: 'Lembur' },
+                { id: 'coverage', label: 'Cakupan shift & jam' },
+                { id: 'corrections', label: 'Koreksi absensi' },
+              ]}
+            />
 
             {(activeTab === 'all' || activeTab === 'attendance') && (
               <section aria-label="Analitik Kehadiran" className="space-y-3">

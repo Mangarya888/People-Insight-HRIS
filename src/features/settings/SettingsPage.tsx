@@ -193,14 +193,17 @@ export function SettingsPage({ role }: SettingsPageProps) {
     setSuccessMsg('Kata sandi berhasil diperbarui.');
   };
 
+  const pageHeading = role === 'admin' ? 'Pengaturan Kantor' : 'Pengaturan';
+
   return (
-    <AppShell role={role} pageTitle="Pengaturan">
-      <div className="space-y-6 max-w-2xl">
+    <AppShell role={role} pageTitle={pageHeading}>
+      <div className={role === 'admin' ? 'space-y-6' : 'space-y-6 max-w-2xl'}>
         <PageHeader
-          title="Pengaturan"
-          description="Kelola konfigurasi sistem dan keamanan akun Anda."
+          title={pageHeading}
+          description="Kelola konfigurasi lokasi kantor, jam kerja, dan keamanan akun Anda."
         />
 
+        <div className={role === 'admin' ? 'grid grid-cols-1 gap-6 lg:grid-cols-2 items-start' : 'space-y-6'}>
         {role === 'admin' ? (
           <section className="rounded-[10px] border border-border bg-card p-5 space-y-4">
             <div>
@@ -291,7 +294,7 @@ export function SettingsPage({ role }: SettingsPageProps) {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 items-end">
                   <div className="space-y-1">
                     <label htmlFor="office-radius" className="text-xs font-medium text-foreground">
                       Radius (50–500 m) *
@@ -321,8 +324,9 @@ export function SettingsPage({ role }: SettingsPageProps) {
                   />
                 </div>
                 <p className="text-[11px] text-muted-foreground">
-                  Format 24 jam (<code>00:00</code>–<code>23:59</code>). Sesuai PRD MVP (tanpa shift
-                  lintas malam), jam pulang harus pada hari yang sama setelah jam masuk.
+                  Format 24 jam (<code>00:00</code>–<code>23:59</code>). Untuk jadwal kantor reguler,
+                  jam pulang harus pada hari yang sama setelah jam masuk (gunakan menu Shift &amp;
+                  Jadwal untuk shift lintas malam).
                 </p>
 
                 <div className="space-y-1 max-w-xs">
@@ -347,6 +351,7 @@ export function SettingsPage({ role }: SettingsPageProps) {
           </section>
         ) : null}
 
+        <div className="space-y-6">
         <section className="rounded-[10px] border border-border bg-card p-5 space-y-4">
           <div>
             <h2 className="text-base font-semibold text-foreground">Ubah kata sandi</h2>
@@ -421,6 +426,8 @@ export function SettingsPage({ role }: SettingsPageProps) {
             belakang. Lokasi dan kamera browser bukan bukti anti-fraud atau verifikasi biometrik.
           </p>
         </section>
+        </div>
+        </div>
       </div>
     </AppShell>
   );

@@ -35,7 +35,7 @@ vi.mock('@/lib/csv', async () => {
   };
 });
 
-vi.mock('@/lib/supabase', () => ({
+vi.mock('@/lib/supabase', () => { const mocked = {
   isSupabaseConfigured: true,
   supabase: {
     rpc: (...args: unknown[]) => mockRpc(...args),
@@ -48,7 +48,7 @@ vi.mock('@/lib/supabase', () => ({
       }),
     },
   },
-}));
+}; return { ...mocked, requireSupabaseClient: () => mocked.supabase }; });
 
 vi.mock('@/features/auth/useAuth', () => ({
   useAuth: () => ({
@@ -215,10 +215,10 @@ describe('G8 Workforce Analytics', () => {
     expect(mySummary.present_days).toBe(10);
   });
 
-  it('displays unavailable scheduled hours and zero scheduled shifts as Tidak tersedia instead of fabricating 0%', () => {
-    expect(formatOptionalHours(null)).toBe('Tidak tersedia');
+  it('displays unavailable scheduled hours and zero scheduled shifts as em-dash instead of fabricating 0%', () => {
+    expect(formatOptionalHours(null)).toBe('—');
     expect(formatOptionalHours(12.5)).toBe('12,5 jam');
-    expect(formatOptionalCoverage(0, 0)).toBe('Tidak tersedia');
+    expect(formatOptionalCoverage(0, 0)).toBe('—');
     expect(formatOptionalCoverage(15, 18)).toBe('83,3%');
   });
 
@@ -236,7 +236,9 @@ describe('G8 Workforce Analytics', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText('Analitik Tenaga Kerja (G8)')).toBeInTheDocument();
+      expect(
+        screen.getByRole('heading', { level: 1, name: 'Analitik Tenaga Kerja' }),
+      ).toBeInTheDocument();
     });
 
     expect(screen.getAllByText('85,0%').length).toBeGreaterThanOrEqual(1);
@@ -257,7 +259,7 @@ describe('G8 Workforce Analytics', () => {
     expect(filename).toMatch(/^workforce-analytics-/);
     // CSV injection prevention prefixes '=' with single quote
     expect(csvContent).toContain("'=SUM(1+1) Ops");
-    expect(csvContent).toContain('Tidak tersedia');
+    expect(csvContent).toContain('—');
   });
 
   it('renders unavailable historical schedules cleanly when scheduled_shifts = 0 and scheduled_hours = null', async () => {
@@ -281,7 +283,7 @@ describe('G8 Workforce Analytics', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getAllByText('Tidak tersedia').length).toBeGreaterThanOrEqual(3);
+      expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(3);
     });
     expect(screen.getByText('Belum ada jadwal shift pada periode ini')).toBeInTheDocument();
   });

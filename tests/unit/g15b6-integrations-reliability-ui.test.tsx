@@ -5,7 +5,7 @@ import { FreshnessBanner } from '@/components/common/FreshnessBanner';
 import { AuthContext, type AuthState } from '@/features/auth/useAuth';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { AdminIntegrationsPage } from '@/features/integrations/AdminIntegrationsPage';
-import { mapServerError } from '@/lib/errors';
+import { mapFriendlyError } from '@/lib/friendlyErrors';
 import type {
   CompanySummary,
   IntegrationApiKey,
@@ -162,10 +162,10 @@ describe('G15-B.6 Enterprise Integration & Reliability UI + P3 Polish Closure', 
   });
 
   it('maps 0034 PostgreSQL integration error codes safely', () => {
-    expect(mapServerError(new Error('SSRF_BLOCKED: metadata'))).toMatch(/SSRF protection/i);
-    expect(mapServerError(new Error('INVALID_WEBHOOK_URL: bad'))).toMatch(/https:\/\//i);
-    expect(mapServerError(new Error('INVALID_REPLAY_REASON: short'))).toMatch(/minimal 5 karakter/i);
-    expect(mapServerError(new Error('DELIVERY_LOG_IMMUTABLE'))).toMatch(/append-only/i);
+    expect(mapFriendlyError(new Error('SSRF_BLOCKED: metadata'))).toMatch(/SSRF protection/i);
+    expect(mapFriendlyError(new Error('INVALID_WEBHOOK_URL: bad'))).toMatch(/https:\/\//i);
+    expect(mapFriendlyError(new Error('INVALID_REPLAY_REASON: short'))).toMatch(/minimal 5 karakter/i);
+    expect(mapFriendlyError(new Error('DELIVERY_LOG_IMMUTABLE'))).toMatch(/append-only/i);
   });
 
   it('renders AdminIntegrationsPage with reliability audit, DLQ replay drawer, webhook SSRF feedback, and one-time synthetic API key reveal & revoke', async () => {

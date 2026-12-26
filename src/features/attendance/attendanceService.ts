@@ -1,24 +1,20 @@
-import { mapServerError } from '@/lib/errors';
+import { mapFriendlyError } from '@/lib/friendlyErrors';
 import { getTodayWitaISO } from '@/lib/geo';
-import { supabase } from '@/lib/supabase';
+import { requireSupabaseClient } from '@/lib/supabase';
 import type { AttendanceRecord, LeaveRequest, OfficeLocation } from '@/types/domain';
 
 const PHOTO_BUCKET = 'attendance-photos';
 
-function requireClient() {
-  if (!supabase) throw new Error('NETWORK_ERROR');
-  return supabase;
-}
 
 export async function getActiveOffice(): Promise<OfficeLocation | null> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client
     .from('office_locations')
     .select('*')
     .eq('is_active', true)
     .maybeSingle();
 
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return (data as OfficeLocation | null) ?? null;
 }
 
@@ -31,7 +27,7 @@ export async function adminSetOffice(input: {
   work_end: string;
   late_grace_minutes: number;
 }): Promise<OfficeLocation> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.rpc('admin_set_office', {
     p_name: input.name,
     p_latitude: input.latitude,
@@ -42,7 +38,7 @@ export async function adminSetOffice(input: {
     p_late_grace_minutes: input.late_grace_minutes,
   });
 
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return data as OfficeLocation;
 }
 
@@ -51,7 +47,7 @@ export async function getMyTodayApprovedLeave(
 ): Promise<LeaveRequest | null> {
   const normalizedId = typeof employeeId === 'string' ? employeeId.trim() : '';
   if (!normalizedId) return null;
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const today = getTodayWitaISO();
   const { data, error } = await client
     .from('leave_requests')
@@ -63,7 +59,7 @@ export async function getMyTodayApprovedLeave(
     .limit(1)
     .maybeSingle();
 
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return (data as LeaveRequest | null) ?? null;
 }
 
@@ -72,7 +68,7 @@ export async function getMyTodayAttendance(
 ): Promise<AttendanceRecord | null> {
   const normalizedId = typeof employeeId === 'string' ? employeeId.trim() : '';
   if (!normalizedId) return null;
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const today = getTodayWitaISO();
   const prevDate = new Date(Date.parse(`${today}T00:00:00Z`) - 86_400_000)
     .toISOString()
@@ -89,7 +85,7 @@ export async function getMyTodayAttendance(
     .limit(1)
     .maybeSingle();
 
-  if (openErr) throw new Error(mapServerError(openErr));
+  if (openErr) throw new Error(mapFriendlyError(openErr));
   if (openData) return openData as AttendanceRecord;
 
   const { data, error } = await client
@@ -99,7 +95,7 @@ export async function getMyTodayAttendance(
     .eq('work_date', today)
     .maybeSingle();
 
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return (data as AttendanceRecord | null) ?? null;
 }
 
@@ -108,7 +104,7 @@ export async function listMyAttendances(
 ): Promise<AttendanceRecord[]> {
   const normalizedId = typeof employeeId === 'string' ? employeeId.trim() : '';
   if (!normalizedId) return [];
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client
     .from('attendances')
     .select('*')
@@ -116,12 +112,12 @@ export async function listMyAttendances(
     .order('work_date', { ascending: false })
     .limit(60);
 
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return (data ?? []) as AttendanceRecord[];
 }
 
 export async function listAdminAttendances(workDate?: string): Promise<AttendanceRecord[]> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   let query = client
     .from('attendances')
     .select(
@@ -137,7 +133,7 @@ export async function listAdminAttendances(workDate?: string): Promise<Attendanc
   }
 
   const { data, error } = await query;
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return (data ?? []) as unknown as AttendanceRecord[];
 }
 
@@ -148,7 +144,7 @@ export async function submitAttendance(input: {
   accuracy: number;
   photoBlob: Blob;
 }): Promise<AttendanceRecord> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data: userData } = await client.auth.getUser();
   const uid = userData.user?.id;
   if (!uid) throw new Error('AUTH_REQUIRED');
@@ -162,7 +158,7 @@ export async function submitAttendance(input: {
     });
 
   if (uploadError) {
-    throw new Error(mapServerError(uploadError));
+    throw new Error(mapFriendlyError(uploadError));
   }
 
   const rpcName = input.mode === 'check_in' ? 'record_check_in' : 'record_check_out';
@@ -175,14 +171,14 @@ export async function submitAttendance(input: {
 
   if (rpcError) {
     await client.storage.from(PHOTO_BUCKET).remove([path]);
-    throw new Error(mapServerError(rpcError));
+    throw new Error(mapFriendlyError(rpcError));
   }
 
   return data as AttendanceRecord;
 }
 
 export async function createAttendancePhotoSignedUrl(path: string): Promise<string> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.storage
     .from(PHOTO_BUCKET)
     .createSignedUrl(path, 60);

@@ -13,7 +13,7 @@ interface CorrectionAnalyticsProps {
 export function CorrectionAnalytics({ summary, patterns }: CorrectionAnalyticsProps) {
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <MetricCard label="Total koreksi" value={String(summary.total_corrections)} />
         <MetricCard label="Disetujui" value={String(summary.approved_corrections)} />
         <MetricCard label="Ditolak" value={String(summary.rejected_corrections)} />

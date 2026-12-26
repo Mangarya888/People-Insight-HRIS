@@ -15,7 +15,7 @@ export function WorkforceKpiCards({ summary, currency = 'IDR' }: WorkforceKpiCar
   const complianceRate =
     summary.scheduled_working_days > 0
       ? formatPercent(summary.present_count, summary.scheduled_working_days, 1)
-      : 'Tidak tersedia';
+      : '—';
 
   const shiftCoverage = formatOptionalCoverage(
     summary.filled_shifts,
@@ -29,7 +29,7 @@ export function WorkforceKpiCards({ summary, currency = 'IDR' }: WorkforceKpiCar
 
   const hoursUtilization = hasRatioHours
     ? formatPercent(summary.actual_hours as number, summary.scheduled_hours as number, 1)
-    : 'Tidak tersedia';
+    : '—';
 
   return (
     <div className="space-y-2">

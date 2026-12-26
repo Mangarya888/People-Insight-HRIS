@@ -232,10 +232,10 @@ export function AdminLeavesPage() {
   );
 
   return (
-    <AppShell role="admin" pageTitle="Pengajuan Izin">
+    <AppShell role="admin" pageTitle="Izin & Cuti">
       <div className="space-y-5">
         <PageHeader
-          title="Pengajuan izin"
+          title="Izin & Cuti"
           description="Kelola persetujuan akhir HR serta pantau tahap persetujuan atasan langsung."
           action={<RealtimeLiveBadge status={realtimeStatus} />}
         />

@@ -3,6 +3,7 @@ import { RefreshCw } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { MetricCard } from '@/components/common/MetricCard';
 import { PageHeader } from '@/components/common/PageHeader';
+import { PageTabs } from '@/components/common/PageTabs';
 import { StatusChip } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -89,15 +90,15 @@ export function AdminRbacPage() {
   });
 
   return (
-    <AppShell role="admin" pageTitle="Kontrol Akses">
+    <AppShell role="admin" pageTitle="Hak Akses">
       <div className="space-y-6">
         <PageHeader
-          title="Kontrol Akses & Delegasi RBAC (G13C)"
+          title="Hak Akses & Delegasi"
           description="Kelola role dinamis, katalog permission modular, penugasan scope organisasi, delegasi sementara, serta log audit keamanan."
           action={
             <div className="flex flex-wrap items-center gap-2">
               {canManage.isLegacyFallback && (
-                <StatusChip label="Mode Transisi: Legacy Admin Fallback" tone="info" />
+                <StatusChip label="Mode Transisi: Admin Perusahaan" tone="info" />
               )}
               <Button
                 type="button"
@@ -131,22 +132,12 @@ export function AdminRbacPage() {
           </div>
         )}
 
-        <div className="flex flex-wrap gap-2 border-b border-border pb-3">
-          {RBAC_TABS.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveTab(tab.id)}
-              className={
-                activeTab === tab.id
-                  ? 'rounded-[8px] bg-primary px-3 py-1.5 text-xs font-medium text-white'
-                  : 'rounded-[8px] border border-border bg-white px-3 py-1.5 text-xs font-medium text-[var(--muted-foreground)] hover:text-foreground'
-              }
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
+        <PageTabs
+          items={RBAC_TABS}
+          value={activeTab}
+          onChange={setActiveTab}
+          ariaLabel="Tab hak akses dan delegasi"
+        />
 
         {loading && !overview ? (
           <div className="rounded-[12px] border border-border bg-white p-8 text-center text-sm text-[var(--muted-foreground)]">

@@ -13,13 +13,13 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { Download, FileSpreadsheet, FileText } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { ChartCard } from '@/components/common/ChartCard';
+import { ExportDropdown } from '@/components/common/ExportDropdown';
 import { FreshnessBanner } from '@/components/common/FreshnessBanner';
 import { MetricCard } from '@/components/common/MetricCard';
 import { PageHeader } from '@/components/common/PageHeader';
-import { Button } from '@/components/ui/button';
+import { PageTabs } from '@/components/common/PageTabs';
 import { Input } from '@/components/ui/input';
 import {
   getHrAnalytics,
@@ -206,42 +206,17 @@ export function AdminAnalyticsPage() {
   }, [analytics?.late_by_department]);
 
   return (
-    <AppShell role="admin" pageTitle="Analitik SDM">
+    <AppShell role="admin" pageTitle="Analitik & Laporan">
       <div className="space-y-5">
         <PageHeader
-          title="People Analytics"
-          description={`KPI dan grafik diturunkan dari tabel fakta ETL (attendance_daily_facts), transaksi terverifikasi, dan snapshot payroll final (${activeCurrency}).`}
+          title="Analitik & Laporan"
+          description={`KPI dan grafik diturunkan dari ringkasan data kehadiran, transaksi terverifikasi, dan snapshot payroll final (${activeCurrency}).`}
           action={
             canExportReports ? (
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={exporting}
-                  onClick={() => void handleExportSummary('csv')}
-                >
-                  <Download className="h-4 w-4" aria-hidden="true" />
-                  Ekspor CSV
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={exporting}
-                  onClick={() => void handleExportSummary('xlsx')}
-                >
-                  <FileSpreadsheet className="h-4 w-4" aria-hidden="true" />
-                  Excel (.xlsx)
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={exporting}
-                  onClick={() => void handleExportSummary('pdf')}
-                >
-                  <FileText className="h-4 w-4" aria-hidden="true" />
-                  PDF
-                </Button>
-              </div>
+              <ExportDropdown
+                disabled={exporting}
+                onExport={(format) => void handleExportSummary(format)}
+              />
             ) : undefined
           }
         />
@@ -330,31 +305,17 @@ export function AdminAnalyticsPage() {
         ) : null}
 
         {/* Domain Tabs */}
-        <div className="flex flex-wrap gap-6 border-b border-border" role="tablist">
-          {(
-            [
-              { id: 'overview', label: 'Ringkasan & Absensi' },
-              { id: 'workforce', label: 'Karyawan & Organisasi' },
-              { id: 'leave_overtime', label: 'Cuti & Lembur' },
-              ...(payAna ? [{ id: 'payroll' as const, label: `Payroll Final (${activeCurrency})` }] : []),
-            ] as { id: AnalyticsTab; label: string }[]
-          ).map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              role="tab"
-              aria-selected={tab === t.id}
-              onClick={() => setTab(t.id)}
-              className={`border-b-2 pb-2.5 text-sm font-medium ${
-                tab === t.id
-                  ? 'border-primary text-foreground'
-                  : 'border-transparent text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
+        <PageTabs<AnalyticsTab>
+          value={tab}
+          onChange={setTab}
+          ariaLabel="Tab domain analitik"
+          items={[
+            { id: 'overview', label: 'Ringkasan & Absensi' },
+            { id: 'workforce', label: 'Karyawan & Organisasi' },
+            { id: 'leave_overtime', label: 'Cuti & Lembur' },
+            ...(payAna ? [{ id: 'payroll' as const, label: `Payroll Final (${activeCurrency})` }] : []),
+          ]}
+        />
 
         {loading || !kpis ? (
           <div
@@ -370,29 +331,29 @@ export function AdminAnalyticsPage() {
               className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
             >
               <MetricCard
-                label="Active headcount"
+                label="Karyawan Aktif"
                 value={String(kpis.active_headcount)}
                 helper={`Per ${formatDateID(endDate)} · Total ${empAna?.total_employees ?? kpis.active_headcount}`}
               />
               <MetricCard
-                label="Presence rate"
+                label="Tingkat Kehadiran"
                 value={formatPercent(kpis.present_days, kpis.expected_workdays)}
                 helper={`${kpis.present_days} / ${kpis.expected_workdays} hari kerja`}
               />
               <MetricCard
-                label="Late rate"
+                label="Tingkat Keterlambatan"
                 value={formatPercent(kpis.late_days, kpis.present_days)}
                 helper={`${kpis.late_days} / ${kpis.present_days} hadir`}
               />
               <MetricCard
-                label="Absent rate"
+                label="Tingkat Alpa"
                 value={formatPercent(kpis.absent_days, kpis.expected_workdays)}
                 helper={`${kpis.absent_days} / ${kpis.expected_workdays} hari kerja`}
               />
               <MetricCard
-                label="Leave days"
+                label="Hari Cuti"
                 value={String(kpis.leave_days)}
-                helper="Izin approved (hari kerja)"
+                helper="Izin disetujui (hari kerja)"
               />
               <MetricCard
                 label="Pulang awal"
@@ -400,7 +361,7 @@ export function AdminAnalyticsPage() {
                 helper="Check-out sebelum jam pulang"
               />
               <MetricCard
-                label="Incomplete"
+                label="Absensi Belum Lengkap"
                 value={String(kpis.incomplete_days)}
                 helper="Check-in tanpa pulang"
               />
@@ -414,15 +375,21 @@ export function AdminAnalyticsPage() {
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
               <ChartCard
                 className="lg:col-span-7"
-                title="Tren presence mingguan"
-                subtitle="Persentase hadir (%) terhadap expected workdays"
+                title="Tren kehadiran mingguan"
+                subtitle="Persentase hadir (%) terhadap target hari kerja"
+                isEmpty={
+                  weeklyChartData.length === 0 ||
+                  weeklyChartData.every((r) => r.hadirPct === 0)
+                }
+                emptyMessage="Belum ada data kehadiran mingguan pada rentang ini."
+                emptyDescription="Klik Perbarui analitik untuk menyinkronkan ringkasan kehadiran."
                 tableView={
                   <table className="w-full text-left text-sm">
                     <thead>
                       <tr className="border-b border-border text-xs text-muted-foreground">
                         <th className="py-2 font-medium">Minggu</th>
                         <th className="py-2 text-right font-medium">Hadir</th>
-                        <th className="py-2 text-right font-medium">Expected</th>
+                        <th className="py-2 text-right font-medium">Target</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -437,61 +404,95 @@ export function AdminAnalyticsPage() {
                   </table>
                 }
               >
-                {weeklyChartData.length === 0 ? (
-                  <p className="py-12 text-center text-sm text-muted-foreground">
-                    Belum ada fakta mingguan pada rentang ini. Klik Perbarui analitik.
-                  </p>
-                ) : (
-                  <div className="h-[260px] md:h-[300px] w-full">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <LineChart data={weeklyChartData} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
-                        <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
-                        <XAxis dataKey="minggu" tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} axisLine={{ stroke: 'var(--border)' }} tickLine={false} />
-                        <YAxis domain={[0, 100]} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} axisLine={false} tickLine={false} unit="%" />
-                        <Tooltip contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px', fontSize: '12px' }} />
-                        <Line type="monotone" dataKey="hadirPct" name="Presence (%)" stroke="var(--chart-1)" strokeWidth={2.5} dot={{ r: 4, fill: 'var(--chart-1)' }} />
-                      </LineChart>
-                    </ResponsiveContainer>
-                  </div>
-                )}
+                <div className="h-[260px] md:h-[300px] w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <LineChart data={weeklyChartData} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
+                      <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
+                      <XAxis dataKey="minggu" tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} axisLine={{ stroke: 'var(--border)' }} tickLine={false} />
+                      <YAxis domain={[0, 100]} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} axisLine={false} tickLine={false} unit="%" />
+                      <Tooltip contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px', fontSize: '12px' }} />
+                      <Line type="monotone" dataKey="hadirPct" name="Kehadiran (%)" stroke="var(--chart-1)" strokeWidth={2.5} dot={{ r: 4, fill: 'var(--chart-1)' }} />
+                    </LineChart>
+                  </ResponsiveContainer>
+                </div>
               </ChartCard>
 
               <ChartCard
                 className="lg:col-span-5"
                 title="Distribusi status hari kerja"
                 subtitle="Kategori eksklusif (Hadir, Izin, Alpa, Belum selesai)"
+                isEmpty={
+                  statusChartData.length === 0 ||
+                  statusChartData.every((entry) => entry.value === 0)
+                }
+                emptyMessage="Belum ada data distribusi status."
+                tableView={
+                  <table className="w-full text-left text-sm">
+                    <thead>
+                      <tr className="border-b border-border text-xs text-muted-foreground">
+                        <th className="py-2 font-medium">Status</th>
+                        <th className="py-2 text-right font-medium">Total Hari</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {statusChartData.map((entry) => (
+                        <tr key={entry.name} className="border-b border-border last:border-0">
+                          <td className="py-2">{entry.name}</td>
+                          <td className="py-2 text-right tabular-nums">{entry.value}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                }
               >
-                {statusChartData.length === 0 ? (
-                  <p className="py-12 text-center text-sm text-muted-foreground">
-                    Belum ada data distribusi status.
-                  </p>
-                ) : (
-                  <div className="h-[260px] w-full">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <PieChart>
-                        <Pie
-                          data={statusChartData}
-                          dataKey="value"
-                          nameKey="name"
-                          innerRadius={52}
-                          outerRadius={82}
-                          paddingAngle={2}
-                        >
-                          {statusChartData.map((entry) => (
-                            <Cell key={entry.name} fill={entry.color} />
-                          ))}
-                        </Pie>
-                        <Tooltip contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px', fontSize: '12px' }} />
-                      </PieChart>
-                    </ResponsiveContainer>
-                  </div>
-                )}
+                <div className="h-[260px] w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={statusChartData}
+                        dataKey="value"
+                        nameKey="name"
+                        innerRadius={52}
+                        outerRadius={82}
+                        paddingAngle={2}
+                      >
+                        {statusChartData.map((entry) => (
+                          <Cell key={entry.name} fill={entry.color} />
+                        ))}
+                      </Pie>
+                      <Tooltip contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px', fontSize: '12px' }} />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
               </ChartCard>
 
               <ChartCard
                 className="lg:col-span-4"
-                title="Headcount per departemen"
+                title="Karyawan aktif per departemen"
                 subtitle="Karyawan aktif pada tanggal acuan"
+                isEmpty={
+                  analytics.headcount_by_department.length === 0 ||
+                  analytics.headcount_by_department.every((d) => d.aktif === 0)
+                }
+                emptyMessage="Belum ada data karyawan aktif per departemen."
+                tableView={
+                  <table className="w-full text-left text-sm">
+                    <thead>
+                      <tr className="border-b border-border text-xs text-muted-foreground">
+                        <th className="py-2 font-medium">Departemen</th>
+                        <th className="py-2 text-right font-medium">Karyawan Aktif</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {analytics.headcount_by_department.map((row) => (
+                        <tr key={row.departemen} className="border-b border-border last:border-0">
+                          <td className="py-2">{row.departemen}</td>
+                          <td className="py-2 text-right tabular-nums">{row.aktif}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                }
               >
                 <div className="h-[240px] w-full">
                   <ResponsiveContainer width="100%" height="100%">
@@ -510,6 +511,31 @@ export function AdminAnalyticsPage() {
                 className="lg:col-span-4"
                 title="Keterlambatan per departemen"
                 subtitle="Jumlah kejadian terlambat"
+                isEmpty={
+                  analytics.late_by_department.length === 0 ||
+                  analytics.late_by_department.every((d) => d.telat === 0)
+                }
+                emptyMessage="Tidak ada keterlambatan tercatat pada periode ini."
+                tableView={
+                  <table className="w-full text-left text-sm">
+                    <thead>
+                      <tr className="border-b border-border text-xs text-muted-foreground">
+                        <th className="py-2 font-medium">Departemen</th>
+                        <th className="py-2 text-right font-medium">Terlambat</th>
+                        <th className="py-2 text-right font-medium">Hadir</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {analytics.late_by_department.map((row) => (
+                        <tr key={row.departemen} className="border-b border-border last:border-0">
+                          <td className="py-2">{row.departemen}</td>
+                          <td className="py-2 text-right tabular-nums">{row.telat}</td>
+                          <td className="py-2 text-right tabular-nums">{row.hadir}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                }
               >
                 <div className="h-[240px] w-full">
                   <ResponsiveContainer width="100%" height="100%">
@@ -526,34 +552,53 @@ export function AdminAnalyticsPage() {
 
               <ChartCard
                 className="lg:col-span-4"
-                title="Payroll gross bulanan"
+                title="Total gaji kotor bulanan"
                 subtitle={`Khusus periode final (${activeCurrency} simulasi)`}
+                isEmpty={
+                  analytics.monthly_payroll.length === 0 ||
+                  analytics.monthly_payroll.every((m) => m.gross === 0)
+                }
+                emptyMessage="Belum ada periode payroll yang difinalisasi."
+                tableView={
+                  <table className="w-full text-left text-sm">
+                    <thead>
+                      <tr className="border-b border-border text-xs text-muted-foreground">
+                        <th className="py-2 font-medium">Bulan</th>
+                        <th className="py-2 text-right font-medium">Gaji Kotor ({activeCurrency})</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {analytics.monthly_payroll.map((row) => (
+                        <tr key={row.bulan} className="border-b border-border last:border-0">
+                          <td className="py-2">{row.bulan}</td>
+                          <td className="py-2 text-right tabular-nums">
+                            {formatCurrency(row.gross, activeCurrency)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                }
               >
-                {analytics.monthly_payroll.length === 0 ? (
-                  <p className="py-12 text-center text-sm text-muted-foreground">
-                    Belum ada periode payroll yang difinalisasi.
-                  </p>
-                ) : (
-                  <div className="h-[240px] w-full">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={analytics.monthly_payroll} margin={{ top: 8, right: 12, left: 4, bottom: 0 }}>
-                        <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
-                        <XAxis dataKey="bulan" tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }} axisLine={{ stroke: 'var(--border)' }} tickLine={false} />
-                        <YAxis
-                          tickFormatter={(val: number) => formatCurrencyCompact(val, activeCurrency)}
-                          tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }}
-                          axisLine={false}
-                          tickLine={false}
-                        />
-                        <Tooltip
-                          formatter={(val: number) => formatCurrency(val, activeCurrency)}
-                          contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px', fontSize: '12px' }}
-                        />
-                        <Bar dataKey="gross" name="Gross payroll" fill="var(--chart-1)" radius={[4, 4, 0, 0]} />
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </div>
-                )}
+                <div className="h-[240px] w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={analytics.monthly_payroll} margin={{ top: 8, right: 12, left: 4, bottom: 0 }}>
+                      <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
+                      <XAxis dataKey="bulan" tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }} axisLine={{ stroke: 'var(--border)' }} tickLine={false} />
+                      <YAxis
+                        tickFormatter={(val: number) => formatCurrencyCompact(val, activeCurrency)}
+                        tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }}
+                        axisLine={false}
+                        tickLine={false}
+                      />
+                      <Tooltip
+                        formatter={(val: number) => formatCurrency(val, activeCurrency)}
+                        contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px', fontSize: '12px' }}
+                      />
+                      <Bar dataKey="gross" name="Gaji kotor" fill="var(--chart-1)" radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
               </ChartCard>
             </div>
 
@@ -584,7 +629,33 @@ export function AdminAnalyticsPage() {
             </section>
 
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-              <ChartCard title="Pertumbuhan karyawan (6 bulan)" subtitle="Headcount aktif bulanan">
+              <ChartCard
+                title="Pertumbuhan karyawan (6 bulan)"
+                subtitle="Jumlah karyawan aktif bulanan"
+                isEmpty={
+                  empAna.monthly_growth.length === 0 ||
+                  empAna.monthly_growth.every((m) => m.headcount === 0)
+                }
+                emptyMessage="Belum ada data pertumbuhan karyawan."
+                tableView={
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-border text-muted-foreground">
+                        <th className="py-2 font-medium">Bulan</th>
+                        <th className="py-2 text-right font-medium">Karyawan Aktif</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {empAna.monthly_growth.map((m) => (
+                        <tr key={m.month} className="border-b border-border last:border-0">
+                          <td className="py-2 font-mono">{m.month}</td>
+                          <td className="py-2 text-right tabular-nums">{m.headcount}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                }
+              >
                 <div className="h-[240px] w-full">
                   <ResponsiveContainer width="100%" height="100%">
                     <LineChart data={empAna.monthly_growth} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
@@ -592,13 +663,45 @@ export function AdminAnalyticsPage() {
                       <XAxis dataKey="month" tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }} />
                       <YAxis allowDecimals={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }} />
                       <Tooltip contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px', fontSize: '12px' }} />
-                      <Line type="monotone" dataKey="headcount" name="Headcount" stroke="var(--chart-2)" strokeWidth={2.5} />
+                      <Line type="monotone" dataKey="headcount" name="Karyawan Aktif" stroke="var(--chart-2)" strokeWidth={2.5} />
                     </LineChart>
                   </ResponsiveContainer>
                 </div>
               </ChartCard>
 
-              <ChartCard title="Distribusi berdasarkan Cabang & Unit Bisnis" subtitle="Struktur organisasi aktif">
+              <ChartCard
+                title="Distribusi berdasarkan Cabang & Unit Bisnis"
+                subtitle="Struktur organisasi aktif"
+                isEmpty={wfDist.by_branch.length === 0 && wfDist.by_business_unit.length === 0}
+                emptyMessage="Belum ada data distribusi cabang maupun unit bisnis."
+                tableView={
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-border text-muted-foreground">
+                        <th className="py-2 font-medium">Kategori</th>
+                        <th className="py-2 font-medium">Nama</th>
+                        <th className="py-2 text-right font-medium">Total</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {wfDist.by_branch.map((b) => (
+                        <tr key={`br-${b.branch}`} className="border-b border-border/60">
+                          <td className="py-1.5 text-muted-foreground">Cabang</td>
+                          <td className="py-1.5">{b.branch}</td>
+                          <td className="py-1.5 text-right tabular-nums">{b.total}</td>
+                        </tr>
+                      ))}
+                      {wfDist.by_business_unit.map((bu) => (
+                        <tr key={`bu-${bu.business_unit}`} className="border-b border-border/60">
+                          <td className="py-1.5 text-muted-foreground">Unit Bisnis</td>
+                          <td className="py-1.5">{bu.business_unit}</td>
+                          <td className="py-1.5 text-right tabular-nums">{bu.total}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                }
+              >
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 text-xs">
                   <div>
                     <p className="font-semibold text-foreground mb-2">Per Cabang</p>

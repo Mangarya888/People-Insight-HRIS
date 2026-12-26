@@ -71,6 +71,13 @@ export function parseCsvMatrix(text: string): string[][] {
   return rows.filter((r) => r.some((v) => v.trim() !== ''));
 }
 
+export function isValidIsoCalendarDate(dateStr: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return false;
+  const parsed = new Date(`${dateStr}T00:00:00Z`);
+  if (Number.isNaN(parsed.getTime())) return false;
+  return parsed.toISOString().slice(0, 10) === dateStr;
+}
+
 export function previewEmployeeImportCsv(
   csvText: string,
   activeDepartmentCodes: Set<string>,
@@ -131,8 +138,8 @@ export function previewEmployeeImportCsv(
       reason = 'department_code tidak ditemukan atau nonaktif';
     } else if (pos.length < 2 || pos.length > 100) {
       reason = 'position harus 2-100 karakter';
-    } else if (!/^\d{4}-\d{2}-\d{2}$/.test(hire) || Number.isNaN(Date.parse(`${hire}T00:00:00Z`))) {
-      reason = 'hire_date harus tanggal valid YYYY-MM-DD';
+    } else if (!isValidIsoCalendarDate(hire)) {
+      reason = 'hire_date harus tanggal kalender valid YYYY-MM-DD';
     } else if (!['permanent', 'contract', 'intern'].includes(type)) {
       reason = 'employment_type harus permanent, contract, atau intern';
     }

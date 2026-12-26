@@ -524,7 +524,7 @@ export function AdminEmployeesPage() {
                       <th className="h-11 px-4">Bergabung</th>
                       <th className="h-11 px-4">Jenis</th>
                       <th className="h-11 px-4">Status</th>
-                      <th className="h-11 px-4 text-right">Aksi</th>
+                      <th className="h-11 px-4 text-right whitespace-nowrap">Aksi</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
@@ -600,8 +600,8 @@ export function AdminEmployeesPage() {
                               tone={emp.status === 'active' ? 'success' : 'neutral'}
                             />
                           </td>
-                          <td className="px-4 py-3 text-right">
-                            <div className="inline-flex items-center gap-1.5">
+                          <td className="px-4 py-3 text-right whitespace-nowrap">
+                            <div className="inline-flex items-center justify-end gap-1.5">
                               <Button
                                 variant="outline"
                                 size="sm"
@@ -615,7 +615,7 @@ export function AdminEmployeesPage() {
                                 aria-label={`Edit ${emp.full_name}`}
                                 onClick={() => openEditEmployee(emp)}
                               >
-                                <Pencil className="h-3.5 w-3.5" />
+                                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                               </Button>
                             </div>
                           </td>

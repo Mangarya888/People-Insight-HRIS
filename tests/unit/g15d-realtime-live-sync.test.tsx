@@ -38,6 +38,10 @@ vi.mock('@/lib/supabase', () => ({
       removeChannel: mockState.removeChannelFn,
     };
   },
+  requireSupabaseClient: () => ({
+    channel: mockState.channelFn,
+    removeChannel: mockState.removeChannelFn,
+  }),
 }));
 
 function createChannelMock(name: string): MockChannelRecord {

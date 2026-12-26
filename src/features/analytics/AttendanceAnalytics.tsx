@@ -31,7 +31,7 @@ export function AttendanceAnalytics({
 }: AttendanceAnalyticsProps) {
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <MetricCard label="Hari kerja terjadwal" value={String(summary.scheduled_working_days)} />
         <MetricCard label="Hadir tercatat" value={String(summary.present_count)} />
         <MetricCard label="Terlambat" value={String(summary.late_arrivals)} />
@@ -43,7 +43,12 @@ export function AttendanceAnalytics({
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <ChartCard
           title="Tren kehadiran mingguan"
-          subtitle="Hadir, terlambat, pulang awal, alpa, dan izin disetujui (WITA)"
+          subtitle="Hadir, terlambat, pulang awal, alpa, dan izin disetujui"
+          isEmpty={
+            trends.length === 0 ||
+            trends.every((r) => r.present === 0 && r.late === 0 && r.absent === 0 && r.leave === 0)
+          }
+          emptyMessage="Belum ada data kehadiran pada rentang ini."
           tableView={
             trends.length === 0 ? (
               <p className="text-xs text-[var(--muted-foreground)]">
@@ -102,6 +107,13 @@ export function AttendanceAnalytics({
         <ChartCard
           title="Perbandingan kehadiran per departemen"
           subtitle="Hadir vs terlambat vs alpa berdasarkan hari kerja aktif"
+          isEmpty={
+            departments.length === 0 ||
+            departments.every(
+              (d) => d.present_days === 0 && d.late_days === 0 && d.absent_days === 0,
+            )
+          }
+          emptyMessage="Belum ada data kehadiran departemen pada rentang ini."
           tableView={
             departments.length === 0 ? (
               <p className="text-xs text-[var(--muted-foreground)]">Belum ada data departemen.</p>
@@ -129,7 +141,7 @@ export function AttendanceAnalytics({
                         <td className="py-1.5">
                           {d.scheduled_days > 0
                             ? formatPercent(d.present_days, d.scheduled_days, 1)
-                            : 'Tidak tersedia'}
+                            : '—'}
                         </td>
                       </tr>
                     ))}

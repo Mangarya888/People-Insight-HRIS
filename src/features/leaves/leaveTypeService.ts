@@ -1,14 +1,10 @@
-import { mapServerError } from '@/lib/errors';
-import { supabase } from '@/lib/supabase';
+import { mapFriendlyError } from '@/lib/friendlyErrors';
+import { requireSupabaseClient } from '@/lib/supabase';
 import type { LeaveTypeConfig } from '@/types/domain';
 
-function requireClient() {
-  if (!supabase) throw new Error('NETWORK_ERROR');
-  return supabase;
-}
 
 export async function listLeaveTypes(): Promise<LeaveTypeConfig[]> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client
     .from('leave_types')
     .select(
@@ -17,7 +13,7 @@ export async function listLeaveTypes(): Promise<LeaveTypeConfig[]> {
     .order('is_system', { ascending: false })
     .order('name', { ascending: true });
 
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return (data ?? []) as LeaveTypeConfig[];
 }
 
@@ -33,7 +29,7 @@ export async function upsertLeaveType(input: {
   max_days_per_request: number;
   is_active: boolean;
 }): Promise<LeaveTypeConfig> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.rpc('admin_upsert_leave_type', {
     p_id: input.id ?? null,
     p_code: input.code,
@@ -47,6 +43,6 @@ export async function upsertLeaveType(input: {
     p_is_active: input.is_active,
   });
 
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return data as LeaveTypeConfig;
 }

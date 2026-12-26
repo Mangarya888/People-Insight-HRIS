@@ -1,18 +1,14 @@
-import { mapServerError } from '@/lib/errors';
-import { supabase } from '@/lib/supabase';
+import { mapFriendlyError } from '@/lib/friendlyErrors';
+import { requireSupabaseClient } from '@/lib/supabase';
 import type { Employee, EmployeeSummary } from '@/types/domain';
 
-function requireClient() {
-  if (!supabase) throw new Error('NETWORK_ERROR');
-  return supabase;
-}
 
 /**
  * Fetches the authenticated user's linked employee master record using `.maybeSingle()`
  * so unlinked accounts cleanly receive `null` without triggering PostgREST HTTP 406.
  */
 export async function getMyProfile(): Promise<Employee | null> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data: userData } = await client.auth.getUser();
   const uid = userData.user?.id;
   if (!uid) throw new Error('AUTH_REQUIRED');
@@ -25,7 +21,7 @@ export async function getMyProfile(): Promise<Employee | null> {
     .eq('profile_id', uid)
     .maybeSingle();
 
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   if (!data) return null;
   return data as unknown as Employee;
 }
@@ -38,7 +34,7 @@ export async function updateMyProfile(input: {
   emergency_contact: string;
   nik_demo: string;
 }): Promise<Employee> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.rpc('update_my_profile', {
     p_full_name: input.full_name,
     p_phone: input.phone || null,
@@ -48,13 +44,13 @@ export async function updateMyProfile(input: {
     p_nik_demo: input.nik_demo || null,
   });
 
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return data as Employee;
 }
 
 export async function getMySummary(): Promise<EmployeeSummary> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.rpc('get_my_summary');
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return data as EmployeeSummary;
 }

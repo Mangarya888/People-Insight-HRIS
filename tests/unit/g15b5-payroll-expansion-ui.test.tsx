@@ -8,7 +8,7 @@ import {
   buildPayslipPdfDoc,
   PAYSLIP_SIMULATION_DISCLAIMER,
 } from '@/features/payroll/payslipPdf';
-import { mapServerError } from '@/lib/errors';
+import { mapFriendlyError } from '@/lib/friendlyErrors';
 import type {
   CompanySummary,
   EmployeePayslip,
@@ -293,9 +293,9 @@ describe('G15-B.5 Payroll Expansion UI & Payslip PDF v2', () => {
   });
 
   it('maps G15-B.5 PostgreSQL error codes into safe Indonesian messages', () => {
-    expect(mapServerError(new Error('SOD_VIOLATION: self approve'))).toMatch(/Segregation of Duties/i);
-    expect(mapServerError(new Error('SOURCE_NOT_FINALIZED: draft'))).toMatch(/berstatus final/i);
-    expect(mapServerError(new Error('DUPLICATE_SETTLEMENT: dup'))).toMatch(/final settlement/i);
+    expect(mapFriendlyError(new Error('SOD_VIOLATION: self approve'))).toMatch(/Segregation of Duties/i);
+    expect(mapFriendlyError(new Error('SOURCE_NOT_FINALIZED: draft'))).toMatch(/berstatus final/i);
+    expect(mapFriendlyError(new Error('DUPLICATE_SETTLEMENT: dup'))).toMatch(/final settlement/i);
   });
 
   it('renders AdminPayrollPage with dynamic timezone, statutory compute, Off-Cycle, Controlled Revision SoD & Bank Batch CSV tabs', async () => {
@@ -421,7 +421,7 @@ describe('G15-B.5 Payroll Expansion UI & Payslip PDF v2', () => {
     });
     listRevisionRunsMock.mockResolvedValue([existingRev]);
     approveAndFinalizeRevisionRunMock.mockRejectedValue(
-      new Error(mapServerError(new Error('SOD_VIOLATION'))),
+      new Error(mapFriendlyError(new Error('SOD_VIOLATION'))),
     );
     listBankBatchesMock.mockResolvedValue([existingBatch]);
 

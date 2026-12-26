@@ -13,7 +13,7 @@ const mockSignInWithPassword = vi.fn();
 const mockSignOut = vi.fn();
 let authListeners: AuthChangeCallback[] = [];
 
-vi.mock('@/lib/supabase', () => ({
+vi.mock('@/lib/supabase', () => { const mocked = {
   isSupabaseConfigured: true,
   supabase: {
     rpc: (...args: unknown[]) => mockRpc(...args),
@@ -35,7 +35,7 @@ vi.mock('@/lib/supabase', () => ({
       },
     },
   },
-}));
+}; return { ...mocked, requireSupabaseClient: () => mocked.supabase }; });
 
 const ACTIVE_CONTEXT: SessionContext = {
   user_id: 'user-admin-1',

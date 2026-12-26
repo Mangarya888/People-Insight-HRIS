@@ -92,10 +92,10 @@ vi.mock('@/features/attendance/attendanceCorrectionService', () => ({
   getAttendanceCorrectionLogs: vi.fn().mockResolvedValue([]),
 }));
 
-vi.mock('@/lib/supabase', () => ({
+vi.mock('@/lib/supabase', () => { const mocked = {
   isSupabaseConfigured: false,
   supabase: null,
-}));
+}; return { ...mocked, requireSupabaseClient: () => mocked.supabase }; });
 
 const CO_ID = '00000000-0000-4000-8000-000000000010';
 const DEPT_ID = '11111111-1111-4111-8111-111111111111';

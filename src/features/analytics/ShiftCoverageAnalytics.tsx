@@ -39,10 +39,10 @@ export function ShiftCoverageAnalytics({
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <MetricCard
           label="Total shift terjadwal"
-          value={summary.scheduled_shifts > 0 ? String(summary.scheduled_shifts) : 'Tidak tersedia'}
+          value={summary.scheduled_shifts > 0 ? String(summary.scheduled_shifts) : '—'}
         />
         <MetricCard label="Shift terisi" value={String(summary.filled_shifts)} />
         <MetricCard label="Shift belum terisi" value={String(summary.unfilled_shifts)} />
@@ -63,6 +63,11 @@ export function ShiftCoverageAnalytics({
         <ChartCard
           title="Cakupan shift per departemen"
           subtitle="Shift terjadwal vs terisi (hari libur/off dikecualikan)"
+          isEmpty={
+            departments.length === 0 ||
+            departments.every((d) => d.scheduled_shifts === 0 && d.filled_shifts === 0)
+          }
+          emptyMessage="Belum ada jadwal shift pada rentang ini."
           tableView={
             departments.length === 0 ? (
               <p className="text-xs text-[var(--muted-foreground)]">Belum ada data departemen.</p>
@@ -86,7 +91,7 @@ export function ShiftCoverageAnalytics({
                         <td className="py-1.5">
                           {d.scheduled_shifts > 0
                             ? formatPercent(d.filled_shifts, d.scheduled_shifts, 1)
-                            : 'Tidak tersedia'}
+                            : '—'}
                         </td>
                       </tr>
                     ))}
@@ -117,6 +122,11 @@ export function ShiftCoverageAnalytics({
         <ChartCard
           title="Jam terjadwal vs jam aktual"
           subtitle="Indikator beban kerja operasional per departemen (jam)"
+          isEmpty={
+            deptChartRows.length === 0 ||
+            deptChartRows.every((d) => d.scheduled_hours_num === 0 && d.actual_hours_num === 0)
+          }
+          emptyMessage="Belum ada data jam terjadwal maupun jam aktual."
           tableView={
             departments.length === 0 ? (
               <p className="text-xs text-[var(--muted-foreground)]">Belum ada data departemen.</p>

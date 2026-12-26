@@ -59,10 +59,10 @@ vi.mock('@/features/attendance/attendanceCorrectionService', () => ({
   getAttendanceCorrectionLogs: vi.fn().mockResolvedValue([]),
 }));
 
-vi.mock('@/lib/supabase', () => ({
+vi.mock('@/lib/supabase', () => { const mocked = {
   isSupabaseConfigured: false,
   supabase: null,
-}));
+}; return { ...mocked, requireSupabaseClient: () => mocked.supabase }; });
 
 function buildAuth(overrides: Partial<AuthState>): AuthState {
   return {

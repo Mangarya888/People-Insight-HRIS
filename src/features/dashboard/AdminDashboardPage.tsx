@@ -530,15 +530,24 @@ export function AdminDashboardPage() {
             <ChartCard
               className="lg:col-span-8"
               title="Tren kehadiran & keterlambatan mingguan"
-              subtitle={`Presence rate: ${formatPercent(
+              subtitle={`Tingkat kehadiran: ${formatPercent(
                 analytics.kpis.present_days,
                 analytics.kpis.expected_workdays,
-              )} (${analytics.kpis.present_days} / ${analytics.kpis.expected_workdays} hari kerja) · Late rate: ${formatPercent(
+              )} (${analytics.kpis.present_days} / ${analytics.kpis.expected_workdays} hari kerja) · Tingkat keterlambatan: ${formatPercent(
                 analytics.kpis.late_days,
                 analytics.kpis.present_days,
               )}`}
+              isEmpty={
+                weeklyTrendData.length === 0 ||
+                weeklyTrendData.every((r) => r.hadir === 0 && r.terlambat === 0)
+              }
+              emptyMessage="Belum ada fakta kehadiran mingguan pada periode berjalan."
               tableView={
-                weeklyTrendData.length > 0 ? (
+                weeklyTrendData.length === 0 ? (
+                  <p className="py-6 text-center text-xs text-muted-foreground">
+                    Belum ada fakta kehadiran mingguan pada periode berjalan.
+                  </p>
+                ) : (
                   <table className="w-full text-left text-xs">
                     <thead>
                       <tr className="border-b border-border text-muted-foreground">
@@ -559,33 +568,105 @@ export function AdminDashboardPage() {
                       ))}
                     </tbody>
                   </table>
-                ) : undefined
+                )
               }
             >
-              {weeklyTrendData.length === 0 ? (
-                <div className="flex h-[240px] items-center justify-center rounded-lg border border-dashed border-border text-sm text-muted-foreground">
-                  Belum ada fakta kehadiran mingguan pada periode berjalan.
-                </div>
-              ) : (
-                <div className="h-[240px] w-full">
+              <div className="h-[240px] w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    data={weeklyTrendData}
+                    margin={{ top: 8, right: 12, left: -16, bottom: 0 }}
+                  >
+                    <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
+                    <XAxis
+                      dataKey="minggu"
+                      tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }}
+                      axisLine={{ stroke: 'var(--border)' }}
+                      tickLine={false}
+                    />
+                    <YAxis
+                      allowDecimals={false}
+                      tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }}
+                      axisLine={false}
+                      tickLine={false}
+                    />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: 'var(--card)',
+                        borderColor: 'var(--border)',
+                        borderRadius: '8px',
+                        fontSize: '12px',
+                        color: 'var(--foreground)',
+                      }}
+                    />
+                    <Bar
+                      dataKey="hadir"
+                      name="Hadir"
+                      fill="var(--chart-1)"
+                      radius={[4, 4, 0, 0]}
+                    />
+                    <Bar
+                      dataKey="terlambat"
+                      name="Terlambat"
+                      fill="var(--chart-5)"
+                      radius={[4, 4, 0, 0]}
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </ChartCard>
+
+            <ChartCard
+              className="lg:col-span-4"
+              title="Komposisi status"
+              subtitle="Distribusi hari kerja periode berjalan"
+              isEmpty={statusCompositionData.length === 0 || totalStatusCount === 0}
+              emptyMessage="Belum ada distribusi status pada periode ini."
+              tableView={
+                statusCompositionData.length === 0 || totalStatusCount === 0 ? (
+                  <p className="py-6 text-center text-xs text-muted-foreground">
+                    Belum ada distribusi status periode ini.
+                  </p>
+                ) : (
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-border text-muted-foreground">
+                        <th className="py-2 font-medium">Status</th>
+                        <th className="py-2 text-right font-medium">Jumlah</th>
+                        <th className="py-2 text-right font-medium">Proporsi</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      {statusCompositionData.map((entry) => (
+                        <tr key={entry.name}>
+                          <td className="py-2">{entry.name}</td>
+                          <td className="py-2 text-right tabular-nums">{entry.value}</td>
+                          <td className="py-2 text-right tabular-nums">
+                            {formatPercent(entry.value, totalStatusCount)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )
+              }
+            >
+              <div className="space-y-3">
+                <div className="h-[180px] w-full">
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart
-                      data={weeklyTrendData}
-                      margin={{ top: 8, right: 12, left: -16, bottom: 0 }}
-                    >
-                      <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
-                      <XAxis
-                        dataKey="minggu"
-                        tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }}
-                        axisLine={{ stroke: 'var(--border)' }}
-                        tickLine={false}
-                      />
-                      <YAxis
-                        allowDecimals={false}
-                        tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }}
-                        axisLine={false}
-                        tickLine={false}
-                      />
+                    <PieChart>
+                      <Pie
+                        data={statusCompositionData}
+                        dataKey="value"
+                        nameKey="name"
+                        innerRadius={48}
+                        outerRadius={74}
+                        paddingAngle={2}
+                      >
+                        {statusCompositionData.map((entry) => (
+                          <Cell key={entry.name} fill={entry.color} />
+                        ))}
+                      </Pie>
                       <Tooltip
                         contentStyle={{
                           backgroundColor: 'var(--card)',
@@ -595,81 +676,27 @@ export function AdminDashboardPage() {
                           color: 'var(--foreground)',
                         }}
                       />
-                      <Bar
-                        dataKey="hadir"
-                        name="Hadir"
-                        fill="var(--chart-1)"
-                        radius={[4, 4, 0, 0]}
-                      />
-                      <Bar
-                        dataKey="terlambat"
-                        name="Terlambat"
-                        fill="var(--chart-5)"
-                        radius={[4, 4, 0, 0]}
-                      />
-                    </BarChart>
+                    </PieChart>
                   </ResponsiveContainer>
                 </div>
-              )}
-            </ChartCard>
-
-            <ChartCard
-              className="lg:col-span-4"
-              title="Komposisi status"
-              subtitle="Distribusi hari kerja periode berjalan"
-            >
-              {statusCompositionData.length === 0 || totalStatusCount === 0 ? (
-                <div className="flex h-[240px] items-center justify-center rounded-lg border border-dashed border-border text-sm text-muted-foreground">
-                  Belum ada distribusi status periode ini.
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  <div className="h-[180px] w-full">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <PieChart>
-                        <Pie
-                          data={statusCompositionData}
-                          dataKey="value"
-                          nameKey="name"
-                          innerRadius={48}
-                          outerRadius={74}
-                          paddingAngle={2}
-                        >
-                          {statusCompositionData.map((entry) => (
-                            <Cell key={entry.name} fill={entry.color} />
-                          ))}
-                        </Pie>
-                        <Tooltip
-                          contentStyle={{
-                            backgroundColor: 'var(--card)',
-                            borderColor: 'var(--border)',
-                            borderRadius: '8px',
-                            fontSize: '12px',
-                            color: 'var(--foreground)',
-                          }}
+                <ul className="space-y-1.5 text-xs">
+                  {statusCompositionData.map((entry) => (
+                    <li key={entry.name} className="flex items-center justify-between gap-2">
+                      <span className="flex items-center gap-2 text-muted-foreground">
+                        <span
+                          className="h-2.5 w-2.5 shrink-0 rounded-full"
+                          style={{ backgroundColor: entry.color }}
+                          aria-hidden="true"
                         />
-                      </PieChart>
-                    </ResponsiveContainer>
-                  </div>
-                  <ul className="space-y-1.5 text-xs">
-                    {statusCompositionData.map((entry) => (
-                      <li key={entry.name} className="flex items-center justify-between gap-2">
-                        <span className="flex items-center gap-2 text-muted-foreground">
-                          <span
-                            className="h-2.5 w-2.5 shrink-0 rounded-full"
-                            style={{ backgroundColor: entry.color }}
-                            aria-hidden="true"
-                          />
-                          <span>{entry.name}</span>
-                        </span>
-                        <span className="font-medium text-foreground tabular-nums">
-                          {entry.value} ({formatPercent(entry.value, totalStatusCount)})
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
+                        <span>{entry.name}</span>
+                      </span>
+                      <span className="font-medium text-foreground tabular-nums">
+                        {entry.value} ({formatPercent(entry.value, totalStatusCount)})
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             </ChartCard>
           </section>
         ) : null}

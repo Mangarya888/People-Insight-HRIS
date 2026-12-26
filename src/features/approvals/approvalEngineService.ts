@@ -1,5 +1,5 @@
-import { mapServerError } from '@/lib/errors';
-import { supabase } from '@/lib/supabase';
+import { mapFriendlyError } from '@/lib/friendlyErrors';
+import { requireSupabaseClient } from '@/lib/supabase';
 import type {
   ApprovalDecisionAction,
   ApprovalInboxItem,
@@ -10,10 +10,6 @@ import type {
 } from '@/types/domain';
 import type { ApprovalWorkflowFormValues } from '@/features/approvals/approvalEngineSchemas';
 
-function requireClient() {
-  if (!supabase) throw new Error('NETWORK_ERROR');
-  return supabase;
-}
 
 export const APPROVAL_MODULE_LABELS: Record<ApprovalModuleType, string> = {
   leave: 'Izin & Cuti',
@@ -34,18 +30,18 @@ export const APPROVER_TYPE_LABELS: Record<string, string> = {
 export async function listApprovalWorkflows(
   moduleType?: ApprovalModuleType | null,
 ): Promise<ApprovalWorkflowWithSteps[]> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.rpc('admin_list_approval_workflows', {
     p_module_type: moduleType ?? null,
   });
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return (data ?? []) as ApprovalWorkflowWithSteps[];
 }
 
 export async function upsertApprovalWorkflow(
   values: ApprovalWorkflowFormValues,
 ): Promise<{ workflow_id: string; workflow_code: string; version: number; step_count: number }> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.rpc('admin_upsert_approval_workflow', {
     p_workflow_code: values.workflow_code,
     p_module_type: values.module_type,
@@ -71,14 +67,14 @@ export async function upsertApprovalWorkflow(
       escalation_target: s.escalation_target,
     })),
   });
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return data as { workflow_id: string; workflow_code: string; version: number; step_count: number };
 }
 
 export async function getMyApprovalInbox(): Promise<ApprovalInboxItem[]> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.rpc('get_my_approval_inbox');
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return (data ?? []) as ApprovalInboxItem[];
 }
 
@@ -87,13 +83,13 @@ export async function submitApprovalInstance(input: {
   entityId: string;
   idempotencyKey?: string | null;
 }): Promise<{ id: string; overall_status: string; current_step_order: number }> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.rpc('submit_approval_instance', {
     p_module_type: input.moduleType,
     p_entity_id: input.entityId,
     p_idempotency_key: input.idempotencyKey ?? null,
   });
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return data as { id: string; overall_status: string; current_step_order: number };
 }
 
@@ -104,7 +100,7 @@ export async function processApprovalAction(input: {
   stepId?: string | null;
   idempotencyKey?: string | null;
 }): Promise<unknown> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.rpc('process_approval_action', {
     p_instance_id: input.instanceId,
     p_action: input.action,
@@ -112,7 +108,7 @@ export async function processApprovalAction(input: {
     p_step_id: input.stepId ?? null,
     p_idempotency_key: input.idempotencyKey ?? null,
   });
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return data;
 }
 
@@ -122,7 +118,7 @@ export async function getApprovalMonitoring(filters?: {
   onlyOverdue?: boolean;
   departmentId?: string | null;
 }): Promise<ApprovalMonitoringRow[]> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   if (filters?.departmentId) {
     const { data, error } = await client.rpc('get_approval_monitoring_v2', {
       p_module_type: filters?.moduleType ?? null,
@@ -130,7 +126,7 @@ export async function getApprovalMonitoring(filters?: {
       p_only_overdue: Boolean(filters?.onlyOverdue),
       p_department_id: filters.departmentId,
     });
-    if (error) throw new Error(mapServerError(error));
+    if (error) throw new Error(mapFriendlyError(error));
     return (data ?? []) as ApprovalMonitoringRow[];
   }
   const { data, error } = await client.rpc('get_approval_monitoring', {
@@ -138,7 +134,7 @@ export async function getApprovalMonitoring(filters?: {
     p_status: filters?.status ?? null,
     p_only_overdue: Boolean(filters?.onlyOverdue),
   });
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return (data ?? []) as ApprovalMonitoringRow[];
 }
 
@@ -146,22 +142,22 @@ export async function escalateOverdueApprovals(input?: {
   instanceId?: string | null;
   note?: string;
 }): Promise<{ escalated_count: number }> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.rpc('admin_escalate_overdue_approvals', {
     p_instance_id: input?.instanceId ?? null,
     p_note: input?.note?.trim() || null,
   });
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return data as { escalated_count: number };
 }
 
 export async function getApprovalInstanceHistory(
   instanceId: string,
 ): Promise<ApprovalStepDecisionRow[]> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.rpc('get_approval_instance_history', {
     p_instance_id: instanceId,
   });
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return (data ?? []) as ApprovalStepDecisionRow[];
 }

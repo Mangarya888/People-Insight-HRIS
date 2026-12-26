@@ -802,8 +802,9 @@ export function AdminPayrollPage() {
               <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
               <p>
                 Setelah draft dibuat, klik <strong>Hitung Prorata &amp; Statutory</strong> untuk
-                menghitung otomatis PPh 21 TER &amp; BPJS (atau SG Statutory Sim) sesuai masa aktif
-                kontrak karyawan sebelum mengajukan persetujuan finalisasi.
+                menghitung otomatis{' '}
+                {activeCurrency === 'IDR' ? 'PPh 21 TER & BPJS' : 'SG Statutory Sim'}{' '}
+                sesuai masa aktif kontrak karyawan sebelum mengajukan persetujuan finalisasi.
               </p>
             </div>
             {/* Generate, Statutory Compute, Approval Submit & Finalize Toolbar */}
@@ -887,7 +888,7 @@ export function AdminPayrollPage() {
 
             {selectedPeriod ? (
               <>
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
                   <MetricCard
                     label="Periode dipilih"
                     value={selectedPeriod.period_start.slice(0, 7)}
@@ -1180,7 +1181,7 @@ export function AdminPayrollPage() {
                         </div>
                         {(selectedRecord.overtime_auto ?? 0) > 0 ? (
                           <div className="flex justify-between pl-3 text-xs text-muted-foreground">
-                            <dt>• Lembur terverifikasi (G8)</dt>
+                            <dt>• Lembur terverifikasi</dt>
                             <dd className="tabular-nums">
                               {formatCurrency(selectedRecord.overtime_auto ?? 0, activeCurrency)}
                             </dd>
@@ -1429,9 +1430,9 @@ export function AdminPayrollPage() {
           <div className="flex items-start gap-2.5 rounded-lg border border-[var(--info-border)] bg-[var(--info-bg)]/55 px-4 py-2.5 text-xs text-[var(--info-text)]">
             <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <p>
-              Tetapkan gaji pokok, tunjangan tetap, dan uang makan per kehadiran di sini; tarif PPh
-              21 TER / BPJS (atau SG Statutory Sim) otomatis mengikuti profil pajak masing-masing
-              karyawan.
+              Tetapkan gaji pokok, tunjangan tetap, dan uang makan per kehadiran di sini; tarif{' '}
+              {activeCurrency === 'IDR' ? 'PPh 21 TER & BPJS' : 'SG Statutory Sim'} otomatis
+              mengikuti profil pajak masing-masing karyawan.
             </p>
           </div>
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -1585,7 +1586,9 @@ export function AdminPayrollPage() {
                       <th className="h-10 px-4">Yurisdiksi</th>
                       <th className="h-10 px-4">PTKP / Residensi</th>
                       <th className="h-10 px-4">Metode Pajak</th>
-                      <th className="h-10 px-4">BPJS / CPF</th>
+                      <th className="h-10 px-4">
+                        {activeCurrency === 'IDR' ? 'BPJS Kesehatan & TK' : 'Skema Statutory'}
+                      </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
@@ -1601,13 +1604,13 @@ export function AdminPayrollPage() {
                           <StatusChip label={tp.country_code} tone="info" />
                         </td>
                         <td className="px-4 py-2.5 tabular-nums">
-                          {tp.country_code === 'SG'
+                          {tp.country_code === 'SG' && activeCurrency !== 'IDR'
                             ? tp.sg_residency_status.toUpperCase()
                             : tp.ptkp_status}
                         </td>
                         <td className="px-4 py-2.5">{tp.tax_method}</td>
                         <td className="px-4 py-2.5 text-xs text-muted-foreground">
-                          {tp.country_code === 'SG'
+                          {tp.country_code === 'SG' && activeCurrency !== 'IDR'
                             ? 'SG Statutory Sim'
                             : `${tp.bpjs_kesehatan_active ? 'Kes' : '—'} · ${tp.bpjs_tk_active ? 'TK' : '—'}`}
                         </td>

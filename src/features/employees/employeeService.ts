@@ -1,10 +1,10 @@
-import { mapServerError } from '@/lib/errors';
+import { mapFriendlyError } from '@/lib/friendlyErrors';
 import {
   attachPaginationMeta,
   resolvePageRange,
   type AdminListPaginationOptions,
 } from '@/lib/pagination';
-import { supabase } from '@/lib/supabase';
+import { requireSupabaseClient } from '@/lib/supabase';
 import type {
   Department,
   Employee,
@@ -12,21 +12,15 @@ import type {
   ProvisionedProfile,
 } from '@/types/domain';
 
-function requireClient() {
-  if (!supabase) {
-    throw new Error('NETWORK_ERROR');
-  }
-  return supabase;
-}
 
 export async function listDepartments(): Promise<Department[]> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client
     .from('departments')
     .select('id, code, name, is_active, created_at, updated_at')
     .order('code', { ascending: true });
 
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return (data ?? []) as Department[];
 }
 
@@ -39,7 +33,7 @@ export async function listEmployees(
   companyId?: string | null,
   options?: EmployeeAdminListOptions,
 ): Promise<Employee[]> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { page, pageSize, from, to } = resolvePageRange(options);
   let query = client
     .from('employees')
@@ -63,15 +57,15 @@ export async function listEmployees(
     .order('employee_code', { ascending: true })
     .range(from, to);
 
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   const rows = (data ?? []) as unknown as Employee[];
   return attachPaginationMeta(rows, { count, page, pageSize, to });
 }
 
 export async function listProvisionedProfiles(): Promise<ProvisionedProfile[]> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.rpc('admin_list_provisioned_profiles');
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return (data ?? []) as ProvisionedProfile[];
 }
 
@@ -81,7 +75,7 @@ export async function upsertDepartment(input: {
   name: string;
   is_active: boolean;
 }): Promise<Department> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.rpc('admin_upsert_department', {
     p_id: input.id ?? null,
     p_code: input.code,
@@ -89,7 +83,7 @@ export async function upsertDepartment(input: {
     p_is_active: input.is_active,
   });
 
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return data as Department;
 }
 
@@ -105,7 +99,7 @@ export async function upsertEmployee(input: {
   employment_type: EmploymentType;
   manager_id?: string | null;
 }): Promise<Employee> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.rpc('admin_upsert_employee', {
     p_id: input.id ?? null,
     p_profile_id: input.profile_id || null,
@@ -119,7 +113,7 @@ export async function upsertEmployee(input: {
     p_manager_id: input.manager_id || null,
   });
 
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return data as Employee;
 }
 
@@ -162,7 +156,7 @@ export interface EmployeeLifecycleDetail {
 export async function getEmployeeLifecycle(
   employeeId: string,
 ): Promise<EmployeeLifecycleDetail> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const [contractsRes, assignmentsRes, invitationsRes] = await Promise.all([
     client
       .from('employee_contracts')
@@ -195,12 +189,12 @@ export async function getEmployeeLifecycle(
 }
 
 export async function deactivateEmployee(employeeId: string): Promise<Employee> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.rpc('admin_set_employee_status', {
     p_employee_id: employeeId,
     p_status: 'inactive',
   });
 
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return data as Employee;
 }

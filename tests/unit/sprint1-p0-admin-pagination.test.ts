@@ -15,7 +15,7 @@ interface RecordedQuery {
 
 const recordedQueries: RecordedQuery[] = [];
 
-vi.mock('@/lib/supabase', () => ({
+vi.mock('@/lib/supabase', () => { const mocked = {
   isSupabaseConfigured: true,
   supabase: {
     from: (table: string) => {
@@ -52,7 +52,7 @@ vi.mock('@/lib/supabase', () => ({
       return builder;
     },
   },
-}));
+}; return { ...mocked, requireSupabaseClient: () => mocked.supabase }; });
 
 describe('Sprint 1 — [CODE-P0-5] Safe Pagination & Row Limits on Admin List Queries', () => {
   beforeEach(() => {

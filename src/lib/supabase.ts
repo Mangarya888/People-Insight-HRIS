@@ -20,3 +20,10 @@ export const supabase: SupabaseClient | null =
         },
       })
     : null;
+
+export function requireSupabaseClient(): SupabaseClient {
+  if (!supabase) {
+    throw new Error('NETWORK_ERROR');
+  }
+  return supabase;
+}

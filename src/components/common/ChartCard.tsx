@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { BarChart3 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface ChartCardProps {
@@ -6,6 +7,9 @@ interface ChartCardProps {
   subtitle?: string;
   tableToggleLabel?: string;
   tableView?: React.ReactNode;
+  isEmpty?: boolean;
+  emptyMessage?: string;
+  emptyDescription?: string;
   children: React.ReactNode;
   className?: string;
 }
@@ -14,6 +18,9 @@ export function ChartCard({
   title,
   subtitle,
   tableView,
+  isEmpty = false,
+  emptyMessage = 'Belum ada data untuk ditampilkan pada periode ini.',
+  emptyDescription,
   children,
   className,
 }: ChartCardProps) {
@@ -43,7 +50,21 @@ export function ChartCard({
           </button>
         ) : null}
       </div>
-      {showTable && tableView ? tableView : children}
+      {showTable && tableView ? (
+        tableView
+      ) : isEmpty ? (
+        <div className="flex min-h-[200px] flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border bg-secondary/30 px-4 py-8 text-center">
+          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-accent text-primary">
+            <BarChart3 className="h-5 w-5" aria-hidden="true" />
+          </div>
+          <p className="text-sm font-medium text-foreground">{emptyMessage}</p>
+          {emptyDescription ? (
+            <p className="max-w-sm text-xs text-muted-foreground">{emptyDescription}</p>
+          ) : null}
+        </div>
+      ) : (
+        children
+      )}
     </section>
   );
 }

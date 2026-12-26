@@ -1,5 +1,5 @@
-import { mapServerError } from '@/lib/errors';
-import { supabase } from '@/lib/supabase';
+import { mapFriendlyError } from '@/lib/friendlyErrors';
+import { requireSupabaseClient } from '@/lib/supabase';
 import type {
   CompanyGroup,
   CompanyMembershipRole,
@@ -12,15 +12,11 @@ import type {
   CompanyGroupFormValues,
 } from '@/features/companies/companySchemas';
 
-function requireClient() {
-  if (!supabase) throw new Error('NETWORK_ERROR');
-  return supabase;
-}
 
 export async function getMyCompanies(): Promise<MyCompaniesResponse> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.rpc('get_my_companies');
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return data as MyCompaniesResponse;
 }
 
@@ -31,11 +27,11 @@ export async function switchActiveCompany(companyId: string): Promise<{
   timezone: string;
   currency: string;
 }> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.rpc('switch_active_company', {
     p_company_id: companyId,
   });
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return data as {
     active_company_id: string;
     company_code: string;
@@ -46,12 +42,12 @@ export async function switchActiveCompany(companyId: string): Promise<{
 }
 
 export async function listCompanyGroups(): Promise<CompanyGroup[]> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client
     .from('company_groups')
     .select('*')
     .order('name', { ascending: true });
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return (data ?? []) as CompanyGroup[];
 }
 
@@ -59,7 +55,7 @@ export async function upsertCompanyGroup(
   id: string | null,
   values: CompanyGroupFormValues,
 ): Promise<CompanyGroup> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.rpc('admin_upsert_company_group', {
     p_id: id,
     p_code: values.code,
@@ -67,7 +63,7 @@ export async function upsertCompanyGroup(
     p_description: values.description?.trim() || null,
     p_is_active: values.is_active,
   });
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return data as CompanyGroup;
 }
 
@@ -75,7 +71,7 @@ export async function upsertCompany(
   id: string | null,
   values: CompanyFormValues,
 ): Promise<unknown> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.rpc('admin_upsert_company', {
     p_id: id,
     p_group_id: values.group_id,
@@ -91,7 +87,7 @@ export async function upsertCompany(
     p_currency: values.currency.toUpperCase(),
     p_is_active: values.is_active,
   });
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return data;
 }
 
@@ -99,7 +95,7 @@ export async function updateCompanyConfig(
   companyId: string,
   values: CompanyConfigFormValues,
 ): Promise<unknown> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.rpc('admin_update_company_config', {
     p_company_id: companyId,
     p_employee_code_prefix: values.employee_code_prefix,
@@ -110,7 +106,7 @@ export async function updateCompanyConfig(
     p_require_finance_overtime_approval: values.require_finance_overtime_approval,
     p_enable_enterprise_approval_engine: values.enable_enterprise_approval_engine,
   });
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return data;
 }
 
@@ -121,7 +117,7 @@ export async function manageCompanyMembership(input: {
   isActive: boolean;
   revokeReason?: string;
 }): Promise<unknown> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.rpc('admin_manage_company_membership', {
     p_profile_id: input.profileId,
     p_company_id: input.companyId,
@@ -129,7 +125,7 @@ export async function manageCompanyMembership(input: {
     p_is_active: input.isActive,
     p_revoke_reason: input.revokeReason?.trim() || null,
   });
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return data;
 }
 
@@ -142,7 +138,7 @@ export async function getGroupDashboard(filters?: {
   branchId?: string | null;
   businessUnitId?: string | null;
 }): Promise<GroupDashboardResponse> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const hasExtendedFilters = Boolean(
     filters?.startDate ||
       filters?.endDate ||
@@ -160,13 +156,13 @@ export async function getGroupDashboard(filters?: {
       p_branch_id: filters?.branchId ?? null,
       p_business_unit_id: filters?.businessUnitId ?? null,
     });
-    if (error) throw new Error(mapServerError(error));
+    if (error) throw new Error(mapFriendlyError(error));
     return data as GroupDashboardResponse;
   }
   const { data, error } = await client.rpc('get_group_dashboard', {
     p_group_id: filters?.groupId ?? null,
     p_company_id: filters?.companyId ?? null,
   });
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return data as GroupDashboardResponse;
 }

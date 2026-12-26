@@ -1,19 +1,15 @@
-import { mapServerError } from '@/lib/errors';
+import { mapFriendlyError } from '@/lib/friendlyErrors';
 import {
   attachPaginationMeta,
   resolvePageRange,
   type AdminListPaginationOptions,
 } from '@/lib/pagination';
-import { supabase } from '@/lib/supabase';
+import { requireSupabaseClient } from '@/lib/supabase';
 import { validateDocumentFile } from '@/features/ess/essSchemas';
 import type { DocumentStatus, DocumentType, EmployeeDocument } from '@/types/domain';
 
 const DOC_BUCKET = 'employee-documents';
 
-function requireClient() {
-  if (!supabase) throw new Error('NETWORK_ERROR');
-  return supabase;
-}
 
 function extensionForMime(mime: string): string {
   if (mime === 'image/jpeg') return 'jpg';
@@ -26,7 +22,7 @@ export async function listMyDocuments(
 ): Promise<EmployeeDocument[]> {
   const normalizedId = typeof employeeId === 'string' ? employeeId.trim() : '';
   if (!normalizedId) return [];
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client
     .from('employee_documents')
     .select(
@@ -35,7 +31,7 @@ export async function listMyDocuments(
     .eq('employee_id', normalizedId)
     .order('created_at', { ascending: false });
 
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return (data ?? []) as EmployeeDocument[];
 }
 
@@ -47,7 +43,7 @@ export interface DocumentAdminListOptions extends AdminListPaginationOptions {
 export async function listAllDocuments(
   options?: DocumentAdminListOptions,
 ): Promise<EmployeeDocument[]> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { page, pageSize, from, to } = resolvePageRange(options);
   let query = client
     .from('employee_documents')
@@ -67,7 +63,7 @@ export async function listAllDocuments(
     .order('created_at', { ascending: false })
     .range(from, to);
 
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   const rows = (data ?? []) as unknown as EmployeeDocument[];
   return attachPaginationMeta(rows, { count, page, pageSize, to });
 }
@@ -81,7 +77,7 @@ export async function uploadAndRegisterDocument(
     throw new Error(validationError);
   }
 
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data: userData } = await client.auth.getUser();
   const uid = userData.user?.id;
   if (!uid) throw new Error('AUTH_REQUIRED');
@@ -97,7 +93,7 @@ export async function uploadAndRegisterDocument(
     });
 
   if (uploadError) {
-    throw new Error(mapServerError(uploadError));
+    throw new Error(mapFriendlyError(uploadError));
   }
 
   const { data, error: rpcError } = await client.rpc('register_document', {
@@ -110,14 +106,14 @@ export async function uploadAndRegisterDocument(
   if (rpcError) {
     // Clean up orphan storage object if DB registration failed
     await client.storage.from(DOC_BUCKET).remove([objectPath]);
-    throw new Error(mapServerError(rpcError));
+    throw new Error(mapFriendlyError(rpcError));
   }
 
   return data as EmployeeDocument;
 }
 
 export async function createDocumentSignedUrl(storagePath: string): Promise<string> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.storage
     .from(DOC_BUCKET)
     .createSignedUrl(storagePath, 60);
@@ -133,13 +129,13 @@ export async function reviewDocument(input: {
   decision: 'verified' | 'rejected';
   note?: string;
 }): Promise<EmployeeDocument> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.rpc('review_document', {
     p_document_id: input.documentId,
     p_decision: input.decision,
     p_note: input.note?.trim() || null,
   });
 
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return data as EmployeeDocument;
 }

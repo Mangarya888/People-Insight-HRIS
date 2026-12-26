@@ -3,14 +3,13 @@ import {
   AlertTriangle,
   Download,
   Eye,
-  FileSpreadsheet,
-  FileText,
   Play,
   RotateCcw,
   Upload,
   X,
 } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
+import { ExportDropdown } from '@/components/common/ExportDropdown';
 import { MetricCard } from '@/components/common/MetricCard';
 import { PageHeader } from '@/components/common/PageHeader';
 import { StatusChip } from '@/components/common/StatusChip';
@@ -1045,33 +1044,11 @@ export function AdminDataPage() {
                       <Eye className="h-3.5 w-3.5" aria-hidden="true" />
                       Pratinjau
                     </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={exportingKey === `${rep.type}:csv`}
-                      onClick={() => void handleRunReport(rep, 'csv')}
-                    >
-                      <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                      CSV
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={exportingKey === `${rep.type}:xlsx`}
-                      onClick={() => void handleRunReport(rep, 'xlsx')}
-                    >
-                      <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden="true" />
-                      Excel
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={exportingKey === `${rep.type}:pdf`}
-                      onClick={() => void handleRunReport(rep, 'pdf')}
-                    >
-                      <FileText className="h-3.5 w-3.5" aria-hidden="true" />
-                      PDF
-                    </Button>
+                    <ExportDropdown
+                      align="left"
+                      disabled={Boolean(exportingKey?.startsWith(`${rep.type}:`))}
+                      onExport={(format) => void handleRunReport(rep, format)}
+                    />
                   </div>
                 </div>
               ))}

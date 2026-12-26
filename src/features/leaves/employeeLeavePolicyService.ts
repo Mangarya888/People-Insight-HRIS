@@ -1,14 +1,10 @@
-import { mapServerError } from '@/lib/errors';
-import { supabase } from '@/lib/supabase';
+import { mapFriendlyError } from '@/lib/friendlyErrors';
+import { requireSupabaseClient } from '@/lib/supabase';
 import type { EmployeeLeavePolicyAssignment } from '@/types/domain';
 
-function requireClient() {
-  if (!supabase) throw new Error('NETWORK_ERROR');
-  return supabase;
-}
 
 export async function listEmployeeLeavePolicies(): Promise<EmployeeLeavePolicyAssignment[]> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client
     .from('employee_leave_policies')
     .select(
@@ -16,7 +12,7 @@ export async function listEmployeeLeavePolicies(): Promise<EmployeeLeavePolicyAs
     )
     .order('effective_from', { ascending: false });
 
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return (data ?? []) as unknown as EmployeeLeavePolicyAssignment[];
 }
 
@@ -25,7 +21,7 @@ export async function listMyLeavePolicyAssignments(
 ): Promise<EmployeeLeavePolicyAssignment[]> {
   const normalizedId = typeof employeeId === 'string' ? employeeId.trim() : '';
   if (!normalizedId) return [];
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client
     .from('employee_leave_policies')
     .select(
@@ -34,7 +30,7 @@ export async function listMyLeavePolicyAssignments(
     .eq('employee_id', normalizedId)
     .order('effective_from', { ascending: false });
 
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return (data ?? []) as unknown as EmployeeLeavePolicyAssignment[];
 }
 
@@ -44,7 +40,7 @@ export async function assignEmployeeLeavePolicy(input: {
   effective_from: string;
   effective_to: string | null;
 }): Promise<EmployeeLeavePolicyAssignment> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.rpc('admin_assign_employee_leave_policy', {
     p_employee_id: input.employee_id,
     p_policy_id: input.policy_id,
@@ -52,6 +48,6 @@ export async function assignEmployeeLeavePolicy(input: {
     p_effective_to: input.effective_to,
   });
 
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return data as EmployeeLeavePolicyAssignment;
 }

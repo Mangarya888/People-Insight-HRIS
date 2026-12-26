@@ -107,14 +107,23 @@ export function AdminAttendancePage() {
           action={<RealtimeLiveBadge status={realtimeStatus} />}
         />
 
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="w-44">
-            <Input
-              type="date"
-              aria-label="Filter tanggal absensi"
-              value={dateFilter}
-              onChange={(e) => setDateFilter(e.target.value)}
-            />
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="space-y-1">
+            <label
+              htmlFor="att-date-filter"
+              className="block text-xs font-medium text-foreground"
+            >
+              Tanggal absensi
+            </label>
+            <div className="w-44">
+              <Input
+                id="att-date-filter"
+                type="date"
+                aria-label="Filter tanggal absensi"
+                value={dateFilter}
+                onChange={(e) => setDateFilter(e.target.value)}
+              />
+            </div>
           </div>
           {dateFilter ? (
             <Button variant="outline" size="sm" onClick={() => setDateFilter('')}>
@@ -171,11 +180,6 @@ export function AdminAttendancePage() {
                             kerja kantor sudah diatur agar karyawan dapat melakukan check-in.
                           </p>
                           <div className="flex flex-wrap justify-center gap-2 pt-1">
-                            {dateFilter ? (
-                              <Button variant="outline" size="sm" onClick={() => setDateFilter('')}>
-                                Tampilkan terbaru
-                              </Button>
-                            ) : null}
                             <Link to="/admin/settings">
                               <Button variant="outline" size="sm">
                                 Pengaturan kantor

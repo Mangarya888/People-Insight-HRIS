@@ -59,6 +59,11 @@ export function OvertimeAnalytics({
         <ChartCard
           title="Tren lembur bulanan"
           subtitle="Lembur hari kerja vs hari libur (jam disetujui)"
+          isEmpty={
+            trends.length === 0 ||
+            trends.every((r) => r.weekday_hours === 0 && r.holiday_hours === 0)
+          }
+          emptyMessage="Belum ada lembur disetujui pada periode ini."
           tableView={
             trends.length === 0 ? (
               <p className="text-xs text-[var(--muted-foreground)]">
@@ -113,6 +118,11 @@ export function OvertimeAnalytics({
         <ChartCard
           title="Lembur per departemen"
           subtitle="Akumulasi jam lembur disetujui per departemen"
+          isEmpty={
+            departments.length === 0 ||
+            departments.every((d) => d.overtime_hours === 0)
+          }
+          emptyMessage="Belum ada data lembur departemen pada rentang ini."
           tableView={
             departments.length === 0 ? (
               <p className="text-xs text-[var(--muted-foreground)]">Belum ada data departemen.</p>

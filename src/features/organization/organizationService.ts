@@ -1,5 +1,5 @@
-import { mapServerError } from '@/lib/errors';
-import { supabase } from '@/lib/supabase';
+import { mapFriendlyError } from '@/lib/friendlyErrors';
+import { requireSupabaseClient } from '@/lib/supabase';
 import type {
   AssignmentType,
   Branch,
@@ -16,40 +16,36 @@ import type {
   ReportingLineType,
 } from '@/types/domain';
 
-function requireClient() {
-  if (!supabase) throw new Error('NETWORK_ERROR');
-  return supabase;
-}
 
 export async function adminGetOrganizationTree(
   includeInactive = false,
 ): Promise<OrganizationTreeResponse> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.rpc('admin_get_organization_tree', {
     p_include_inactive: includeInactive,
   });
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return data as OrganizationTreeResponse;
 }
 
 export async function adminGetEmployeeAssignmentHistory(
   employeeId: string,
 ): Promise<EmployeeAssignmentHistoryResponse> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.rpc('admin_get_employee_assignment_history', {
     p_employee_id: employeeId,
   });
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return data as EmployeeAssignmentHistoryResponse;
 }
 
 export async function listOfficeLocationsForBranches(): Promise<OfficeLocation[]> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client
     .from('office_locations')
     .select('*')
     .order('is_active', { ascending: false });
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return (data ?? []) as OfficeLocation[];
 }
 
@@ -61,7 +57,7 @@ export async function adminUpsertBusinessUnit(input: {
   head_employee_id?: string | null;
   is_active: boolean;
 }): Promise<BusinessUnit> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.rpc('admin_upsert_business_unit', {
     p_id: input.id || null,
     p_code: input.code,
@@ -70,7 +66,7 @@ export async function adminUpsertBusinessUnit(input: {
     p_head_employee_id: input.head_employee_id || null,
     p_is_active: input.is_active,
   });
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return data as BusinessUnit;
 }
 
@@ -85,7 +81,7 @@ export async function adminUpsertBranch(input: {
   is_headquarters: boolean;
   is_active: boolean;
 }): Promise<Branch> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.rpc('admin_upsert_branch', {
     p_id: input.id || null,
     p_code: input.code,
@@ -97,7 +93,7 @@ export async function adminUpsertBranch(input: {
     p_is_headquarters: input.is_headquarters,
     p_is_active: input.is_active,
   });
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return data as Branch;
 }
 
@@ -111,7 +107,7 @@ export async function adminUpsertDepartmentHierarchy(input: {
   head_employee_id?: string | null;
   is_active: boolean;
 }): Promise<HierarchicalDepartment> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.rpc('admin_upsert_department_hierarchy', {
     p_id: input.id || null,
     p_code: input.code,
@@ -122,7 +118,7 @@ export async function adminUpsertDepartmentHierarchy(input: {
     p_head_employee_id: input.head_employee_id || null,
     p_is_active: input.is_active,
   });
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return data as HierarchicalDepartment;
 }
 
@@ -134,7 +130,7 @@ export async function adminUpsertJobGrade(input: {
   description?: string | null;
   is_active: boolean;
 }): Promise<JobGrade> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.rpc('admin_upsert_job_grade', {
     p_id: input.id || null,
     p_code: input.code,
@@ -143,7 +139,7 @@ export async function adminUpsertJobGrade(input: {
     p_description: input.description || null,
     p_is_active: input.is_active,
   });
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return data as JobGrade;
 }
 
@@ -158,7 +154,7 @@ export async function adminUpsertJobPosition(input: {
   description?: string | null;
   is_active: boolean;
 }): Promise<JobPosition> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.rpc('admin_upsert_job_position', {
     p_id: input.id || null,
     p_code: input.code,
@@ -170,7 +166,7 @@ export async function adminUpsertJobPosition(input: {
     p_description: input.description || null,
     p_is_active: input.is_active,
   });
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return data as JobPosition;
 }
 
@@ -188,7 +184,7 @@ export async function adminAssignEmployee(input: {
   note?: string | null;
   auto_close_previous: boolean;
 }): Promise<EmployeeAssignment> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.rpc('admin_assign_employee', {
     p_employee_id: input.employee_id,
     p_assignment_type: input.assignment_type,
@@ -203,7 +199,7 @@ export async function adminAssignEmployee(input: {
     p_note: input.note || null,
     p_auto_close_previous: input.auto_close_previous,
   });
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return data as EmployeeAssignment;
 }
 
@@ -212,13 +208,13 @@ export async function adminEndEmployeeAssignment(input: {
   effective_to: string;
   note?: string | null;
 }): Promise<EmployeeAssignment> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.rpc('admin_end_employee_assignment', {
     p_assignment_id: input.assignment_id,
     p_effective_to: input.effective_to,
     p_note: input.note || null,
   });
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return data as EmployeeAssignment;
 }
 
@@ -234,7 +230,7 @@ export async function adminUpsertReportingLine(input: {
   is_active: boolean;
   auto_close_previous: boolean;
 }): Promise<ReportingLine> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.rpc('admin_upsert_reporting_line', {
     p_id: input.id || null,
     p_employee_id: input.employee_id,
@@ -247,6 +243,6 @@ export async function adminUpsertReportingLine(input: {
     p_is_active: input.is_active,
     p_auto_close_previous: input.auto_close_previous,
   });
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return data as ReportingLine;
 }

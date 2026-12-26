@@ -1,11 +1,11 @@
 import { validateDocumentFile } from '@/features/ess/essSchemas';
-import { mapServerError } from '@/lib/errors';
+import { mapFriendlyError } from '@/lib/friendlyErrors';
 import {
   attachPaginationMeta,
   resolvePageRange,
   type AdminListPaginationOptions,
 } from '@/lib/pagination';
-import { supabase } from '@/lib/supabase';
+import { requireSupabaseClient } from '@/lib/supabase';
 import type {
   AttendanceCorrectionLog,
   AttendanceCorrectionRequest,
@@ -15,10 +15,6 @@ import type {
 
 const EVIDENCE_BUCKET = 'correction-evidence';
 
-function requireClient() {
-  if (!supabase) throw new Error('NETWORK_ERROR');
-  return supabase;
-}
 
 function extForMime(mime: string): string {
   if (mime === 'image/jpeg') return 'jpg';
@@ -30,7 +26,7 @@ async function uploadCorrectionEvidence(file: File): Promise<string> {
   const fileErr = validateDocumentFile(file);
   if (fileErr) throw new Error(fileErr);
 
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data: userData } = await client.auth.getUser();
   const uid = userData.user?.id;
   if (!uid) throw new Error('AUTH_REQUIRED');
@@ -41,7 +37,7 @@ async function uploadCorrectionEvidence(file: File): Promise<string> {
     upsert: false,
   });
 
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return path;
 }
 
@@ -50,7 +46,7 @@ export async function listMyAttendanceCorrections(
 ): Promise<AttendanceCorrectionRequest[]> {
   const normalizedId = typeof employeeId === 'string' ? employeeId.trim() : '';
   if (!normalizedId) return [];
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client
     .from('attendance_correction_requests')
     .select('*')
@@ -58,7 +54,7 @@ export async function listMyAttendanceCorrections(
     .order('work_date', { ascending: false })
     .order('created_at', { ascending: false });
 
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return (data ?? []) as AttendanceCorrectionRequest[];
 }
 
@@ -69,7 +65,7 @@ export interface AttendanceCorrectionAdminListOptions extends AdminListPaginatio
 export async function listAdminAttendanceCorrections(
   options?: AttendanceCorrectionAdminListOptions,
 ): Promise<AttendanceCorrectionRequest[]> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { page, pageSize, from, to } = resolvePageRange(options);
   let query = client
     .from('attendance_correction_requests')
@@ -86,7 +82,7 @@ export async function listAdminAttendanceCorrections(
     .order('created_at', { ascending: false })
     .range(from, to);
 
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   const rows = (data ?? []) as unknown as AttendanceCorrectionRequest[];
   return attachPaginationMeta(rows, { count, page, pageSize, to });
 }
@@ -99,7 +95,7 @@ export async function createAttendanceCorrectionRequest(input: {
   reason: string;
   evidenceFile?: File | null;
 }): Promise<AttendanceCorrectionRequest> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   let evidencePath: string | null = null;
   if (input.evidenceFile) {
     evidencePath = await uploadCorrectionEvidence(input.evidenceFile);
@@ -118,7 +114,7 @@ export async function createAttendanceCorrectionRequest(input: {
     if (evidencePath) {
       await client.storage.from(EVIDENCE_BUCKET).remove([evidencePath]);
     }
-    throw new Error(mapServerError(error));
+    throw new Error(mapFriendlyError(error));
   }
 
   return data as AttendanceCorrectionRequest;
@@ -133,7 +129,7 @@ export async function resubmitAttendanceCorrectionRequest(input: {
   existingEvidencePath?: string | null;
   newEvidenceFile?: File | null;
 }): Promise<AttendanceCorrectionRequest> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   let uploadedPath: string | null = null;
   let finalPath = input.existingEvidencePath ?? null;
   if (input.newEvidenceFile) {
@@ -154,7 +150,7 @@ export async function resubmitAttendanceCorrectionRequest(input: {
     if (uploadedPath) {
       await client.storage.from(EVIDENCE_BUCKET).remove([uploadedPath]);
     }
-    throw new Error(mapServerError(error));
+    throw new Error(mapFriendlyError(error));
   }
 
   return data as AttendanceCorrectionRequest;
@@ -163,11 +159,11 @@ export async function resubmitAttendanceCorrectionRequest(input: {
 export async function cancelAttendanceCorrectionRequest(
   correctionId: string,
 ): Promise<AttendanceCorrectionRequest> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.rpc('cancel_attendance_correction_request', {
     p_correction_id: correctionId,
   });
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return data as AttendanceCorrectionRequest;
 }
 
@@ -176,13 +172,13 @@ export async function managerReviewAttendanceCorrection(input: {
   decision: 'approved' | 'returned' | 'rejected';
   note?: string;
 }): Promise<AttendanceCorrectionRequest> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.rpc('manager_review_attendance_correction', {
     p_correction_id: input.correctionId,
     p_decision: input.decision,
     p_note: input.note?.trim() || null,
   });
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return data as AttendanceCorrectionRequest;
 }
 
@@ -191,36 +187,36 @@ export async function reviewAttendanceCorrection(input: {
   decision: 'approved' | 'returned' | 'rejected';
   note?: string;
 }): Promise<AttendanceCorrectionRequest> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.rpc('review_attendance_correction', {
     p_correction_id: input.correctionId,
     p_decision: input.decision,
     p_note: input.note?.trim() || null,
   });
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return data as AttendanceCorrectionRequest;
 }
 
 export async function getManagerAttendanceCorrections(): Promise<ManagerAttendanceCorrection[]> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.rpc('get_manager_attendance_corrections');
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return (data ?? []) as ManagerAttendanceCorrection[];
 }
 
 export async function getAttendanceCorrectionLogs(
   correctionId: string,
 ): Promise<AttendanceCorrectionLog[]> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.rpc('get_attendance_correction_logs', {
     p_correction_id: correctionId,
   });
-  if (error) throw new Error(mapServerError(error));
+  if (error) throw new Error(mapFriendlyError(error));
   return (data ?? []) as AttendanceCorrectionLog[];
 }
 
 export async function createCorrectionEvidenceSignedUrl(path: string): Promise<string> {
-  const client = requireClient();
+  const client = requireSupabaseClient();
   const { data, error } = await client.storage.from(EVIDENCE_BUCKET).createSignedUrl(path, 60);
   if (error || !data?.signedUrl) {
     throw new Error('Gagal membuat tautan bukti koreksi absensi.');
