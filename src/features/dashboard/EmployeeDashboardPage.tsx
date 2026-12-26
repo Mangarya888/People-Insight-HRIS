@@ -104,7 +104,7 @@ export function EmployeeDashboardPage() {
                 <Link
                   key={act.to}
                   to={act.to}
-                  className="group flex min-h-[72px] flex-col justify-between rounded-[10px] border border-border bg-card p-3.5 transition-colors hover:border-primary hover:bg-accent/40 focus-visible:outline-2 focus-visible:outline-ring"
+                  className="group flex min-h-[72px] flex-col justify-between rounded-[10px] border border-border bg-card p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-primary hover:bg-accent/40 hover:shadow-md active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-ring"
                 >
                   <div className="flex items-center gap-2 text-sm font-semibold text-foreground group-hover:text-primary">
                     <Icon className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />

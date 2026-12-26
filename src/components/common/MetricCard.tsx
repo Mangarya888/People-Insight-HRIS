@@ -35,7 +35,7 @@ export function MetricCard({
   return (
     <div
       className={cn(
-        'rounded-[10px] border border-border bg-card p-4 md:p-5',
+        'rounded-[10px] border border-border bg-card p-4 md:p-5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md',
         className,
       )}
       aria-busy={loading || undefined}
@@ -55,7 +55,7 @@ export function MetricCard({
       </div>
       {loading ? (
         <div
-          className="skeleton-shimmer mt-2 h-8 w-24 rounded-md"
+          className="skeleton-shimmer pi-shimmer mt-2 h-8 w-24 rounded-md"
           aria-label={`Memuat ${label}`}
         />
       ) : (
@@ -64,7 +64,7 @@ export function MetricCard({
         </p>
       )}
       {loading ? (
-        <div className="skeleton-shimmer mt-2 h-3.5 w-36 rounded" aria-hidden="true" />
+        <div className="skeleton-shimmer pi-shimmer mt-2 h-3.5 w-36 rounded" aria-hidden="true" />
       ) : (
         <div className="mt-1 space-y-0.5">
           {helper ? <p className="text-xs text-muted-foreground">{helper}</p> : null}

@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { getInitials } from '@/lib/format';
+import { BrandLogo } from '@/components/common/BrandLogo';
 import { useAuth } from '@/features/auth/useAuth';
 import { NotificationBell } from '@/features/notifications/NotificationBell';
 import {
@@ -388,12 +389,9 @@ export function AppShell({ role, pageTitle, children }: AppShellProps) {
       <div className="flex h-16 items-center justify-between border-b border-sidebar-border px-5">
         <Link
           to={role === 'admin' ? '/admin/dashboard' : '/employee/dashboard'}
-          className="flex items-center gap-2.5 focus-visible:outline-2 focus-visible:outline-sidebar-ring rounded"
+          className="inline-flex items-center focus-visible:outline-2 focus-visible:outline-sidebar-ring rounded"
         >
-          <UsersRound className="h-5 w-5 text-brand-celadon" aria-hidden="true" />
-          <span className="text-base font-bold tracking-tight text-white">
-            PeopleInsight
-          </span>
+          <BrandLogo variant="light" size="sm" />
         </Link>
         <button
           type="button"
@@ -619,17 +617,25 @@ export function AppShell({ role, pageTitle, children }: AppShellProps) {
             >
               <Menu className="h-5 w-5" aria-hidden="true" />
             </button>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-xs sm:text-sm font-semibold leading-tight text-foreground lg:hidden">
-                {pageTitle}
-              </p>
-              <p className="hidden lg:flex items-center gap-1.5 truncate text-xs font-medium text-foreground">
-                <Building2 className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
-                <span className="truncate">{activeCompany?.display_name ?? 'PeopleInsight'}</span>
-              </p>
-              <p className="hidden sm:block truncate text-[11px] text-muted-foreground tabular-nums">
-                {companyContextLabel}
-              </p>
+            <div className="flex items-center gap-2 min-w-0 flex-1">
+              <Link
+                to={role === 'admin' ? '/admin/dashboard' : '/employee/dashboard'}
+                className="lg:hidden shrink-0 rounded focus-visible:outline-2 focus-visible:outline-ring"
+              >
+                <BrandLogo variant="dark" size="sm" showWordmark={false} />
+              </Link>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-xs sm:text-sm font-semibold leading-tight text-foreground lg:hidden">
+                  {pageTitle}
+                </p>
+                <p className="hidden lg:flex items-center gap-1.5 truncate text-xs font-medium text-foreground">
+                  <Building2 className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
+                  <span className="truncate">{activeCompany?.display_name ?? 'PeopleInsight'}</span>
+                </p>
+                <p className="hidden sm:block truncate text-[11px] text-muted-foreground tabular-nums">
+                  {companyContextLabel}
+                </p>
+              </div>
             </div>
           </div>
 
@@ -676,7 +682,7 @@ export function AppShell({ role, pageTitle, children }: AppShellProps) {
           tabIndex={-1}
           key={companySwitchNonce ?? 0}
           className={cn(
-            'mx-auto w-full max-w-[1440px] flex-1 px-4 py-5 md:px-6 md:py-6 xl:px-8 xl:py-7 focus:outline-none',
+            'pi-fade-in mx-auto w-full max-w-[1440px] flex-1 px-4 py-5 md:px-6 md:py-6 xl:px-8 xl:py-7 focus:outline-none',
             role === 'employee' ? 'pb-24 lg:pb-8' : 'pb-8',
           )}
         >

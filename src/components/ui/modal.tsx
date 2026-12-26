@@ -151,8 +151,8 @@ export function Modal({
         className={cn(
           'w-full border border-border bg-card text-card-foreground shadow-lg focus:outline-none',
           isDrawer
-            ? 'h-full max-w-md overflow-y-auto border-y-0 border-r-0 p-5 sm:p-6'
-            : cn('max-h-[90vh] overflow-y-auto rounded-xl p-5 sm:p-6', SIZE_CLASS[size]),
+            ? 'pi-fade-in h-full max-w-md overflow-y-auto border-y-0 border-r-0 p-5 sm:p-6'
+            : cn('pi-modal-in max-h-[90vh] overflow-y-auto rounded-xl p-5 sm:p-6', SIZE_CLASS[size]),
           panelClassName,
         )}
       >

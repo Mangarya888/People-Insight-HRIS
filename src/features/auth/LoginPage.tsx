@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, UsersRound } from 'lucide-react';
+import { Eye, EyeOff } from 'lucide-react';
+import { BrandLogo } from '@/components/common/BrandLogo';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useAuth } from '@/features/auth/useAuth';
@@ -54,12 +55,7 @@ export function LoginPage() {
     <div className="min-h-screen bg-background lg:grid lg:grid-cols-12">
       {/* Left 40% Brand Panel (Desktop) */}
       <div className="hidden lg:flex lg:col-span-5 flex-col justify-between bg-sidebar px-10 py-12 text-sidebar-foreground">
-        <div className="flex items-center gap-3">
-          <UsersRound className="h-6 w-6 text-brand-celadon" aria-hidden="true" />
-          <span className="text-xl font-bold tracking-tight text-white">
-            PeopleInsight
-          </span>
-        </div>
+        <BrandLogo variant="light" size="lg" />
 
         <div className="max-w-md space-y-4">
           <p className="text-xs font-medium uppercase tracking-wider text-brand-celadon">
@@ -80,13 +76,10 @@ export function LoginPage() {
       </div>
 
       {/* Right 60% Form Panel */}
-      <main className="flex min-h-screen flex-col justify-center px-4 py-10 sm:px-8 lg:col-span-7 lg:px-16">
+      <main className="pi-fade-in flex min-h-screen flex-col justify-center px-4 py-10 sm:px-8 lg:col-span-7 lg:px-16">
         <div className="mx-auto w-full max-w-[420px]">
-          <div className="mb-8 flex items-center gap-2.5 lg:hidden">
-            <UsersRound className="h-5 w-5 text-primary" aria-hidden="true" />
-            <span className="text-lg font-bold tracking-tight text-foreground">
-              PeopleInsight
-            </span>
+          <div className="mb-6">
+            <BrandLogo variant="dark" size="md" subtitle="HRIS & People Analytics" />
           </div>
 
           <h1 className="text-2xl md:text-[28px] font-semibold tracking-tight text-foreground">

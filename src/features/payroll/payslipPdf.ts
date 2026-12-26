@@ -5,7 +5,9 @@ import type { EmployeePayslip, PayrollStatutoryBreakdown } from '@/types/domain'
 // Official Prussian & Celadon palette (RGB)
 const PRUSSIAN_INK: [number, number, number] = [19, 34, 46]; // #13222E
 const TEAL_PRIMARY: [number, number, number] = [47, 102, 96]; // #2F6660
+const CELADON_ACCENT: [number, number, number] = [152, 196, 186]; // #98C4BA
 const CELADON_WATERMARK: [number, number, number] = [220, 234, 231]; // soft #98C4BA tint
+const PURE_WHITE: [number, number, number] = [255, 255, 255];
 const SLATE_MUTED: [number, number, number] = [101, 124, 135]; // #657C87
 const BORDER_SUBTLE: [number, number, number] = [220, 228, 226]; // #DCE4E2
 const DANGER_INK: [number, number, number] = [153, 27, 27]; // #991B1B
@@ -34,19 +36,33 @@ export function buildPayslipPdfDoc(
   doc.setFont('helvetica', 'bold');
   doc.text('SIMULASI', 105, 152, { align: 'center', angle: 35 });
 
+  // Geometric BrandLogo Vector Emblem (Prussian badge + Celadon people node + rising insight bars)
+  doc.setFillColor(...PRUSSIAN_INK);
+  doc.setDrawColor(...TEAL_PRIMARY);
+  doc.setLineWidth(0.35);
+  doc.roundedRect(20, 15.5, 11, 11, 2.2, 2.2, 'FD');
+
+  doc.setFillColor(...CELADON_ACCENT);
+  doc.circle(23.1, 18.7, 0.8, 'F');
+  doc.roundedRect(22.35, 20.3, 1.5, 4.1, 0.5, 0.5, 'F');
+
+  doc.setFillColor(...PURE_WHITE);
+  doc.roundedRect(24.75, 19.3, 1.5, 5.1, 0.5, 0.5, 'F');
+  doc.roundedRect(27.15, 17.6, 1.5, 6.8, 0.5, 0.5, 'F');
+
   // Header
   doc.setTextColor(...PRUSSIAN_INK);
   doc.setFontSize(17);
   doc.setFont('helvetica', 'bold');
-  doc.text('PeopleInsight - Slip Gaji (SIMULASI)', 20, 24);
+  doc.text('PeopleInsight - Slip Gaji (SIMULASI)', 34, 22.5);
 
   doc.setFontSize(9);
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(...SLATE_MUTED);
   doc.text(
     `${PAYSLIP_SIMULATION_DISCLAIMER} (${iso}) | Non-filing & tanpa transfer bank riil.`,
-    20,
-    30.5,
+    34,
+    29,
   );
 
   doc.setDrawColor(...BORDER_SUBTLE);

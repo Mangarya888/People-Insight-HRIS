@@ -168,6 +168,28 @@
   font-variant-numeric: tabular-nums;
 }
 
+@keyframes pi-fade-in {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pi-modal-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
 @keyframes pi-shimmer {
   0% {
     background-position: -200% 0;
@@ -177,12 +199,21 @@
   }
 }
 
-.skeleton-shimmer {
+.pi-fade-in {
+  animation: pi-fade-in 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.pi-modal-in {
+  animation: pi-modal-in 160ms ease-out both;
+}
+
+.skeleton-shimmer,
+.pi-shimmer {
   background-color: var(--secondary);
   background-image: linear-gradient(
     90deg,
     var(--secondary) 25%,
-    var(--border) 50%,
+    var(--background) 50%,
     var(--secondary) 75%
   );
   background-size: 200% 100%;
@@ -196,5 +227,6 @@
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

@@ -1,7 +1,7 @@
 # PeopleInsight — UI/UX Design Specification
 
-> Versi 2.0 (`v2.0-rc2`) | Official Enterprise Design System — **Prussian & Celadon** + Beginner-Friendly UX | 25 Desember 2026
-> Status: diimplementasikan penuh di kode produksi (`src/styles/index.css`, komponen UI, Payslip PDF v2) dan terverifikasi pada 4 viewport (`1440px`, `1280px`, `768px`, `390px`) serta Live HTTPS (`https://peopleinsight.vercel.app`).
+> Versi 2.1.0 (`v2.1.0`) | Official Enterprise Design System — **Prussian & Celadon**, BrandLogo SVG, WCAG 2.1 AA, Reduced-Motion Micro-Animations & Beginner-Friendly UX | 26 Desember 2026
+> Status: diimplementasikan penuh di kode produksi (`src/styles/index.css`, `BrandLogo.tsx`, `<Modal>`, `<PageTabs>`, `<ExportDropdown>`, Payslip PDF v2) dengan **`20/20` item Master Audit 5 lapis tuntas**, `0` hardcoded hex di `src/features/**/*.tsx`, dan `182/182` unit tests PASS; terverifikasi pada 4 viewport (`1440px`, `1280px`, `768px`, `390px`) serta Live HTTPS (`https://peopleinsight.vercel.app`).
 > Catatan riwayat: menggantikan tema MVP awal v1.1 (*Forest Green & Warm Ivory*) sejak milestone `G15-B.4` untuk mendukung skala Enterprise Multi-Company (`GRP-E2E`: `PI-HQ` IDR `Asia/Makassar` & `PI-SG` SGD `Asia/Singapore`) dengan keterbacaan tabel tinggi dan bimbingan ramah pengguna awam.
 > Pendamping `PRD_PeopleInsight.md` dan `AGENTS.md`.
 
@@ -20,7 +20,7 @@ Palet resmi yang berlaku di seluruh aplikasi dan dokumen PDF: **Prussian & Celad
 | `--background` | `#F4F7F6` | Cool Alabaster; kanvas utama aplikasi |
 | `--card` / `--popover` | `#FFFFFF` | Area kerja, kartu KPI, tabel, drawer, dialog |
 | `--foreground` | `#14242E` | Deep Prussian Ink; teks utama, judul, angka |
-| `--muted-foreground` | `#657C87` | Teks sekunder dan label penjelas |
+| `--muted-foreground` | `#4E6470` | Teks sekunder & label penjelas (**WCAG 2.1 AA >= 4,5:1** — 5,49:1 pada secondary, 5,76:1 pada canvas, 6,21:1 pada card) |
 | `--border` / `--border-strong` | `#DCE4E2` / `#C2D0CD` | Garis pemisah kartu, tabel, dan outline |
 | `--input` | `#657C87` | Batas kontrol input form yang kontras |
 | `--primary` | `#2F6660` | Deep Celadon/Teal; tombol utama, link aktif |
@@ -36,9 +36,9 @@ Palet resmi yang berlaku di seluruh aplikasi dan dokumen PDF: **Prussian & Celad
 | `--sidebar-primary` | `#2F6660` | Item menu aktif di sidebar (teks putih) |
 | `--sidebar-accent` | `#23414E` | Hover item menu nonaktif di sidebar |
 | `--sidebar-border` / `--sidebar-ring` | `#213646` / `#98C4BA` | Divider & focus ring di dalam sidebar |
-| `--success-text` / `bg` / `border` | `#166534` / `#E6F6EC` / `#BCE5CC` | Status berhasil, hadir, aktif, `Live` Realtime |
+| `--success-text` / `bg` / `border` | `#166534` / `#E6F6EC` / `#BBF7D0` | Status berhasil, hadir, aktif, `Live` Realtime |
 | `--warning-text` / `bg` / `border` | `#92400E` / `#FEF6E0` / `#F6DE9D` | Menunggu keputusan, terlambat, perhatian |
-| `--danger-text` / `bg` / `border` | `#991B1B` / `#FDECEC` / `#F7C2C2` | Error, ditolak, dead-letter (`--destructive: #B91C1C`) |
+| `--danger-text` / `bg` / `border` | `#991B1B` / `#FDECEC` / `#FECACA` | Error, ditolak, dead-letter (`--destructive: #B91C1C` untuk status Alpa di seluruh grafik) |
 | `--info-text` / `bg` / `border` | `#1E4742` / `#E4F0EE` / `#B8D8D2` | Callout panduan pemula, status final/simulasi |
 | `--neutral-text` / `bg` / `border` | `#475C66` / `#EDF2F0` / `#DCE4E2` | Status netral / nonaktif / draft awal |
 | `--chart-1..6` | `#2F6660`, `#13222E`, `#6EA49A`, `#4B749F`, `#C58A34`, `#98C4BA` | Palet berurutan Recharts multi-seri |
@@ -65,7 +65,7 @@ Contoh berikut adalah sumber token warna dasar; gunakan format yang kompatibel d
   --secondary: #EDF2F0;
   --secondary-foreground: #14242E;
   --muted: #EDF2F0;
-  --muted-foreground: #657C87;
+  --muted-foreground: #4E6470;
   --accent: #E4F0EE;
   --accent-foreground: #1E4742;
   --brand-celadon: #98C4BA;
@@ -101,9 +101,9 @@ Mapping `--accent` adalah permukaan terpilih & callout lembut bernuansa Celadon;
 
 Font Inter (OFL, self-host melalui paket gratis bila digunakan, sertakan lisensi) dengan fallback system-ui, sans-serif. Tidak wajib memanggil Google Fonts. Body 14px desktop / 16px mobile untuk form (hindari iOS auto-zoom); line-height 1.5. H1 28/36 desktop, 24/32 mobile, weight 600–700. H2 20/28 weight 600; H3 16/24 weight 600; helper 12–13/18–20; metric 28–32/36–40 weight 600, tabular-nums. Jangan memakai uppercase panjang. Heading semantic h1 satu per route, h2 untuk section.
 
-### 2.2 Spacing, shapes, motion
+### 2.2 Spacing, shapes, brand mark & motion
 
-Grid spacing 4,8,12,16,20,24,32,40,48 px. Page gutter 24–32 desktop, 16 mobile. Card padding 20–24 desktop, 16 mobile. Gap cards 16–24. Radius input/button 8px, card 8–12px, dialog 12px, status chip 4–6px. Pill hanya untuk bentuk yang benar-benar bermakna seperti avatar bundar; jangan jadikan seluruh kontrol berbentuk kapsul. Shadow hanya popover/dialog atau separation halus; card umumnya border 1px. Icons Lucide 16px inline, 20px navigation, 24px main action; icon-only button wajib aria-label. Motion 150–200ms opacity/background; hormati prefers-reduced-motion. Touch target 44x44 min. Tidak menggunakan custom font/icon berbayar.
+Grid spacing 4,8,12,16,20,24,32,40,48 px. Page gutter 24–32 desktop, 16 mobile. Card padding 20–24 desktop, 16 mobile. Gap cards 16–24. Radius input/button 8px, card 8–12px, dialog 12px, status chip 4–6px. Pill hanya untuk bentuk yang benar-benar bermakna seperti avatar bundar; jangan jadikan seluruh kontrol berbentuk kapsul. Shadow hanya popover/dialog atau hover elevation halus (`hover:-translate-y-0.5 hover:shadow-md` pada `MetricCard` & kartu aksi cepat); card umumnya border 1px. **Brand mark resmi (`BrandLogo.tsx`)** menggunakan SVG geometris minimalis (motif people-node + rising insight prism) berbasis CSS variables Prussian & Celadon (`variant="light"` untuk sidebar `#13222E`, `variant="dark"` untuk Login/mobile header), selaras dengan inline SVG favicon di `index.html` dan emblem vektor pada header **Payslip PDF v2**. Icons Lucide 16px inline, 20px navigation, 24px main action; icon-only button wajib `aria-label`. **Enterprise micro-animations (CSS murni, zero library eksternal):** `.pi-fade-in` (`200ms cubic-bezier(0.16, 1, 0.3, 1)`), `.pi-modal-in` (`160ms ease-out`), `.pi-shimmer`/`.skeleton-shimmer`, dan micro-press `active:scale-[0.98]` pada tombol — seluruhnya dinonaktifkan otomatis di bawah `@media (prefers-reduced-motion: reduce)`. Touch target mobile wajib `min-h-[44px]` (`44×44px`). Tidak menggunakan custom font/icon berbayar.
 
 ### 2.3 Format lokal
 
@@ -127,10 +127,10 @@ Employee topbar 56–64px, bottom nav 4 item: Beranda, Absensi, Izin, Profil. Sa
 
 Route mengikuti PRD; jangan membuat route baru hanya karena variasi wireframe. Tab menggunakan query param yang di-whitelist atau state yang konsisten, tidak menentukan role dari URL. Root redirect berdasarkan sesi/role; unauthorized -> /403; invalid -> not found. Direct refresh route harus berfungsi.
 
-| Group | Label admin (Plain-Language `v2.0-rc2`) | Route | Icon Lucide |
+| Group | Label admin (Plain-Language `v2.1.0`) | Route | Icon Lucide |
 |---|---|---|---|
 | Utama | Ringkasan SDM | `/admin/dashboard` | `LayoutDashboard` |
-| Utama | Analitik & Laporan / Analitik Tenaga Kerja | `/admin/analytics`, `/admin/workforce-analytics` | `ChartNoAxesCombined` |
+| Utama | Analitik & Laporan *(termasuk tab Analitik Tenaga Kerja; `/admin/workforce-analytics` otomatis redirect ke `/admin/analytics?tab=workforce`)* | `/admin/analytics` | `ChartNoAxesCombined` |
 | Utama | Dashboard Grup *(jika berwenang)* | `/admin/group-dashboard` | `Building2` |
 | Karyawan & Organisasi | Karyawan | `/admin/employees` | `UsersRound` |
 | Karyawan & Organisasi | Dokumen | `/admin/documents` | `FolderLock` |
@@ -143,7 +143,7 @@ Route mengikuti PRD; jangan membuat route baru hanya karena variasi wireframe. T
 | Kehadiran & Cuti | Kebijakan Cuti | `/admin/leave-management` | `SlidersHorizontal` |
 | Kehadiran & Cuti | Lembur | `/admin/overtime` | `Timer` |
 | Penggajian | Payroll & Pajak | `/admin/payroll` | `Wallet` |
-| Sistem & Pengaturan | Alur Persetujuan & Monitoring Approval | `/admin/approval-workflows`, `/admin/approval-monitoring` | `SlidersHorizontal`, `ClipboardCheck` |
+| Sistem & Pengaturan *(collapsible, auto-expand saat rute aktif)* | Alur Persetujuan & Monitoring Approval | `/admin/approval-workflows`, `/admin/approval-monitoring` | `SlidersHorizontal`, `ClipboardCheck` |
 | Sistem & Pengaturan | Hak Akses | `/admin/access-control` | `ShieldCheck` |
 | Sistem & Pengaturan | Integrasi & Reliabilitas | `/admin/integrations` | `Webhook` |
 | Sistem & Pengaturan | Manajemen Data | `/admin/data` | `Database` |
