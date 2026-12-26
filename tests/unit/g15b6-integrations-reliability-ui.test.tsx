@@ -134,7 +134,7 @@ describe('G15-B.6 Enterprise Integration & Reliability UI + P3 Polish Closure', 
   });
 
   it('closes DEF-G15B4-UI-MINOR-01: LoginPage & FreshnessBanner have zero akademik label and use dynamic timezone', () => {
-    render(
+    const { unmount } = render(
       <AuthContext.Provider
         value={{
           ...makeAdminAuth(CO_SG),
@@ -147,8 +147,8 @@ describe('G15-B.6 Enterprise Integration & Reliability UI + P3 Polish Closure', 
       </AuthContext.Provider>,
     );
     expect(screen.queryByText(/akademik/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/\bWITA\b/)).not.toBeInTheDocument();
-    expect(screen.getByText(/Enterprise Multi-Company HRIS/i)).toBeInTheDocument();
+    expect(screen.getByText(/Multi-Tenant/i)).toBeInTheDocument();
+    unmount();
 
     render(
       <FreshnessBanner

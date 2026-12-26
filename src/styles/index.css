@@ -264,3 +264,286 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* === Time-Aware Login Atmospheres === */
+.pi-mood-morning,
+.pi-mood-day,
+.pi-mood-evening,
+.pi-mood-night {
+  transition: background-color 350ms ease, color 300ms ease;
+}
+
+.pi-mood-morning {
+  background-color: #DCE6E3;
+  color: #14242E;
+  background-image:
+    radial-gradient(ellipse 72% 54% at 14% 12%, rgba(152, 196, 186, 0.44), transparent 64%),
+    radial-gradient(ellipse 56% 44% at 88% 18%, rgba(245, 212, 170, 0.38), transparent 60%),
+    radial-gradient(rgba(20, 36, 46, 0.065) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 24px 24px;
+}
+
+.pi-mood-day {
+  background-color: #F4F7F6;
+  color: #14242E;
+  background-image:
+    radial-gradient(ellipse 70% 48% at 50% 0%, rgba(152, 196, 186, 0.26), transparent 66%),
+    radial-gradient(ellipse 50% 42% at 92% 86%, rgba(47, 102, 96, 0.09), transparent 64%),
+    radial-gradient(rgba(20, 36, 46, 0.055) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 24px 24px;
+}
+
+.pi-mood-evening {
+  background-color: #DCD2C9;
+  color: #14242E;
+  background-image:
+    radial-gradient(ellipse 72% 52% at 84% 14%, rgba(181, 85, 36, 0.24), transparent 62%),
+    radial-gradient(ellipse 60% 48% at 14% 86%, rgba(47, 102, 96, 0.14), transparent 64%),
+    radial-gradient(rgba(20, 36, 46, 0.065) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 24px 24px;
+}
+
+.pi-mood-night {
+  background-color: #091219;
+  color: #D0DFE6;
+  background-image:
+    radial-gradient(ellipse 68% 50% at 22% 10%, rgba(47, 102, 96, 0.30), transparent 64%),
+    radial-gradient(ellipse 58% 46% at 84% 88%, rgba(19, 34, 46, 0.88), transparent 68%),
+    radial-gradient(rgba(152, 196, 186, 0.085) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 24px 24px;
+}
+
+.pi-glass-light {
+  background-color: rgba(255, 255, 255, 0.82);
+  -webkit-backdrop-filter: blur(22px);
+  backdrop-filter: blur(22px);
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  box-shadow:
+    0 22px 52px -18px rgba(19, 34, 46, 0.14),
+    0 4px 12px -2px rgba(19, 34, 46, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+}
+
+.pi-glass-dark {
+  background-color: rgba(19, 34, 46, 0.78);
+  -webkit-backdrop-filter: blur(22px);
+  backdrop-filter: blur(22px);
+  border: 1px solid rgba(152, 196, 186, 0.18);
+  box-shadow:
+    0 26px 64px -18px rgba(0, 0, 0, 0.62),
+    0 4px 14px -2px rgba(0, 0, 0, 0.36),
+    inset 0 1px 0 rgba(208, 223, 230, 0.09);
+}
+
+.pi-login-heading-light {
+  color: #14242E;
+}
+
+.pi-login-heading-dark {
+  color: #F4F7F6;
+}
+
+.pi-login-muted-light {
+  color: #4E6470;
+}
+
+.pi-login-muted-dark {
+  color: #93AEBC;
+}
+
+.pi-login-accent-morning {
+  color: #2F6660;
+}
+
+.pi-login-accent-day {
+  color: #2F6660;
+}
+
+.pi-login-accent-evening {
+  color: #B55524;
+}
+
+.pi-login-accent-night {
+  color: #98C4BA;
+}
+
+.pi-login-pill-wrap-light {
+  background-color: rgba(255, 255, 255, 0.66);
+  border: 1px solid rgba(20, 36, 46, 0.10);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+.pi-login-pill-wrap-dark {
+  background-color: rgba(19, 34, 46, 0.72);
+  border: 1px solid rgba(152, 196, 186, 0.18);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+.pi-login-pill-btn-light {
+  color: #4E6470;
+}
+
+.pi-login-pill-btn-light:hover {
+  color: #14242E;
+  background-color: rgba(20, 36, 46, 0.05);
+}
+
+.pi-login-pill-btn-dark {
+  color: #93AEBC;
+}
+
+.pi-login-pill-btn-dark:hover {
+  color: #F4F7F6;
+  background-color: rgba(152, 196, 186, 0.10);
+}
+
+.pi-login-pill-active-light {
+  background-color: #FFFFFF;
+  color: #14242E;
+  box-shadow: 0 1px 3px rgba(19, 34, 46, 0.12);
+}
+
+.pi-login-pill-active-dark {
+  background-color: #23414E;
+  color: #FFFFFF;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+
+.pi-login-badge-light {
+  background-color: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(20, 36, 46, 0.10);
+  color: #14242E;
+}
+
+.pi-login-badge-dark {
+  background-color: rgba(19, 34, 46, 0.78);
+  border: 1px solid rgba(152, 196, 186, 0.22);
+  color: #D0DFE6;
+}
+
+.pi-login-input-light {
+  background-color: rgba(255, 255, 255, 0.92);
+  border: 1px solid #C2D0CD;
+  color: #14242E;
+}
+
+.pi-login-input-light::placeholder {
+  color: #657C87;
+}
+
+.pi-login-input-light:focus {
+  border-color: #2F6660;
+  box-shadow: 0 0 0 3px rgba(47, 102, 96, 0.15);
+  outline: none;
+}
+
+.pi-login-input-dark {
+  background-color: rgba(9, 18, 25, 0.68);
+  border: 1px solid rgba(152, 196, 186, 0.24);
+  color: #F4F7F6;
+}
+
+.pi-login-input-dark::placeholder {
+  color: #7E9AA8;
+}
+
+.pi-login-input-dark:focus {
+  border-color: #98C4BA;
+  box-shadow: 0 0 0 3px rgba(152, 196, 186, 0.18);
+  outline: none;
+}
+
+.pi-login-alert-error-light {
+  background-color: #FDECEC;
+  border: 1px solid #FECACA;
+  color: #991B1B;
+}
+
+.pi-login-alert-error-dark {
+  background-color: rgba(153, 27, 27, 0.24);
+  border: 1px solid rgba(248, 113, 113, 0.36);
+  color: #FECACA;
+}
+
+.pi-login-alert-info-light {
+  background-color: #E4F0EE;
+  border: 1px solid #B8D8D2;
+  color: #1E4742;
+}
+
+.pi-login-alert-info-dark {
+  background-color: rgba(47, 102, 96, 0.28);
+  border: 1px solid rgba(152, 196, 186, 0.32);
+  color: #D0EFE9;
+}
+
+.pi-login-alert-warn-light {
+  background-color: #FEF6E0;
+  border: 1px solid #F6DE9D;
+  color: #92400E;
+}
+
+.pi-login-alert-warn-dark {
+  background-color: rgba(146, 64, 14, 0.26);
+  border: 1px solid rgba(246, 222, 157, 0.30);
+  color: #FDE68A;
+}
+
+.pi-login-footer-light {
+  background-color: rgba(237, 242, 240, 0.65);
+  border-top: 1px solid rgba(20, 36, 46, 0.08);
+  color: #4E6470;
+}
+
+.pi-login-footer-dark {
+  background-color: rgba(9, 18, 25, 0.48);
+  border-top: 1px solid rgba(152, 196, 186, 0.14);
+  color: #93AEBC;
+}
+
+.pi-login-clockbar-light {
+  border-top: 1px solid rgba(20, 36, 46, 0.08);
+  color: #4E6470;
+}
+
+.pi-login-clockbar-dark {
+  border-top: 1px solid rgba(152, 196, 186, 0.12);
+  color: #93AEBC;
+}
+
+@keyframes piPulseDot {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.84);
+  }
+}
+
+.pi-live-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background-color: #2F6660;
+  animation: piPulseDot 2.2s ease-in-out infinite;
+}
+
+.pi-mood-night .pi-live-dot {
+  background-color: #98C4BA;
+}
+
+.pi-mood-evening .pi-live-dot {
+  background-color: #B55524;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pi-live-dot {
+    animation: none;
+  }
+}

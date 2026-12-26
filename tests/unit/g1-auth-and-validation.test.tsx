@@ -22,9 +22,10 @@ describe('Gate G1 Auth Guards & Validation', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByRole('heading', { name: 'Masuk ke PeopleInsight' }),
+        screen.getByRole('heading', { level: 1, name: /^Selamat (pagi|siang|sore|malam)\.$/i }),
       ).toBeInTheDocument();
     });
+    expect(screen.getByRole('button', { name: /Masuk ke Ruang Kerja/i })).toBeInTheDocument();
     expect(screen.queryByText(/Pratinjau HR Admin/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Daftar akun/i)).not.toBeInTheDocument();
   });
@@ -40,7 +41,7 @@ describe('Gate G1 Auth Guards & Validation', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByRole('heading', { name: 'Masuk ke PeopleInsight' }),
+        screen.getByRole('heading', { level: 1, name: /^Selamat (pagi|siang|sore|malam)\.$/i }),
       ).toBeInTheDocument();
     });
   });
