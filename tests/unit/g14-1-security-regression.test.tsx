@@ -301,7 +301,7 @@ describe('G14.1 — Enterprise Multi-Tenant Frontend Security Regression (Mocked
 
     // group_admin option hidden on Memberships tab
     fireEvent.click(screen.getByRole('tab', { name: /Keanggotaan Pengguna/i }));
-    expect(screen.queryByRole('option', { name: 'group_admin' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Admin Grup' })).not.toBeInTheDocument();
   });
 
   it('F13: Explicit global super_admin DOES see Group Creation, Company Creation, and group_admin role assignment', async () => {
@@ -335,7 +335,9 @@ describe('G14.1 — Enterprise Multi-Tenant Frontend Security Regression (Mocked
     expect(screen.getByText('Tambah Grup Perusahaan')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('tab', { name: /Keanggotaan Pengguna/i }));
-    expect(screen.getByRole('option', { name: 'group_admin' })).toBeInTheDocument();
+    const groupAdminOption = screen.getByRole('option', { name: 'Admin Grup' }) as HTMLOptionElement;
+    expect(groupAdminOption).toBeInTheDocument();
+    expect(groupAdminOption.value).toBe('group_admin');
   });
 
   it('F09: Group Dashboard renders "Terkunci" and hides currency payroll cards when backend masks payroll for non-payroll roles', async () => {

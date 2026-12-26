@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
+import { EmptyState } from '@/components/common/EmptyState';
 import { MetricCard } from '@/components/common/MetricCard';
 import { PageHeader } from '@/components/common/PageHeader';
 import { StatusChip } from '@/components/common/StatusChip';
@@ -421,7 +422,15 @@ export function AdminIntegrationsPage() {
         >
           <MetricCard
             label="Status reliabilitas"
-            value={latestAudit ? latestAudit.overall_status.toUpperCase() : 'BELUM DIAUDIT'}
+            value={
+              latestAudit
+                ? latestAudit.overall_status === 'healthy'
+                  ? 'Sehat'
+                  : latestAudit.overall_status === 'degraded'
+                    ? 'Peringatan'
+                    : 'Kritis'
+                : 'Belum diaudit'
+            }
             helper={
               latestAudit
                 ? `Audit terakhir: ${formatDateID(latestAudit.created_at)}, ${formatTimeInTimezone(
@@ -447,7 +456,7 @@ export function AdminIntegrationsPage() {
             value={latestAudit ? `${Number(latestAudit.secdef_safe_pct).toFixed(2)}%` : '—'}
             helper={
               latestAudit?.details?.secdef_safe != null
-                ? `${latestAudit.details.secdef_safe}/${latestAudit.details.secdef_total} fungsi · ${latestAudit.private_buckets_count} bucket privat`
+                ? `${latestAudit.details.secdef_safe}/${latestAudit.details.secdef_total} fungsi · ${latestAudit.private_buckets_count} penyimpanan aman`
                 : 'search_path aman & 0 unvalidated'
             }
             loading={loading}
@@ -470,7 +479,7 @@ export function AdminIntegrationsPage() {
               />
               <span className="tabular-nums">
                 Unvalidated constraints: <strong>{latestAudit.unvalidated_constraints_count}</strong>{' '}
-                · Bucket privat: <strong>{latestAudit.private_buckets_count}</strong>
+                · Penyimpanan aman: <strong>{latestAudit.private_buckets_count}</strong>
               </span>
             </div>
             <span className="tabular-nums">
@@ -613,11 +622,13 @@ export function AdminIntegrationsPage() {
                   <tbody className="divide-y divide-border">
                     {filteredEvents.length === 0 ? (
                       <tr>
-                        <td
-                          colSpan={5}
-                          className="px-4 py-8 text-center text-sm text-muted-foreground"
-                        >
-                          Belum ada event outbox pada filter ini.
+                        <td colSpan={5} className="px-4 py-4">
+                          <EmptyState
+                            compact
+                            icon={Activity}
+                            title="Belum ada event outbox"
+                            description="Emit event sintetis atau ubah filter status untuk meninjau antrean pengiriman."
+                          />
                         </td>
                       </tr>
                     ) : (

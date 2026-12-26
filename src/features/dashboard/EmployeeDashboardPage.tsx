@@ -7,17 +7,45 @@ import { Button } from '@/components/ui/button';
 import { getMyTodayAttendance } from '@/features/attendance/attendanceService';
 import { useAuth } from '@/features/auth/useAuth';
 import { getMySummary } from '@/features/ess/essService';
-import { formatTimeInTimezone } from '@/lib/geo';
+import { formatTimeInTimezone, getTimezoneShortLabel } from '@/lib/geo';
 import type { AttendanceRecord, EmployeeSummary } from '@/types/domain';
+
+function formatLiveClockInTimezone(date: Date, timeZone: string): string {
+  try {
+    return new Intl.DateTimeFormat('id-ID', {
+      timeZone,
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false,
+    })
+      .format(date)
+      .replace(/\./g, ':');
+  } catch {
+    return date.toTimeString().slice(0, 8);
+  }
+}
 
 export function EmployeeDashboardPage() {
   const { context, companies, activeCompanyId } = useAuth();
   const activeCompany = (companies ?? []).find((c) => c.id === activeCompanyId) ?? null;
   const activeTimezone = activeCompany?.timezone ?? 'Asia/Makassar';
+  const tzLabel = getTimezoneShortLabel(activeTimezone);
   const firstName = context?.full_name?.split(' ')[0] ?? 'Karyawan';
   const [summary, setSummary] = React.useState<EmployeeSummary | null>(null);
   const [todayAtt, setTodayAtt] = React.useState<AttendanceRecord | null>(null);
   const [loading, setLoading] = React.useState(true);
+  const [nowClock, setNowClock] = React.useState(() =>
+    formatLiveClockInTimezone(new Date(), activeTimezone),
+  );
+
+  React.useEffect(() => {
+    setNowClock(formatLiveClockInTimezone(new Date(), activeTimezone));
+    const id = window.setInterval(() => {
+      setNowClock(formatLiveClockInTimezone(new Date(), activeTimezone));
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [activeTimezone]);
 
   React.useEffect(() => {
     let active = true;
@@ -121,7 +149,12 @@ export function EmployeeDashboardPage() {
           {/* Today Attendance Card (never requests GPS/camera on load) */}
           <section className="rounded-[10px] border border-border bg-card p-5 space-y-3 lg:col-span-6">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-base font-semibold text-foreground">Absensi hari ini</h2>
+              <div>
+                <h2 className="text-base font-semibold text-foreground">Absensi hari ini</h2>
+                <p className="text-xs text-muted-foreground tabular-nums">
+                  Waktu lokal: <strong className="text-foreground">{nowClock}</strong> {tzLabel}
+                </p>
+              </div>
               {loading ? (
                 <StatusChip label="Memuat" tone="neutral" />
               ) : todayAtt?.check_out_at ? (
@@ -150,7 +183,7 @@ export function EmployeeDashboardPage() {
 
             <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap">
               <Link to="/employee/attendance" className="w-full sm:w-auto">
-                <Button size="sm" className="w-full sm:w-auto">
+                <Button className="min-h-[48px] w-full sm:w-auto">
                   {!todayAtt
                     ? 'Absen masuk'
                     : !todayAtt.check_out_at
@@ -159,7 +192,7 @@ export function EmployeeDashboardPage() {
                 </Button>
               </Link>
               <Link to="/employee/leaves" className="w-full sm:w-auto">
-                <Button variant="outline" size="sm" className="w-full sm:w-auto">
+                <Button variant="outline" className="min-h-[48px] w-full sm:w-auto">
                   Ajukan izin
                 </Button>
               </Link>
@@ -189,7 +222,7 @@ export function EmployeeDashboardPage() {
               </div>
             ) : null}
             <p className="text-xs text-muted-foreground">
-              Dokumen wajib (KTP SAMPLE &amp; CV):{' '}
+              Dokumen wajib (KTP &amp; CV):{' '}
               <strong>
                 {summary
                   ? `${summary.required_docs_verified} dari ${summary.required_docs_total} terverifikasi`

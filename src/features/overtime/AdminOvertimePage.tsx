@@ -74,10 +74,10 @@ export function AdminOvertimePage() {
   }, [loadAll]);
 
   return (
-    <AppShell role="admin" pageTitle="Manajemen Lembur">
+    <AppShell role="admin" pageTitle="Lembur">
       <div className="space-y-6">
         <PageHeader
-          title="Manajemen Lembur"
+          title="Lembur"
           description="Tinjau pengajuan lembur karyawan, verifikasi realisasi absensi, dan atur tarif perhitungan otomatis ke payroll."
         />
 

@@ -28,6 +28,7 @@ export interface NavItem {
   label: string;
   labelSuffix?: string;
   srAlias?: string;
+  keywords?: string;
   to: string;
   icon: React.ComponentType<{ className?: string }>;
   group?: string;
@@ -49,6 +50,7 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
   // 1. Utama
   {
     label: 'Ringkasan SDM',
+    keywords: 'beranda home dashboard ikhtisar ringkasan',
     to: '/admin/dashboard',
     icon: LayoutDashboard,
     group: 'Utama',
@@ -65,6 +67,7 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
   },
   {
     label: 'Analitik & Laporan',
+    keywords: 'analitik laporan grafik chart kpi report export workforce',
     to: '/admin/analytics',
     icon: ChartNoAxesCombined,
     group: 'Utama',
@@ -72,6 +75,7 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
   },
   {
     label: 'Dashboard Grup',
+    keywords: 'grup holding konsolidasi multi-company group',
     to: '/admin/group-dashboard',
     icon: Globe,
     group: 'Utama',
@@ -81,6 +85,7 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
   // 2. Karyawan & Organisasi
   {
     label: 'Karyawan',
+    keywords: 'karyawan pegawai staf employee directory onboarding offboarding',
     to: '/admin/employees',
     icon: UsersRound,
     group: 'Karyawan & Organisasi',
@@ -88,6 +93,7 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
   },
   {
     label: 'Dokumen',
+    keywords: 'dokumen berkas ktp cv verifikasi document',
     to: '/admin/documents',
     icon: FolderLock,
     group: 'Karyawan & Organisasi',
@@ -95,6 +101,7 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
   },
   {
     label: 'Struktur Organisasi',
+    keywords: 'struktur bagan departemen divisi cabang jabatan grade org chart',
     to: '/admin/organization',
     icon: Network,
     group: 'Karyawan & Organisasi',
@@ -102,6 +109,7 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
   },
   {
     label: 'Perusahaan',
+    keywords: 'perusahaan entitas company grup cabang',
     to: '/admin/companies',
     icon: Building2,
     group: 'Karyawan & Organisasi',
@@ -111,6 +119,7 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
   // 3. Operasional & Penggajian
   {
     label: 'Absensi',
+    keywords: 'absen absensi hadir kehadiran check-in check-out clock attendance',
     to: '/admin/attendance',
     icon: Clock,
     group: 'Operasional & Penggajian',
@@ -118,6 +127,7 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
   },
   {
     label: 'Koreksi Absensi',
+    keywords: 'koreksi perbaikan lupa absen correction',
     to: '/admin/attendance-corrections',
     icon: FileCheck2,
     group: 'Operasional & Penggajian',
@@ -125,6 +135,7 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
   },
   {
     label: 'Shift & Jadwal',
+    keywords: 'shift jadwal rotasi kalender schedule',
     to: '/admin/workforce-scheduling',
     icon: CalendarClock,
     group: 'Operasional & Penggajian',
@@ -132,6 +143,7 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
   },
   {
     label: 'Izin & Cuti',
+    keywords: 'cuti izin sakit tahunan leave',
     to: '/admin/leaves',
     icon: CalendarDays,
     group: 'Operasional & Penggajian',
@@ -139,6 +151,7 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
   },
   {
     label: 'Kebijakan Cuti',
+    keywords: 'kebijakan saldo kuota akrual leave policy',
     to: '/admin/leave-management',
     icon: BookOpenCheck,
     group: 'Operasional & Penggajian',
@@ -146,6 +159,7 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
   },
   {
     label: 'Lembur',
+    keywords: 'lembur overtime jam tambahan',
     to: '/admin/overtime',
     icon: Hourglass,
     group: 'Operasional & Penggajian',
@@ -154,6 +168,7 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
   {
     label: 'Payroll',
     labelSuffix: ' & Pajak',
+    keywords: 'gaji slip pajak pph bpjs thr salary payslip bank batch',
     to: '/admin/payroll',
     icon: Wallet,
     group: 'Operasional & Penggajian',
@@ -163,13 +178,16 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
   // 4. Sistem & Pengaturan
   {
     label: 'Alur Persetujuan',
+    keywords: 'alur persetujuan workflow approval sla',
     to: '/admin/approval-workflows',
     icon: GitBranch,
     group: 'Sistem & Pengaturan',
     requiredPermissions: ['access_control.view', 'access_control.manage', 'organization.manage'],
   },
   {
-    label: 'Monitoring Approval',
+    label: 'Monitoring Persetujuan',
+    srAlias: 'Monitoring Approval',
+    keywords: 'monitoring antrean persetujuan approval sla eskalasi',
     to: '/admin/approval-monitoring',
     icon: ClipboardCheck,
     group: 'Sistem & Pengaturan',
@@ -184,6 +202,7 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
   {
     label: 'Hak Akses',
     srAlias: 'Kontrol akses',
+    keywords: 'hak akses rbac role peran izin delegasi permission',
     to: '/admin/access-control',
     icon: ShieldCheck,
     group: 'Sistem & Pengaturan',
@@ -191,6 +210,7 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
   },
   {
     label: 'Integrasi & Reliabilitas',
+    keywords: 'integrasi webhook api key outbox audit reliabilitas',
     to: '/admin/integrations',
     icon: Webhook,
     group: 'Sistem & Pengaturan',
@@ -198,6 +218,7 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
   },
   {
     label: 'Manajemen Data',
+    keywords: 'data csv impor import etl ekspor export laporan',
     to: '/admin/data',
     icon: Database,
     group: 'Sistem & Pengaturan',
@@ -205,6 +226,7 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
   },
   {
     label: 'Pengaturan Kantor',
+    keywords: 'pengaturan kantor lokasi gps geofence radius jam kerja settings',
     to: '/admin/settings',
     icon: Settings,
     group: 'Sistem & Pengaturan',
@@ -213,25 +235,69 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
 ];
 
 export const EMPLOYEE_NAV_ITEMS: NavItem[] = [
-  { label: 'Beranda', to: '/employee/dashboard', icon: Home, group: 'Layanan Mandiri' },
+  {
+    label: 'Beranda',
+    keywords: 'home dashboard ringkasan',
+    to: '/employee/dashboard',
+    icon: Home,
+    group: 'Layanan Mandiri',
+  },
   {
     label: 'Persetujuan tim',
+    keywords: 'persetujuan approval delegasi inbox',
     to: '/employee/approvals',
     icon: ClipboardCheck,
     group: 'Layanan Mandiri',
   },
-  { label: 'Absensi', to: '/employee/attendance', icon: Clock, group: 'Layanan Mandiri' },
+  {
+    label: 'Absensi',
+    keywords: 'absen hadir check-in check-out clock',
+    to: '/employee/attendance',
+    icon: Clock,
+    group: 'Layanan Mandiri',
+  },
   {
     label: 'Koreksi absen',
+    keywords: 'koreksi lupa absen correction',
     to: '/employee/attendance-corrections',
     icon: FileCheck2,
     group: 'Layanan Mandiri',
   },
-  { label: 'Lembur', to: '/employee/overtime', icon: Hourglass, group: 'Layanan Mandiri' },
-  { label: 'Izin', to: '/employee/leaves', icon: CalendarDays, group: 'Layanan Mandiri' },
-  { label: 'Profil', to: '/employee/profile', icon: User, group: 'Layanan Mandiri' },
-  { label: 'Gaji & slip', to: '/employee/payroll', icon: Wallet, group: 'Layanan Mandiri' },
-  { label: 'Pengaturan', to: '/employee/settings', icon: Settings, group: 'Layanan Mandiri' },
+  {
+    label: 'Lembur',
+    keywords: 'lembur overtime',
+    to: '/employee/overtime',
+    icon: Hourglass,
+    group: 'Layanan Mandiri',
+  },
+  {
+    label: 'Izin',
+    keywords: 'cuti izin sakit leave',
+    to: '/employee/leaves',
+    icon: CalendarDays,
+    group: 'Layanan Mandiri',
+  },
+  {
+    label: 'Profil',
+    keywords: 'profil biodata dokumen ktp cv',
+    to: '/employee/profile',
+    icon: User,
+    group: 'Layanan Mandiri',
+  },
+  {
+    label: 'Gaji & slip',
+    keywords: 'gaji slip payslip payroll pajak pdf',
+    to: '/employee/payroll',
+    icon: Wallet,
+    group: 'Layanan Mandiri',
+  },
+  {
+    label: 'Pengaturan',
+    keywords: 'pengaturan akun password settings',
+    to: '/employee/settings',
+    icon: Settings,
+    group: 'Layanan Mandiri',
+  },
 ];
 
 export const EMPLOYEE_BOTTOM_NAV = [

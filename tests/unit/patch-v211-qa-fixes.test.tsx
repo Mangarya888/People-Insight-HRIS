@@ -269,7 +269,9 @@ describe('Patch v2.1.1 — Live QA Findings Regression Suite (QA-V21-01..05)', (
     fireEvent.click(screen.getByRole('link', { name: /Payroll/i }));
     await waitFor(
       () => {
-        expect(screen.getByRole('heading', { level: 1, name: /^Payroll$/i })).toBeInTheDocument();
+        expect(
+          screen.getByRole('heading', { level: 1, name: /^Payroll & Pajak$/i }),
+        ).toBeInTheDocument();
         expect(screen.getByRole('tab', { name: /Periode payroll/i })).toBeInTheDocument();
       },
       { timeout: 10000 },

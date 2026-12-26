@@ -1,6 +1,7 @@
 import * as React from 'react';
-import { RefreshCw } from 'lucide-react';
+import { RefreshCw, ShieldCheck } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
+import { EmptyState } from '@/components/common/EmptyState';
 import { MetricCard } from '@/components/common/MetricCard';
 import { PageHeader } from '@/components/common/PageHeader';
 import { PageTabs } from '@/components/common/PageTabs';
@@ -147,9 +148,9 @@ export function AdminRbacPage() {
           activeTab === 'dashboard' ? (
             <div className="space-y-6">
               <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-                <MetricCard label="Total role aktif" value={String(overview.summary.total_roles)} />
-                <MetricCard label="Total permission" value={String(overview.summary.total_permissions)} />
-                <MetricCard label="Penugasan role aktif" value={String(overview.summary.active_assignments)} />
+                <MetricCard label="Total peran aktif" value={String(overview.summary.total_roles)} />
+                <MetricCard label="Total izin" value={String(overview.summary.total_permissions)} />
+                <MetricCard label="Penugasan peran aktif" value={String(overview.summary.active_assignments)} />
                 <MetricCard label="Delegasi aktif" value={String(overview.summary.active_delegations)} />
               </div>
 
@@ -158,9 +159,12 @@ export function AdminRbacPage() {
                   Aktivitas Keamanan RBAC Terbaru
                 </h3>
                 {overview.audit_logs.length === 0 ? (
-                  <p className="mt-2 text-xs text-[var(--muted-foreground)]">
-                    Belum ada aktivitas perubahan kontrol akses yang tercatat.
-                  </p>
+                  <EmptyState
+                    compact
+                    icon={ShieldCheck}
+                    title="Belum ada aktivitas perubahan hak akses"
+                    description="Setiap perubahan peran, izin, cakupan, atau delegasi akan tercatat otomatis di sini."
+                  />
                 ) : (
                   <div className="mt-3 overflow-x-auto">
                     <table className="w-full text-left text-xs">
@@ -244,9 +248,12 @@ export function AdminRbacPage() {
               </div>
 
               {filteredLogs.length === 0 ? (
-                <p className="text-xs text-[var(--muted-foreground)]">
-                  Tidak ada log audit yang cocok dengan filter.
-                </p>
+                <EmptyState
+                  compact
+                  icon={ShieldCheck}
+                  title="Tidak ada log audit yang cocok"
+                  description="Ubah kata kunci pencarian atau filter jenis aksi untuk melihat riwayat audit hak akses."
+                />
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">

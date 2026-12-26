@@ -1,8 +1,10 @@
 import * as React from 'react';
 import {
   CartesianGrid,
+  Legend,
   Line,
   LineChart,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -24,7 +26,7 @@ import {
 } from '@/features/companies/companyService';
 import { usePermission } from '@/features/rbac/usePermission';
 import { buildSafeCsv, triggerCsvDownload } from '@/lib/csv';
-import { formatCurrency, formatDateID, formatPercent } from '@/lib/format';
+import { formatCurrency, formatDateID, formatDecimalPercent, formatPercent } from '@/lib/format';
 import { getTodayWitaISO } from '@/lib/geo';
 import { triggerReportPdfDownload } from '@/lib/reportPdf';
 import { buildSafeXlsxBytes, triggerXlsxDownload } from '@/lib/xlsx';
@@ -295,11 +297,27 @@ export function AdminGroupDashboardPage() {
     };
   }, [dashboard]);
 
+  const monthlyTrendChartData = React.useMemo(
+    () =>
+      (dashboard?.monthly_trends ?? []).map((m) => {
+        const denom = m.present_days + m.absent_days;
+        return {
+          ...m,
+          presencePct: denom > 0 ? Number(((m.present_days / denom) * 100).toFixed(1)) : 0,
+        };
+      }),
+    [dashboard?.monthly_trends],
+  );
+  const groupAttendanceSparkline = React.useMemo(
+    () => monthlyTrendChartData.map((m) => m.presencePct),
+    [monthlyTrendChartData],
+  );
+
   return (
-    <AppShell role="admin" pageTitle="Dashboard Konsolidasi Grup">
+    <AppShell role="admin" pageTitle="Dashboard Grup">
       <div className="space-y-6">
         <PageHeader
-          title="Group Management Dashboard"
+          title="Dashboard Grup"
           description="Pelaporan konsolidasi lintas perusahaan terotorisasi (tanpa PII sensitif dan tanpa menggabungkan mata uang berbeda)."
           action={
             <div className="flex flex-wrap gap-2">
@@ -331,7 +349,7 @@ export function AdminGroupDashboardPage() {
 
         {/* Comprehensive Scope C Filter Bar */}
         <div className="rounded-[10px] border border-border bg-card p-4 space-y-3">
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-end gap-3">
             <select
               id="grp-group-filter"
               name="group_filter"
@@ -344,7 +362,7 @@ export function AdminGroupDashboardPage() {
                 setBranchFilter('');
                 setBuFilter('');
               }}
-              className="min-h-[38px] rounded-lg border border-input bg-card px-3 text-xs text-foreground"
+              className="h-9 rounded-lg border border-input bg-card pl-3 pr-8 text-xs text-foreground"
             >
               <option value="">Semua grup terotorisasi</option>
               {groups.map((g) => (
@@ -472,7 +490,7 @@ export function AdminGroupDashboardPage() {
                 type="month"
                 value={monthPreset}
                 onChange={(e) => handleMonthPreset(e.target.value)}
-                className="h-9 w-40 text-xs"
+                className="h-9 w-44 text-xs"
               />
             </div>
             <div className="space-y-1">
@@ -484,7 +502,7 @@ export function AdminGroupDashboardPage() {
                 name="group_year_preset"
                 value={yearPreset}
                 onChange={(e) => handleYearPreset(e.target.value)}
-                className="h-9 rounded-lg border border-input bg-card px-2.5 text-xs text-foreground"
+                className="h-9 rounded-lg border border-input bg-card pl-2.5 pr-8 text-xs text-foreground"
               >
                 <option value="">
                   {hasCustomDateRange ? 'Rentang tanggal kustom' : 'Default (30 hari terakhir)'}
@@ -521,11 +539,12 @@ export function AdminGroupDashboardPage() {
           />
           <MetricCard
             label="Kehadiran Grup"
-            value={`${dashboard?.attendance_summary?.presence_rate_pct ?? 0}%`}
+            value={formatDecimalPercent(dashboard?.attendance_summary?.presence_rate_pct ?? 0, 1)}
             helper={`${dashboard?.attendance_summary?.present_days ?? 0} hadir / ${
               dashboard?.attendance_summary?.expected_days ?? 0
             } hari kerja`}
             target="Target >= 95%"
+            sparklineData={groupAttendanceSparkline}
             loading={loading}
           />
           <MetricCard
@@ -559,6 +578,29 @@ export function AdminGroupDashboardPage() {
             loading={loading}
           />
         </section>
+
+        {/* ELEV-07: Executive Insight Callout (SCR Pattern) */}
+        {dashboard ? (
+          <section
+            aria-label="Sorotan eksekutif grup"
+            className="rounded-[10px] border border-[var(--info-border)] bg-[var(--info-bg)]/50 px-4 py-3.5"
+          >
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-primary">
+              Sorotan Eksekutif Grup
+            </h2>
+            <p className="mt-1 text-sm text-foreground">
+              Konsolidasi{' '}
+              <strong className="tabular-nums">{dashboard.total_companies}</strong> entitas aktif
+              mencatat kehadiran{' '}
+              <strong className="tabular-nums">
+                {formatDecimalPercent(dashboard.attendance_summary?.presence_rate_pct ?? 0, 1)}
+              </strong>{' '}
+              (target SLA 95%) dengan{' '}
+              <strong className="tabular-nums">{dashboard.pending_approvals}</strong> antrean
+              persetujuan menunggu tindak lanjut.
+            </p>
+          </section>
+        ) : null}
 
         {/* Currency-Segregated Payroll Totals */}
         {dashboard && dashboard.payroll_by_currency.length > 0 ? (
@@ -645,7 +687,7 @@ export function AdminGroupDashboardPage() {
                     const latePct =
                       row.present_days_30d > 0
                         ? formatPercent(row.late_days_30d, row.present_days_30d, 1)
-                        : '0%';
+                        : '0,0%';
 
                     return (
                       <tr key={row.company_id}>
@@ -693,16 +735,16 @@ export function AdminGroupDashboardPage() {
             <ChartCard
               className="lg:col-span-6"
               title="Tren Kehadiran Bulanan Grup"
-              subtitle="Hadir vs Alpa dari ringkasan data kehadiran terotorisasi"
+              subtitle="Persentase kehadiran (%) lintas entitas terhadap target SLA 95%"
               isEmpty={
-                (dashboard.monthly_trends ?? []).length === 0 ||
-                (dashboard.monthly_trends ?? []).every(
+                monthlyTrendChartData.length === 0 ||
+                monthlyTrendChartData.every(
                   (m) => m.present_days === 0 && m.absent_days === 0,
                 )
               }
               emptyMessage="Belum ada data tren bulanan pada rentang ini."
               tableView={
-                (dashboard.monthly_trends ?? []).length === 0 ? (
+                monthlyTrendChartData.length === 0 ? (
                   <p className="py-6 text-center text-xs text-muted-foreground">
                     Belum ada data tren bulanan pada rentang ini.
                   </p>
@@ -711,15 +753,19 @@ export function AdminGroupDashboardPage() {
                     <thead>
                       <tr className="border-b border-border text-muted-foreground">
                         <th className="py-2 font-medium">Bulan</th>
+                        <th className="py-2 text-right font-medium">Kehadiran (%)</th>
                         <th className="py-2 text-right font-medium">Hadir</th>
                         <th className="py-2 text-right font-medium">Telat</th>
                         <th className="py-2 text-right font-medium">Alpa</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border">
-                      {(dashboard.monthly_trends ?? []).map((m) => (
+                      {monthlyTrendChartData.map((m) => (
                         <tr key={m.month}>
                           <td className="py-2 font-mono">{m.month}</td>
+                          <td className="py-2 text-right font-medium tabular-nums">
+                            {formatDecimalPercent(m.presencePct, 1)}
+                          </td>
                           <td className="py-2 text-right tabular-nums">{m.present_days}</td>
                           <td className="py-2 text-right tabular-nums">{m.late_days}</td>
                           <td className="py-2 text-right tabular-nums">{m.absent_days}</td>
@@ -732,26 +778,64 @@ export function AdminGroupDashboardPage() {
             >
               <div className="h-[220px] w-full">
                 <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={dashboard.monthly_trends} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
+                  <LineChart
+                    data={monthlyTrendChartData}
+                    margin={{ top: 8, right: 12, left: -12, bottom: 0 }}
+                  >
                     <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
                     <XAxis dataKey="month" tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }} />
-                    <YAxis allowDecimals={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }} />
-                    <Tooltip contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px', fontSize: '12px' }} />
+                    <YAxis
+                      yAxisId="pct"
+                      domain={[0, 100]}
+                      unit="%"
+                      tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }}
+                    />
+                    <YAxis
+                      yAxisId="count"
+                      orientation="right"
+                      allowDecimals={false}
+                      width={32}
+                      tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }}
+                    />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: 'var(--card)',
+                        borderColor: 'var(--border)',
+                        borderRadius: '8px',
+                        fontSize: '12px',
+                      }}
+                    />
+                    <Legend wrapperStyle={{ fontSize: '12px' }} />
+                    <ReferenceLine
+                      yAxisId="pct"
+                      y={95}
+                      stroke="var(--chart-2)"
+                      strokeDasharray="4 4"
+                      label={{
+                        value: 'Target 95%',
+                        position: 'insideTopRight',
+                        fontSize: 11,
+                        fill: 'var(--muted-foreground)',
+                      }}
+                    />
                     <Line
+                      yAxisId="pct"
                       type="monotone"
-                      dataKey="present_days"
-                      name="Hadir"
+                      dataKey="presencePct"
+                      name="Kehadiran (%)"
                       stroke="var(--chart-1)"
                       strokeWidth={2.5}
                       dot={{ r: 3.5, fill: 'var(--chart-1)' }}
                     />
                     <Line
+                      yAxisId="count"
                       type="monotone"
                       dataKey="absent_days"
-                      name="Alpa"
+                      name="Alpa (hari)"
                       stroke="var(--destructive)"
-                      strokeWidth={2.5}
-                      dot={{ r: 3.5, fill: 'var(--destructive)' }}
+                      strokeWidth={2}
+                      strokeDasharray="3 3"
+                      dot={{ r: 3, fill: 'var(--destructive)' }}
                     />
                   </LineChart>
                 </ResponsiveContainer>
@@ -795,7 +879,7 @@ export function AdminGroupDashboardPage() {
                         const deptLatePct =
                           dc.present_days > 0
                             ? formatPercent(dc.late_days, dc.present_days, 1)
-                            : '0%';
+                            : '0,0%';
 
                         return (
                           <tr key={dc.department_id}>

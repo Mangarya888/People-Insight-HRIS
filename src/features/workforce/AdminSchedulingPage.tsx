@@ -90,10 +90,10 @@ export function AdminSchedulingPage() {
   }, [loadAll]);
 
   return (
-    <AppShell role="admin" pageTitle="Penjadwalan & Shift">
+    <AppShell role="admin" pageTitle="Shift & Jadwal">
       <div className="space-y-6">
         <PageHeader
-          title="Manajemen Shift & Penjadwalan Kerja"
+          title="Shift & Jadwal"
           description="Atur kebijakan jam kerja, shift reguler/malam/fleksibel, template rotasi, dan kalender jadwal karyawan."
         />
 
@@ -163,7 +163,7 @@ export function AdminSchedulingPage() {
         ) : (
           <div className="overflow-x-auto rounded-xl border border-border bg-card">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-border bg-secondary/40 text-xs uppercase text-muted-foreground">
+              <thead className="border-b border-border bg-secondary/40 text-xs font-medium text-muted-foreground">
                 <tr>
                   <th className="px-4 py-3">Waktu Ubah</th>
                   <th className="px-4 py-3">Karyawan</th>

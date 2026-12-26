@@ -20,6 +20,7 @@ import {
 } from '@/features/companies/companyService';
 import { useAuth } from '@/features/auth/useAuth';
 import { usePermission } from '@/features/rbac/usePermission';
+import { formatDisplayRoleLabel } from '@/lib/format';
 import type { CompanyGroup, CompanyMembershipRole, CompanySummary } from '@/types/domain';
 
 type CompanyTab = 'companies' | 'groups' | 'settings' | 'memberships';
@@ -247,10 +248,10 @@ export function AdminCompaniesPage() {
   };
 
   return (
-    <AppShell role="admin" pageTitle="Manajemen Perusahaan & Grup">
+    <AppShell role="admin" pageTitle="Perusahaan">
       <div className="space-y-6">
         <PageHeader
-          title="Manajemen Multi-Company & Grup"
+          title="Perusahaan"
           description="Kelola grup perusahaan, entitas perusahaan terisolasi, konfigurasi HR per perusahaan, serta keanggotaan akses pengguna."
           action={
             <Button
@@ -413,7 +414,8 @@ export function AdminCompaniesPage() {
                       {c.legal_name} · Grup: {c.group_name}
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      Zona waktu: {c.timezone} · Mata uang: {c.currency} · Peran Anda: {c.membership_role}
+                      Zona waktu: {c.timezone} · Mata uang: {c.currency} · Peran Anda:{' '}
+                      {formatDisplayRoleLabel(c.membership_role)}
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
@@ -565,9 +567,9 @@ export function AdminCompaniesPage() {
                   onChange={(e) => setMemRole(e.target.value as CompanyMembershipRole)}
                   className="min-h-[40px] w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"
                 >
-                  <option value="member">member</option>
-                  <option value="company_admin">company_admin</option>
-                  {canCreateGroup ? <option value="group_admin">group_admin</option> : null}
+                  <option value="member">Anggota (Member)</option>
+                  <option value="company_admin">Admin Perusahaan</option>
+                  {canCreateGroup ? <option value="group_admin">Admin Grup</option> : null}
                 </select>
               </div>
               <div className="flex items-end pb-2">

@@ -4,11 +4,13 @@ import { Modal } from '@/components/ui/modal';
 import { cn } from '@/lib/utils';
 
 export interface QuickJumpItem {
+  id?: string;
   label: string;
-  to: string;
+  to?: string;
   group: string;
   keywords?: string;
   icon: React.ComponentType<{ className?: string }>;
+  onAction?: () => void;
 }
 
 interface QuickJumpPaletteProps {
@@ -32,10 +34,21 @@ export function QuickJumpPalette({
     const q = query.trim().toLowerCase();
     if (!q) return items;
     return items.filter((item) => {
-      const haystack = `${item.label} ${item.group} ${item.to} ${item.keywords ?? ''}`.toLowerCase();
+      const haystack = `${item.label} ${item.group} ${item.to ?? ''} ${item.keywords ?? ''}`.toLowerCase();
       return haystack.includes(q);
     });
   }, [items, query]);
+
+  const executeItem = (item: QuickJumpItem) => {
+    if (item.onAction) {
+      item.onAction();
+      onClose();
+      return;
+    }
+    if (item.to) {
+      onSelect(item.to);
+    }
+  };
 
   React.useEffect(() => {
     if (!open) return;
@@ -64,7 +77,7 @@ export function QuickJumpPalette({
       event.preventDefault();
       const chosen = filtered[activeIndex] ?? filtered[0];
       if (chosen) {
-        onSelect(chosen.to);
+        executeItem(chosen);
       }
     }
   };
@@ -113,12 +126,12 @@ export function QuickJumpPalette({
             const isSelected = idx === activeIndex;
             return (
               <button
-                key={item.to}
+                key={item.id ?? item.to ?? item.label}
                 type="button"
                 role="option"
                 aria-selected={isSelected}
                 onMouseEnter={() => setActiveIndex(idx)}
-                onClick={() => onSelect(item.to)}
+                onClick={() => executeItem(item)}
                 className={cn(
                   'flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left transition-colors',
                   isSelected

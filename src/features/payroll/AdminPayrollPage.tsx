@@ -245,10 +245,10 @@ export function AdminPayrollPage() {
   ) : null;
 
   return (
-    <AppShell role="admin" pageTitle="Payroll">
+    <AppShell role="admin" pageTitle="Payroll & Pajak">
       <div className="space-y-5">
         <PageHeader
-          title="Payroll"
+          title="Payroll & Pajak"
           description={`Simulasi penggajian multi-entitas (${activeCurrency} · ${activeTimezone}) — non-filing & tanpa transfer bank riil.`}
         />
 

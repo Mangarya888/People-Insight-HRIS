@@ -183,10 +183,10 @@ export function AdminApprovalWorkflowsPage() {
   };
 
   return (
-    <AppShell role="admin" pageTitle="Konfigurasi Workflow Persetujuan">
+    <AppShell role="admin" pageTitle="Alur Persetujuan">
       <div className="space-y-6">
         <PageHeader
-          title="Workflow Persetujuan Enterprise"
+          title="Alur Persetujuan"
           description="Susun alur persetujuan berversi (sekuensial & paralel), batas SLA, delegasi, serta target eskalasi untuk Cuti, Lembur, Koreksi Absensi, dan Payroll."
           action={
             <Button
@@ -503,11 +503,11 @@ export function AdminApprovalWorkflowsPage() {
                           onChange={(e) => handleUpdateStep(idx, { target_role_code: e.target.value })}
                           className="min-h-[40px] w-full rounded-lg border border-input bg-card px-2.5 text-xs text-foreground"
                         >
-                          <option value="super_admin">super_admin</option>
-                          <option value="company_admin">company_admin</option>
-                          <option value="hr_manager">hr_manager</option>
-                          <option value="finance_approver">finance_approver</option>
-                          <option value="department_manager">department_manager</option>
+                          <option value="super_admin">Super Admin</option>
+                          <option value="company_admin">Admin Perusahaan</option>
+                          <option value="hr_manager">Manajer SDM</option>
+                          <option value="finance_approver">Approver Keuangan</option>
+                          <option value="department_manager">Manajer Departemen</option>
                         </select>
                       </div>
                     ) : null}

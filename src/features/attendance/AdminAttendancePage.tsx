@@ -135,11 +135,11 @@ export function AdminAttendancePage() {
   };
 
   return (
-    <AppShell role="admin" pageTitle="Absensi HR">
+    <AppShell role="admin" pageTitle="Absensi">
       <div className="space-y-5">
         <PageHeader
-          title="Absensi karyawan"
-          description="Pantau waktu server, keterlambatan, dan bukti foto privat (read-only)."
+          title="Absensi"
+          description="Pantau waktu server, keterlambatan, dan bukti foto di penyimpanan aman."
           action={<RealtimeLiveBadge status={realtimeStatus} />}
         />
 
@@ -186,7 +186,7 @@ export function AdminAttendancePage() {
               aria-label="Filter departemen absensi"
               value={departmentFilter}
               onChange={(e) => setDepartmentFilter(e.target.value)}
-              className="min-h-[40px] rounded-lg border border-input bg-card px-3 text-sm text-foreground"
+              className="h-9 rounded-lg border border-input bg-card pl-3 pr-8 text-sm text-foreground"
             >
               <option value="">Semua departemen</option>
               {departmentOptions.map((d) => (
@@ -208,7 +208,7 @@ export function AdminAttendancePage() {
               onChange={(e) =>
                 setStatusFilter(e.target.value as 'all' | 'present' | 'late' | 'incomplete')
               }
-              className="min-h-[40px] rounded-lg border border-input bg-card px-3 text-sm text-foreground"
+              className="h-9 rounded-lg border border-input bg-card pl-3 pr-8 text-sm text-foreground"
             >
               <option value="all">Semua status</option>
               <option value="present">Hadir tepat waktu</option>

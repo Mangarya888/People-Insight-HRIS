@@ -151,11 +151,11 @@ export function AdminEmployeesPage() {
   };
 
   return (
-    <AppShell role="admin" pageTitle="Karyawan & Departemen">
+    <AppShell role="admin" pageTitle="Karyawan">
       <div className="space-y-5">
         <PageHeader
           title="Karyawan"
-          description="Kelola data master karyawan, penautan akun terprovision, dan departemen."
+          description="Kelola data master karyawan, penautan akun terdaftar, dan departemen."
           action={
             activeTab === 'employees' ? (
               canCreateEmployee ? (

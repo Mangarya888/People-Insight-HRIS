@@ -33,12 +33,39 @@ import type {
 
 type StepPhase = 'idle' | 'locating' | 'location_ready' | 'camera' | 'preview' | 'submitting' | 'done';
 
+function formatLiveClockInTimezone(date: Date, timeZone: string): string {
+  try {
+    return new Intl.DateTimeFormat('id-ID', {
+      timeZone,
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false,
+    })
+      .format(date)
+      .replace(/\./g, ':');
+  } catch {
+    return date.toTimeString().slice(0, 8);
+  }
+}
+
 export function EmployeeAttendancePage() {
   const { context, companies, activeCompanyId } = useAuth();
   const activeCompany = (companies ?? []).find((c) => c.id === activeCompanyId) ?? null;
   const activeTimezone = activeCompany?.timezone ?? 'Asia/Makassar';
   const tzLabel = getTimezoneShortLabel(activeTimezone);
   const employeeId = context?.employee_id ?? null;
+  const [liveClock, setLiveClock] = React.useState(() =>
+    formatLiveClockInTimezone(new Date(), activeTimezone),
+  );
+
+  React.useEffect(() => {
+    setLiveClock(formatLiveClockInTimezone(new Date(), activeTimezone));
+    const timer = window.setInterval(() => {
+      setLiveClock(formatLiveClockInTimezone(new Date(), activeTimezone));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [activeTimezone]);
   const [tab, setTab] = React.useState<'clock' | 'schedule' | 'history'>('clock');
   const [loading, setLoading] = React.useState(true);
   const [office, setOffice] = React.useState<OfficeLocation | null>(null);
@@ -369,6 +396,37 @@ export function EmployeeAttendancePage() {
                   />
                 </div>
 
+                {/* ELEV-10: Live local clock & clear geofence radius status */}
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-secondary/50 px-3.5 py-2.5">
+                  <div>
+                    <p className="text-[11px] font-medium text-muted-foreground">
+                      Waktu lokal ({tzLabel})
+                    </p>
+                    <p
+                      data-testid="ess-live-clock"
+                      className="text-xl font-semibold tracking-tight text-foreground tabular-nums"
+                    >
+                      {liveClock}
+                    </p>
+                  </div>
+                  <StatusChip
+                    label={
+                      distanceM !== null
+                        ? distanceM <= office.radius_m
+                          ? `Dalam radius · ${Math.round(distanceM)} m / ${office.radius_m} m`
+                          : `Di luar radius · ${Math.round(distanceM)} m / ${office.radius_m} m`
+                        : `Geofence ${office.radius_m} m`
+                    }
+                    tone={
+                      distanceM === null
+                        ? 'neutral'
+                        : distanceM <= office.radius_m
+                          ? 'success'
+                          : 'danger'
+                    }
+                  />
+                </div>
+
                 {errorMsg ? (
                   <div
                     role="alert"
@@ -382,12 +440,16 @@ export function EmployeeAttendancePage() {
                 {phase === 'idle' || phase === 'locating' ? (
                   <Button
                     size="lg"
-                    className="w-full"
+                    className="min-h-[48px] w-full text-sm font-semibold"
                     onClick={() => void handleCheckLocation()}
                     disabled={phase === 'locating'}
                   >
                     <MapPin className="h-4 w-4" aria-hidden="true" />
-                    {phase === 'locating' ? 'Memeriksa lokasi…' : 'Periksa lokasi'}
+                    {phase === 'locating'
+                      ? 'Memeriksa lokasi…'
+                      : attendanceMode === 'check_in'
+                        ? 'Periksa lokasi & Check-in'
+                        : 'Periksa lokasi & Check-out'}
                   </Button>
                 ) : null}
 
@@ -400,14 +462,18 @@ export function EmployeeAttendancePage() {
                         GPS: {Math.round(position.accuracy)} m
                       </p>
                     </div>
-                    <Button size="lg" className="w-full" onClick={() => void handleOpenCamera()}>
+                    <Button
+                      size="lg"
+                      className="min-h-[48px] w-full text-sm font-semibold"
+                      onClick={() => void handleOpenCamera()}
+                    >
                       <Camera className="h-4 w-4" aria-hidden="true" />
                       Buka kamera
                     </Button>
                     <Button
                       variant="outline"
                       size="lg"
-                      className="w-full"
+                      className="min-h-[48px] w-full"
                       onClick={() => void handleCheckLocation()}
                     >
                       Periksa ulang lokasi
@@ -454,6 +520,7 @@ export function EmployeeAttendancePage() {
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                       <Button
                         size="lg"
+                        className="min-h-[48px] font-semibold"
                         onClick={() => void handleConfirmSubmit()}
                         disabled={phase === 'submitting'}
                       >

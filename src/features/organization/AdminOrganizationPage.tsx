@@ -2,6 +2,7 @@ import * as React from 'react';
 import { RefreshCw } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { PageHeader } from '@/components/common/PageHeader';
+import { PageTabs } from '@/components/common/PageTabs';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/features/auth/useAuth';
 import { listEmployees } from '@/features/employees/employeeService';
@@ -86,10 +87,10 @@ export function AdminOrganizationPage() {
   };
 
   return (
-    <AppShell role="admin" pageTitle="Organization Structure">
+    <AppShell role="admin" pageTitle="Struktur Organisasi">
       <div className="space-y-6">
         <PageHeader
-          title="Struktur Organisasi & Penugasan"
+          title="Struktur Organisasi"
           description="Kelola unit bisnis, cabang, hierarki departemen, grade, posisi jabatan, penugasan lintas departemen, serta garis pelaporan."
           action={
             <div className="flex flex-wrap items-center gap-3">
@@ -139,22 +140,12 @@ export function AdminOrganizationPage() {
           </div>
         )}
 
-        <div className="flex flex-wrap gap-2 border-b border-border pb-3">
-          {ORG_TABS.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveTab(tab.id)}
-              className={
-                activeTab === tab.id
-                  ? 'rounded-[8px] bg-primary px-3 py-1.5 text-xs font-medium text-white'
-                  : 'rounded-[8px] border border-border bg-white px-3 py-1.5 text-xs font-medium text-[var(--muted-foreground)] hover:text-foreground'
-              }
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
+        <PageTabs<OrgTab>
+          items={ORG_TABS}
+          value={activeTab}
+          onChange={setActiveTab}
+          ariaLabel="Tab struktur organisasi"
+        />
 
         {loading && !tree ? (
           <div className="rounded-[12px] border border-border bg-white p-8 text-center text-sm text-[var(--muted-foreground)]">

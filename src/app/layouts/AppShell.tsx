@@ -36,7 +36,7 @@ import {
   hasOperationalConsoleAccess,
 } from '@/features/rbac/usePermission';
 import { useSidebarPendingCounts } from '@/hooks/useSidebarPendingCounts';
-import { getInitials } from '@/lib/format';
+import { formatDisplayRoleLabel, getInitials } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type { UserRole } from '@/types/domain';
 
@@ -63,24 +63,6 @@ interface AppShellProps {
   children: React.ReactNode;
 }
 
-function formatDisplayRoleLabel(
-  roleName: string | null | undefined,
-  effectiveRole: UserRole,
-): string {
-  const raw = roleName?.trim();
-  if (!raw) {
-    return effectiveRole === 'admin' ? 'HR Admin' : 'Karyawan';
-  }
-  if (/company admin/i.test(raw) && /legacy|fallback/i.test(raw)) {
-    return 'Admin Perusahaan';
-  }
-  if (/super admin/i.test(raw) && /legacy|fallback/i.test(raw)) {
-    return 'Super Admin';
-  }
-  const cleaned = raw.replace(/\s*\([^)]*(legacy|fallback)[^)]*\)\s*/gi, '').trim();
-  return cleaned || (effectiveRole === 'admin' ? 'Admin Perusahaan' : 'Karyawan');
-}
-
 export function AppShell({ role, pageTitle, children }: AppShellProps) {
   const location = useLocation();
   const navigate = useNavigate();
@@ -104,6 +86,7 @@ export function AppShell({ role, pageTitle, children }: AppShellProps) {
   const [profileMenuOpen, setProfileMenuOpen] = React.useState(false);
   const [quickJumpOpen, setQuickJumpOpen] = React.useState(false);
   const [switchError, setSwitchError] = React.useState<string | null>(null);
+  const [switchNotice, setSwitchNotice] = React.useState<string | null>(null);
 
   const activeGroupForPath = React.useMemo(() => {
     const matched = ADMIN_NAV_ITEMS.find((item) => item.to === location.pathname);
@@ -237,11 +220,23 @@ export function AppShell({ role, pageTitle, children }: AppShellProps) {
   const handleCompanyChange = async (nextCompanyId: string) => {
     if (!switchCompany) return;
     setSwitchError(null);
+    const targetCompany = (companies ?? []).find((c) => c.id === nextCompanyId);
     const res = await switchCompany(nextCompanyId);
     if (!res.ok && res.error) {
       setSwitchError(res.error);
+      setSwitchNotice(null);
+      return;
+    }
+    if (targetCompany) {
+      setSwitchNotice(`Beralih ke ${targetCompany.display_name}`);
     }
   };
+
+  React.useEffect(() => {
+    if (!switchNotice) return;
+    const timer = window.setTimeout(() => setSwitchNotice(null), 3500);
+    return () => window.clearTimeout(timer);
+  }, [switchNotice]);
 
   const groupedAdminNav = React.useMemo(() => {
     const byGroup = new Map<string, NavItem[]>();
@@ -266,12 +261,31 @@ export function AppShell({ role, pageTitle, children }: AppShellProps) {
   }, [visibleAdminItems]);
 
   const quickJumpItems = React.useMemo<QuickJumpItem[]>(() => {
+    const quickActions: QuickJumpItem[] = [
+      {
+        id: 'action-toggle-sidebar',
+        label: 'Toggle Sidebar Mini-Rail',
+        group: 'Aksi Cepat',
+        keywords: 'sidebar collapse mini-rail ciutkan perluas navigasi',
+        icon: sidebarCollapsed ? PanelLeftOpen : PanelLeftClose,
+        onAction: () => toggleSidebarCollapse(),
+      },
+      {
+        id: 'action-sign-out',
+        label: 'Keluar dari Sesi',
+        group: 'Aksi Cepat',
+        keywords: 'logout keluar sign out sesi',
+        icon: LogOut,
+        onAction: () => void handleLogout(),
+      },
+    ];
+
     if (role === 'admin') {
       const list: QuickJumpItem[] = visibleAdminItems.map((item) => ({
         label: getFullNavItemLabel(item),
         to: item.to,
         group: item.group ?? 'Menu',
-        keywords: item.srAlias,
+        keywords: [item.srAlias, item.keywords].filter(Boolean).join(' '),
         icon: item.icon,
       }));
       if (effectiveRole === 'employee') {
@@ -290,13 +304,14 @@ export function AppShell({ role, pageTitle, children }: AppShellProps) {
           },
         );
       }
-      return list;
+      return [...list, ...quickActions];
     }
 
     const list: QuickJumpItem[] = EMPLOYEE_NAV_ITEMS.map((item) => ({
       label: getFullNavItemLabel(item),
       to: item.to,
       group: item.group ?? 'Layanan Mandiri',
+      keywords: [item.srAlias, item.keywords].filter(Boolean).join(' '),
       icon: item.icon,
     }));
     if (hasOperationalNav) {
@@ -305,13 +320,14 @@ export function AppShell({ role, pageTitle, children }: AppShellProps) {
           label: getFullNavItemLabel(item),
           to: item.to,
           group: 'Modul Operasional',
-          keywords: item.srAlias,
+          keywords: [item.srAlias, item.keywords].filter(Boolean).join(' '),
           icon: item.icon,
         });
       }
     }
-    return list;
-  }, [role, visibleAdminItems, effectiveRole, hasOperationalNav]);
+    return [...list, ...quickActions];
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [role, visibleAdminItems, effectiveRole, hasOperationalNav, sidebarCollapsed]);
 
   const canAccessAdminSettings = visibleAdminItems.some((item) => item.to === '/admin/settings');
 
@@ -356,16 +372,18 @@ export function AppShell({ role, pageTitle, children }: AppShellProps) {
             )}
           </span>
           {badgeText ? (
-            <span
-              className={cn(
-                'inline-flex items-center justify-center rounded-full bg-sidebar-primary font-semibold leading-none text-white tabular-nums',
-                collapsed
-                  ? 'absolute right-1.5 top-1 min-w-[16px] px-1 py-0.5 text-[9px]'
-                  : 'shrink-0 min-w-[20px] px-1.5 py-0.5 text-[10px]',
-              )}
-            >
-              {badgeText}
-            </span>
+            collapsed ? (
+              <span
+                data-collapsed-badge-dot="true"
+                className="absolute right-2 top-1.5 h-1.5 w-1.5 rounded-full bg-[var(--brand-celadon)]"
+              >
+                <span className="sr-only">{badgeText} menunggu</span>
+              </span>
+            ) : (
+              <span className="inline-flex shrink-0 min-w-[20px] items-center justify-center rounded-full bg-sidebar-primary px-1.5 py-0.5 text-[10px] font-semibold leading-none text-white tabular-nums">
+                {badgeText}
+              </span>
+            )
           ) : null}
         </Link>
       </li>
@@ -798,6 +816,14 @@ export function AppShell({ role, pageTitle, children }: AppShellProps) {
             role === 'employee' ? 'pb-24 lg:pb-8' : 'pb-8',
           )}
         >
+          {switchNotice ? (
+            <div
+              role="status"
+              className="mb-4 rounded-lg border border-[var(--info-border)] bg-[var(--info-bg)] px-4 py-2 text-xs font-medium text-[var(--info-text)]"
+            >
+              {switchNotice}
+            </div>
+          ) : null}
           {switchError ? (
             <div
               role="alert"

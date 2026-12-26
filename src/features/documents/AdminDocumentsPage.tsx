@@ -156,11 +156,11 @@ export function AdminDocumentsPage() {
   };
 
   return (
-    <AppShell role="admin" pageTitle="Dokumen Karyawan">
+    <AppShell role="admin" pageTitle="Dokumen">
       <div className="space-y-5">
         <PageHeader
-          title="Dokumen karyawan"
-          description="Periksa dan verifikasi dokumen contoh (SAMPLE) dari bucket privat."
+          title="Dokumen"
+          description="Periksa dan verifikasi dokumen karyawan dari penyimpanan aman."
         />
 
         {toastMsg ? (
@@ -254,7 +254,7 @@ export function AdminDocumentsPage() {
                             Belum ada dokumen yang sesuai filter.
                           </p>
                           <p className="text-xs text-muted-foreground">
-                            Dokumen wajib dan pendukung (SAMPLE) yang diunggah mandiri oleh karyawan
+                            Dokumen wajib dan pendukung yang diunggah mandiri oleh karyawan
                             akan muncul di sini untuk diverifikasi HR.
                           </p>
                           <div className="flex flex-wrap justify-center gap-2 pt-1">

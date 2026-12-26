@@ -1,3 +1,5 @@
+import { Network, UsersRound } from 'lucide-react';
+import { EmptyState } from '@/components/common/EmptyState';
 import { MetricCard } from '@/components/common/MetricCard';
 import { StatusChip } from '@/components/common/StatusChip';
 import type {
@@ -121,9 +123,12 @@ export function OrganizationHierarchyPanel({ tree }: OrganizationHierarchyPanelP
           </p>
           <div className="mt-4">
             {tree.departments.length === 0 ? (
-              <p className="text-xs text-[var(--muted-foreground)]">
-                Belum ada departemen terdaftar.
-              </p>
+              <EmptyState
+                compact
+                icon={Network}
+                title="Belum ada departemen terdaftar"
+                description="Tambahkan departemen melalui tab Departemen untuk mulai membentuk hierarki organisasi."
+              />
             ) : (
               <DepartmentTreeNodes
                 parentId="ROOT"
@@ -144,9 +149,12 @@ export function OrganizationHierarchyPanel({ tree }: OrganizationHierarchyPanelP
           </p>
           <div className="mt-4">
             {tree.reporting_lines.length === 0 ? (
-              <p className="text-xs text-[var(--muted-foreground)]">
-                Belum ada garis pelaporan aktif.
-              </p>
+              <EmptyState
+                compact
+                icon={UsersRound}
+                title="Belum ada garis pelaporan aktif"
+                description="Tetapkan hubungan atasan langsung atau matriks melalui tab Garis Pelaporan."
+              />
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">

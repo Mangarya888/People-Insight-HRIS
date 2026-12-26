@@ -251,7 +251,7 @@ export function EmployeeFormModal({
 
         <div className="space-y-1">
           <label htmlFor="emp-profile" className="text-xs font-medium text-foreground">
-            Tautkan akun Auth terprovision (opsional)
+            Tautkan akun Auth terdaftar (opsional)
           </label>
           <select
             id="emp-profile"

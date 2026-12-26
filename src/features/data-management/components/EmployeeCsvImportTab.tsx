@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Download, Upload } from 'lucide-react';
+import { Download, FileSpreadsheet, Upload, X } from 'lucide-react';
 import { StatusChip } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
 import { importEmployeeRows } from '@/features/analytics/analyticsService';
@@ -10,6 +10,7 @@ import {
   previewEmployeeImportCsv,
   triggerCsvDownload,
 } from '@/lib/csv';
+import { cn } from '@/lib/utils';
 import type { Department, Employee } from '@/types/domain';
 
 interface EmployeeCsvImportTabProps {
@@ -28,8 +29,13 @@ export function EmployeeCsvImportTab({
   onToast,
 }: EmployeeCsvImportTabProps) {
   const [previewRows, setPreviewRows] = React.useState<ParsedCsvImportRow[]>([]);
+  const [selectedFile, setSelectedFile] = React.useState<{ name: string; size: number } | null>(
+    null,
+  );
+  const [isDragging, setIsDragging] = React.useState(false);
   const [headerError, setHeaderError] = React.useState<string | null>(null);
   const [importing, setImporting] = React.useState(false);
+  const fileInputRef = React.useRef<HTMLInputElement | null>(null);
 
   const handleDownloadTemplate = () => {
     const csv = buildSafeCsv(
@@ -48,15 +54,16 @@ export function EmployeeCsvImportTab({
     triggerCsvDownload('template-import-karyawan.csv', csv);
   };
 
-  const handleCsvFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const processFile = async (file: File | undefined) => {
     onError(null);
     onToast(null);
     setHeaderError(null);
-    const file = e.target.files?.[0];
     if (!file) return;
 
+    setSelectedFile({ name: file.name, size: file.size });
+
     if (file.size > 1_048_576) {
-      setHeaderError('Ukuran file CSV maksimal 1 MB.');
+      setHeaderError('Ukuran berkas CSV maksimal 1 MB.');
       setPreviewRows([]);
       return;
     }
@@ -70,6 +77,28 @@ export function EmployeeCsvImportTab({
     const res = previewEmployeeImportCsv(text, activeDepts, existingCodes);
     setHeaderError(res.headerError);
     setPreviewRows(res.rows);
+  };
+
+  const handleCsvFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    await processFile(e.target.files?.[0]);
+  };
+
+  const handleDrop = (e: React.DragEvent<HTMLLabelElement>) => {
+    e.preventDefault();
+    setIsDragging(false);
+    const droppedFile = e.dataTransfer.files?.[0];
+    if (droppedFile) {
+      void processFile(droppedFile);
+    }
+  };
+
+  const handleClearFile = () => {
+    setSelectedFile(null);
+    setPreviewRows([]);
+    setHeaderError(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
   };
 
   const validRows = previewRows.filter((r) => r.valid);
@@ -94,7 +123,7 @@ export function EmployeeCsvImportTab({
       onToast(
         `Impor selesai: ${res.rows_written} baris berhasil disimpan, ${res.rows_rejected} baris ditolak server.`,
       );
-      setPreviewRows([]);
+      handleClearFile();
       await onImported();
     } catch (err) {
       onError(err instanceof Error ? err.message : 'Gagal melakukan impor CSV.');
@@ -115,6 +144,11 @@ export function EmployeeCsvImportTab({
     triggerCsvDownload('import-rejected-rows.csv', csv);
   };
 
+  const formatFileSize = (bytes: number) => {
+    if (bytes < 1024) return `${bytes} B`;
+    return `${(bytes / 1024).toFixed(1).replace('.', ',')} KB`;
+  };
+
   return (
     <div className="space-y-4">
       <section className="rounded-[10px] border border-border bg-card p-5 space-y-4">
@@ -124,23 +158,72 @@ export function EmployeeCsvImportTab({
               Pipeline A — Import CSV master karyawan
             </h2>
             <p className="text-xs text-muted-foreground">
-              Header wajib: <code>{IMPORT_REQUIRED_HEADERS.join(', ')}</code> · Maks 1 MB / 1000
+              Header wajib: <code>{IMPORT_REQUIRED_HEADERS.join(', ')}</code> · Maks 1 MB / 1.000
               baris · Tidak membuat akun login.
             </p>
           </div>
           <Button variant="outline" size="sm" onClick={handleDownloadTemplate}>
             <Download className="h-4 w-4" aria-hidden="true" />
-            Unduh template
+            Unduh template CSV
           </Button>
         </div>
 
-        <input
-          type="file"
-          accept=".csv,text/csv"
-          aria-label="Pilih file CSV master karyawan"
-          onChange={(e) => void handleCsvFile(e)}
-          className="block w-full text-sm text-muted-foreground file:mr-3 file:rounded-lg file:border file:border-border file:bg-secondary file:px-3 file:py-2 file:text-xs file:font-medium file:text-foreground"
-        />
+        <label
+          htmlFor="csv-employee-import"
+          onDragOver={(e) => {
+            e.preventDefault();
+            setIsDragging(true);
+          }}
+          onDragLeave={() => setIsDragging(false)}
+          onDrop={handleDrop}
+          className={cn(
+            'flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-4 py-7 text-center transition-colors',
+            isDragging
+              ? 'border-primary bg-accent/50'
+              : 'border-border-strong bg-secondary/30 hover:border-primary/70 hover:bg-accent/25',
+          )}
+        >
+          <input
+            ref={fileInputRef}
+            id="csv-employee-import"
+            name="csv_employee_import"
+            type="file"
+            accept=".csv,text/csv"
+            aria-label="Pilih file CSV master karyawan"
+            onChange={(e) => void handleCsvFile(e)}
+            className="sr-only"
+          />
+          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-accent text-primary">
+            <Upload className="h-5 w-5" aria-hidden="true" />
+          </div>
+          <p className="text-sm font-medium text-foreground">
+            Seret berkas CSV ke sini atau klik untuk memilih
+          </p>
+          <p className="text-xs text-muted-foreground">
+            Format .csv · Maksimal 1 MB atau 1.000 baris karyawan
+          </p>
+        </label>
+
+        {selectedFile ? (
+          <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-secondary/40 px-3.5 py-2.5 text-xs">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <FileSpreadsheet className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+              <span className="truncate font-medium text-foreground">{selectedFile.name}</span>
+              <span className="shrink-0 text-muted-foreground tabular-nums">
+                ({formatFileSize(selectedFile.size)})
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={handleClearFile}
+              aria-label="Hapus berkas CSV terpilih"
+              className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground hover:bg-secondary hover:text-foreground"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+              Hapus
+            </button>
+          </div>
+        ) : null}
 
         {headerError ? (
           <div className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] p-3 text-xs text-[var(--danger-text)]">

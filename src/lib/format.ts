@@ -106,6 +106,59 @@ export function formatPercent(
 }
 
 /**
+ * Format an already-computed percentage number using Indonesian comma decimal (e.g., 11.4 -> "11,4%").
+ */
+export function formatDecimalPercent(
+  value: number | null | undefined,
+  decimals = 1,
+): string {
+  if (value === null || value === undefined || Number.isNaN(value)) {
+    return '—';
+  }
+  return `${Number(value).toFixed(decimals).replace('.', ',')}%`;
+}
+
+const ROLE_DISPLAY_LABELS: Record<string, string> = {
+  super_admin: 'Super Admin',
+  group_admin: 'Admin Grup',
+  company_admin: 'Admin Perusahaan',
+  hr_manager: 'Manajer SDM',
+  finance_approver: 'Approver Keuangan',
+  department_manager: 'Manajer Departemen',
+  viewer: 'Pengamat',
+  employee: 'Karyawan',
+  employee_self: 'Karyawan',
+};
+
+/**
+ * Format raw RBAC/membership role codes or legacy fallback strings into clean Indonesian labels.
+ */
+export function formatDisplayRoleLabel(
+  roleName: string | null | undefined,
+  effectiveRole: 'admin' | 'employee' = 'employee',
+): string {
+  const raw = roleName?.trim();
+  if (!raw) {
+    return effectiveRole === 'admin' ? 'HR Admin' : 'Karyawan';
+  }
+  const normalizedKey = raw.toLowerCase();
+  if (ROLE_DISPLAY_LABELS[normalizedKey]) {
+    return ROLE_DISPLAY_LABELS[normalizedKey];
+  }
+  if (/company admin/i.test(raw) && /legacy|fallback/i.test(raw)) {
+    return 'Admin Perusahaan';
+  }
+  if (/super admin/i.test(raw) && /legacy|fallback/i.test(raw)) {
+    return 'Super Admin';
+  }
+  const cleaned = raw.replace(/\s*\([^)]*(legacy|fallback)[^)]*\)\s*/gi, '').trim();
+  if (ROLE_DISPLAY_LABELS[cleaned.toLowerCase()]) {
+    return ROLE_DISPLAY_LABELS[cleaned.toLowerCase()];
+  }
+  return cleaned || (effectiveRole === 'admin' ? 'Admin Perusahaan' : 'Karyawan');
+}
+
+/**
  * Mask synthetic 16-digit NIK for list display (shows last 4 digits only).
  */
 export function maskNikDemo(nik: string | null | undefined): string {

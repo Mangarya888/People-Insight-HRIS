@@ -80,7 +80,7 @@ export function EmployeeScheduleView({
       {/* Desktop table (>= sm) */}
       <div className="hidden sm:block overflow-x-auto rounded-[10px] border border-border bg-card">
         <table className="w-full text-left text-sm">
-          <thead className="border-b border-border bg-secondary/40 text-xs uppercase text-muted-foreground">
+          <thead className="border-b border-border bg-secondary/40 text-xs font-medium text-muted-foreground">
             <tr>
               <th className="px-4 py-3">Tanggal</th>
               <th className="px-4 py-3">Shift / Status</th>

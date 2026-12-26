@@ -79,7 +79,7 @@ export function EmployeesDirectoryTab({
             aria-label="Filter departemen"
             value={departmentFilter}
             onChange={(e) => setDepartmentFilter(e.target.value)}
-            className="min-h-[40px] rounded-lg border border-input bg-card px-3 text-sm text-foreground"
+            className="h-9 rounded-lg border border-input bg-card pl-3 pr-8 text-sm text-foreground"
           >
             <option value="all">Semua departemen</option>
             {departments.map((d) => (
@@ -95,7 +95,7 @@ export function EmployeesDirectoryTab({
             aria-label="Filter status"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="min-h-[40px] rounded-lg border border-input bg-card px-3 text-sm text-foreground"
+            className="h-9 rounded-lg border border-input bg-card pl-3 pr-8 text-sm text-foreground"
           >
             <option value="all">Semua status</option>
             <option value="active">Aktif</option>
@@ -125,9 +125,9 @@ export function EmployeesDirectoryTab({
                 <th className="h-11 px-4 text-right whitespace-nowrap">Aksi</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border">
+            <tbody className={filteredEmployees.length > 0 ? 'divide-y divide-border' : undefined}>
               {filteredEmployees.length === 0 ? (
-                <tr>
+                <tr className="border-0">
                   <td colSpan={8} className="px-4 py-10 text-center">
                     <div className="mx-auto max-w-md space-y-2.5">
                       <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-accent text-primary">

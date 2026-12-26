@@ -10,11 +10,13 @@ import {
 } from 'lucide-react';
 import {
   Bar,
-  BarChart,
   CartesianGrid,
   Cell,
+  ComposedChart,
+  Line,
   Pie,
   PieChart,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -245,8 +247,14 @@ export function AdminDashboardPage() {
         hadir: w.present_days,
         terlambat: w.late_days,
         target: w.expected_days,
+        hadirPct:
+          w.expected_days > 0 ? Number(((w.present_days / w.expected_days) * 100).toFixed(1)) : 0,
       })),
     [analytics?.weekly_trend],
+  );
+  const weeklyAttendanceSparkline = React.useMemo(
+    () => weeklyTrendData.map((w) => w.hadirPct),
+    [weeklyTrendData],
   );
 
   const statusCompositionData = React.useMemo(
@@ -425,6 +433,40 @@ export function AdminDashboardPage() {
           </div>
         ) : null}
 
+        {/* ELEV-04: Contextual Greeting & Live Realtime Pulse Bar */}
+        <div
+          aria-label="Ringkasan status langsung hari ini"
+          className="flex flex-wrap items-center justify-between gap-2.5 rounded-[10px] border border-border bg-card px-4 py-2.5 text-xs"
+        >
+          <p className="text-foreground tabular-nums">
+            <span className="font-semibold">Hari ini</span>
+            {' · '}
+            <strong>{todayAttendances.length}</strong> dari{' '}
+            <strong>
+              {activeHeadcount ? activeHeadcount.unique_active_individuals : activeEmployees}
+            </strong>{' '}
+            karyawan tercatat hadir · <strong>{pendingLeaves.length}</strong> pengajuan menunggu
+            tinjauan
+          </p>
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+            <span
+              aria-hidden="true"
+              className={
+                realtimeStatus === 'live'
+                  ? 'h-2 w-2 rounded-full bg-[var(--success-accent)] motion-safe:animate-pulse'
+                  : 'h-2 w-2 rounded-full bg-muted-foreground/50'
+              }
+            />
+            <span>
+              {realtimeStatus === 'live'
+                ? 'Realtime aktif'
+                : realtimeStatus === 'connecting'
+                  ? 'Menghubungkan…'
+                  : 'Mode standar'}
+            </span>
+          </span>
+        </div>
+
         <section
           aria-label="Indikator utama hari ini"
           className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
@@ -445,6 +487,7 @@ export function AdminDashboardPage() {
             label="Hadir hari ini"
             value={String(todayAttendances.length)}
             helper="Check-in tercatat hari ini"
+            sparklineData={weeklyAttendanceSparkline}
             loading={loading}
           />
           <MetricCard
@@ -526,6 +569,28 @@ export function AdminDashboardPage() {
           />
         ) : null}
 
+        {/* ELEV-07: Executive Insight Callout (SCR Pattern) */}
+        {analytics ? (
+          <section
+            aria-label="Sorotan eksekutif SDM"
+            className="rounded-[10px] border border-[var(--info-border)] bg-[var(--info-bg)]/50 px-4 py-3.5"
+          >
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-primary">
+              Sorotan Operasional
+            </h2>
+            <p className="mt-1 text-sm text-foreground">
+              Tingkat kehadiran periode berjalan tercatat{' '}
+              <strong className="tabular-nums">
+                {formatPercent(analytics.kpis.present_days, analytics.kpis.expected_workdays)}
+              </strong>{' '}
+              (target SLA 95%) dengan{' '}
+              <strong className="tabular-nums">{analytics.kpis.late_days}</strong> kejadian
+              terlambat dan <strong className="tabular-nums">{pendingLeaves.length}</strong>{' '}
+              pengajuan izin menunggu persetujuan.
+            </p>
+          </section>
+        ) : null}
+
         {analytics ? (
           <section className="grid grid-cols-1 gap-5 lg:grid-cols-12" aria-label="Visualisasi operasional">
             <ChartCard
@@ -574,7 +639,7 @@ export function AdminDashboardPage() {
             >
               <div className="h-[240px] w-full">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart
+                  <ComposedChart
                     data={weeklyTrendData}
                     margin={{ top: 8, right: 12, left: -16, bottom: 0 }}
                   >
@@ -586,7 +651,17 @@ export function AdminDashboardPage() {
                       tickLine={false}
                     />
                     <YAxis
+                      yAxisId="count"
                       allowDecimals={false}
+                      tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }}
+                      axisLine={false}
+                      tickLine={false}
+                    />
+                    <YAxis
+                      yAxisId="pct"
+                      orientation="right"
+                      domain={[0, 100]}
+                      unit="%"
                       tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }}
                       axisLine={false}
                       tickLine={false}
@@ -600,19 +675,42 @@ export function AdminDashboardPage() {
                         color: 'var(--foreground)',
                       }}
                     />
+                    <ReferenceLine
+                      yAxisId="pct"
+                      y={95}
+                      stroke="var(--chart-2)"
+                      strokeDasharray="4 4"
+                      label={{
+                        value: 'Target 95%',
+                        position: 'insideTopRight',
+                        fontSize: 11,
+                        fill: 'var(--muted-foreground)',
+                      }}
+                    />
                     <Bar
+                      yAxisId="count"
                       dataKey="hadir"
                       name="Hadir"
                       fill="var(--chart-1)"
                       radius={[4, 4, 0, 0]}
                     />
                     <Bar
+                      yAxisId="count"
                       dataKey="terlambat"
                       name="Terlambat"
                       fill="var(--chart-5)"
                       radius={[4, 4, 0, 0]}
                     />
-                  </BarChart>
+                    <Line
+                      yAxisId="pct"
+                      type="monotone"
+                      dataKey="hadirPct"
+                      name="Kehadiran (%)"
+                      stroke="var(--chart-2)"
+                      strokeWidth={2}
+                      dot={{ r: 3, fill: 'var(--chart-2)' }}
+                    />
+                  </ComposedChart>
                 </ResponsiveContainer>
               </div>
             </ChartCard>

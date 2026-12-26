@@ -1,6 +1,7 @@
 import * as React from 'react';
-import { AlertTriangle, RefreshCw, X } from 'lucide-react';
+import { AlertTriangle, ClipboardCheck, RefreshCw, X } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
+import { EmptyState } from '@/components/common/EmptyState';
 import { MetricCard } from '@/components/common/MetricCard';
 import { PageHeader } from '@/components/common/PageHeader';
 import { StatusChip } from '@/components/common/StatusChip';
@@ -168,10 +169,10 @@ export function AdminApprovalMonitoringPage() {
   const escalatedCount = rows.filter((r) => r.escalated_count > 0).length;
 
   return (
-    <AppShell role="admin" pageTitle="Monitoring Persetujuan & SLA">
+    <AppShell role="admin" pageTitle="Monitoring Persetujuan">
       <div className="space-y-6">
         <PageHeader
-          title="Monitoring Persetujuan & SLA"
+          title="Monitoring Persetujuan"
           description="Pantau antrean persetujuan lintas modul, deteksi pelanggaran SLA, dan kelola riwayat eskalasi secara terkontrol."
           action={
             <div className="flex flex-wrap items-center gap-2">
@@ -432,14 +433,14 @@ export function AdminApprovalMonitoringPage() {
           )
         ) : (
         <>
-        <div className="flex flex-wrap items-center gap-3 rounded-[10px] border border-border bg-card p-4">
+        <div className="flex flex-wrap items-end gap-3 rounded-[10px] border border-border bg-card p-4">
           <select
             id="monitoring-module-filter"
             name="monitoring_module_filter"
             aria-label="Filter modul monitoring"
             value={moduleFilter}
             onChange={(e) => setModuleFilter(e.target.value as ApprovalModuleType | '')}
-            className="min-h-[38px] rounded-lg border border-input bg-card px-3 text-xs text-foreground"
+            className="h-9 rounded-lg border border-input bg-card pl-3 pr-8 text-xs text-foreground"
           >
             <option value="">Semua modul</option>
             <option value="leave">Izin &amp; Cuti</option>
@@ -454,7 +455,7 @@ export function AdminApprovalMonitoringPage() {
             aria-label="Filter status monitoring"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="min-h-[38px] rounded-lg border border-input bg-card px-3 text-xs text-foreground"
+            className="h-9 rounded-lg border border-input bg-card pl-3 pr-8 text-xs text-foreground"
           >
             <option value="">Semua status</option>
             <option value="pending">Pending</option>
@@ -470,7 +471,7 @@ export function AdminApprovalMonitoringPage() {
             aria-label="Filter departemen monitoring"
             value={departmentFilter}
             onChange={(e) => setDepartmentFilter(e.target.value)}
-            className="min-h-[38px] rounded-lg border border-input bg-card px-3 text-xs text-foreground"
+            className="h-9 rounded-lg border border-input bg-card pl-3 pr-8 text-xs text-foreground"
           >
             <option value="">Semua departemen</option>
             {departments.map((d) => (
@@ -512,8 +513,13 @@ export function AdminApprovalMonitoringPage() {
                   </tr>
                 ) : rows.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="px-4 py-8 text-center text-sm text-muted-foreground">
-                      Tidak ada instance persetujuan yang cocok.
+                    <td colSpan={6} className="px-4 py-4">
+                      <EmptyState
+                        compact
+                        icon={ClipboardCheck}
+                        title="Tidak ada antrean persetujuan"
+                        description="Belum ada proses persetujuan yang sesuai dengan filter modul atau status saat ini."
+                      />
                     </td>
                   </tr>
                 ) : (

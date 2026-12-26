@@ -9,8 +9,29 @@ interface MetricCardProps {
   delta?: string;
   deltaTone?: DeltaTone;
   target?: string;
+  sparklineData?: number[];
   loading?: boolean;
   className?: string;
+}
+
+function buildSparklinePoints(data: number[]): string {
+  const width = 48;
+  const height = 20;
+  const padX = 2;
+  const padY = 3;
+  const min = Math.min(...data);
+  const max = Math.max(...data);
+  const range = max - min;
+  const stepX = (width - padX * 2) / Math.max(1, data.length - 1);
+
+  return data
+    .map((val, idx) => {
+      const x = padX + idx * stepX;
+      const ratio = range === 0 ? 0.5 : (val - min) / range;
+      const y = height - padY - ratio * (height - padY * 2);
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    })
+    .join(' ');
 }
 
 const DELTA_TONE_CLASS: Record<DeltaTone, string> = {
@@ -29,9 +50,20 @@ export function MetricCard({
   delta,
   deltaTone = 'neutral',
   target,
+  sparklineData,
   loading = false,
   className,
 }: MetricCardProps) {
+  const validSparkline =
+    sparklineData && sparklineData.length >= 2
+      ? sparklineData.filter((n) => typeof n === 'number' && Number.isFinite(n))
+      : [];
+  const showSparkline = !loading && validSparkline.length >= 2;
+  const sparklineStroke =
+    showSparkline && validSparkline[validSparkline.length - 1] < validSparkline[0]
+      ? 'var(--destructive)'
+      : 'var(--chart-1)';
+
   return (
     <div
       className={cn(
@@ -40,7 +72,27 @@ export function MetricCard({
       )}
       aria-busy={loading || undefined}
     >
-      <p className="text-xs font-medium text-muted-foreground">{label}</p>
+      <div className="flex items-center justify-between gap-2">
+        <p className="min-w-0 truncate text-xs font-medium text-muted-foreground">{label}</p>
+        {showSparkline ? (
+          <svg
+            width="48"
+            height="20"
+            viewBox="0 0 48 20"
+            aria-hidden="true"
+            className="shrink-0 overflow-visible"
+          >
+            <polyline
+              fill="none"
+              stroke={sparklineStroke}
+              strokeWidth="1.75"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              points={buildSparklinePoints(validSparkline)}
+            />
+          </svg>
+        ) : null}
+      </div>
       {loading ? (
         <div
           className="skeleton-shimmer pi-shimmer mt-2 h-8 w-24 rounded-md"

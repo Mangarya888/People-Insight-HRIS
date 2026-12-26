@@ -116,11 +116,11 @@ export function AdminLeaveManagementPage() {
   }, [leaveTypes, leaves]);
 
   return (
-    <AppShell role="admin" pageTitle="Manajemen Kebijakan Cuti">
+    <AppShell role="admin" pageTitle="Kebijakan Cuti">
       <div className="space-y-6">
         <PageHeader
-          title="Manajemen Kebijakan & Saldo Cuti"
-          description="Konfigurasi jenis izin, kebijakan berversi, penugasan karyawan, accrual, carry-forward, dan buku besar saldo."
+          title="Kebijakan Cuti"
+          description="Konfigurasi jenis izin, kebijakan berversi, penugasan karyawan, akrual, carry-forward, dan buku besar saldo."
           action={<RealtimeLiveBadge status={realtimeStatus} />}
         />
 

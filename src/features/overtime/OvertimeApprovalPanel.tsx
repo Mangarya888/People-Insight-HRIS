@@ -1,5 +1,6 @@
 import * as React from 'react';
-import { History, X } from 'lucide-react';
+import { History, Hourglass, X } from 'lucide-react';
+import { EmptyState } from '@/components/common/EmptyState';
 import { StatusChip } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
 import { useActiveTimezone } from '@/features/auth/useActiveTimezone';
@@ -154,7 +155,7 @@ export function OvertimeApprovalPanel({
 
       <div className="overflow-x-auto rounded-xl border border-border bg-card">
         <table className="w-full text-left text-sm">
-          <thead className="border-b border-border bg-secondary/40 text-xs uppercase text-muted-foreground">
+          <thead className="border-b border-border bg-secondary/40 text-xs font-medium text-muted-foreground">
             <tr>
               <th className="px-4 py-3">Karyawan</th>
               <th className="px-4 py-3">Tanggal &amp; Jam Ajuan</th>
@@ -173,8 +174,13 @@ export function OvertimeApprovalPanel({
               </tr>
             ) : visible.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">
-                  Tidak ada pengajuan lembur pada tab ini.
+                <td colSpan={6} className="px-4 py-4">
+                  <EmptyState
+                    compact
+                    icon={Hourglass}
+                    title="Tidak ada pengajuan lembur"
+                    description="Belum ada pengajuan lembur yang perlu ditinjau pada tab ini."
+                  />
                 </td>
               </tr>
             ) : (

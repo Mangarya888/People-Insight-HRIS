@@ -1,7 +1,8 @@
 import * as React from 'react';
-import { Download, ExternalLink, ShieldAlert, X } from 'lucide-react';
+import { Download, ExternalLink, FileCheck2, ShieldAlert, X } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { AdminPaginationFooter } from '@/components/common/AdminPaginationFooter';
+import { EmptyState } from '@/components/common/EmptyState';
 import { PageHeader } from '@/components/common/PageHeader';
 import { RealtimeLiveBadge } from '@/components/common/RealtimeLiveBadge';
 import { StatusChip } from '@/components/common/StatusChip';
@@ -230,7 +231,7 @@ export function AdminAttendanceCorrectionsPage() {
     <AppShell role="admin" pageTitle="Koreksi Absensi">
       <div className="space-y-6">
         <PageHeader
-          title="Manajemen Koreksi Absensi"
+          title="Koreksi Absensi"
           description="Tinjau perbaikan check-in/check-out karyawan beserta bukti lampiran dan riwayat audit."
           action={
             <div className="flex flex-wrap items-center gap-2.5">
@@ -306,7 +307,7 @@ export function AdminAttendanceCorrectionsPage() {
 
         <div className="overflow-x-auto rounded-xl border border-border bg-card">
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-border bg-secondary/40 text-xs uppercase text-muted-foreground">
+            <thead className="border-b border-border bg-secondary/40 text-xs font-medium text-muted-foreground">
               <tr>
                 <th className="px-4 py-3">Karyawan</th>
                 <th className="px-4 py-3">Tanggal &amp; Jenis</th>
@@ -324,8 +325,13 @@ export function AdminAttendanceCorrectionsPage() {
                 </tr>
               ) : visible.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-8 text-center text-muted-foreground">
-                    Tidak ada pengajuan koreksi pada tab ini.
+                  <td colSpan={5} className="px-4 py-4">
+                    <EmptyState
+                      compact
+                      icon={FileCheck2}
+                      title="Tidak ada pengajuan koreksi"
+                      description="Belum ada pengajuan koreksi absensi pada status tab ini."
+                    />
                   </td>
                 </tr>
               ) : (

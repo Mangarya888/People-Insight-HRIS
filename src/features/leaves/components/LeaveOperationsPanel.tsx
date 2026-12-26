@@ -734,7 +734,7 @@ export function LeaveOperationsPanel({
 
           <div className="overflow-x-auto rounded-xl border border-border bg-card">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-border bg-secondary/40 text-xs uppercase text-muted-foreground">
+              <thead className="border-b border-border bg-secondary/40 text-xs font-medium text-muted-foreground">
                 <tr>
                   <th className="px-4 py-3">Tanggal Efektif</th>
                   <th className="px-4 py-3">Tipe</th>

@@ -9,6 +9,7 @@ import {
   LineChart,
   Pie,
   PieChart,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -310,7 +311,7 @@ export function AdminAnalyticsPage() {
               name="ana_dept"
               value={departmentId}
               onChange={(e) => setDepartmentId(e.target.value)}
-              className="min-h-[40px] rounded-lg border border-input bg-card px-3 text-sm text-foreground"
+              className="h-9 rounded-lg border border-input bg-card pl-3 pr-8 text-sm text-foreground"
             >
               <option value="">Semua departemen</option>
               {departments.map((d) => (
@@ -404,6 +405,7 @@ export function AdminAnalyticsPage() {
                 delta={weeklyAttendanceDelta.label}
                 deltaTone={weeklyAttendanceDelta.tone}
                 target="Target >= 95%"
+                sparklineData={weeklyChartData.map((w) => w.hadirPct)}
               />
               <MetricCard
                 label="Tingkat Keterlambatan"
@@ -484,6 +486,17 @@ export function AdminAnalyticsPage() {
                       <XAxis dataKey="minggu" tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} axisLine={{ stroke: 'var(--border)' }} tickLine={false} />
                       <YAxis domain={[0, 100]} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} axisLine={false} tickLine={false} unit="%" />
                       <Tooltip contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px', fontSize: '12px' }} />
+                      <ReferenceLine
+                        y={95}
+                        stroke="var(--chart-2)"
+                        strokeDasharray="4 4"
+                        label={{
+                          value: 'Target 95%',
+                          position: 'insideTopRight',
+                          fontSize: 11,
+                          fill: 'var(--muted-foreground)',
+                        }}
+                      />
                       <Line type="monotone" dataKey="hadirPct" name="Kehadiran (%)" stroke="var(--chart-1)" strokeWidth={2.5} dot={{ r: 4, fill: 'var(--chart-1)' }} />
                     </LineChart>
                   </ResponsiveContainer>
