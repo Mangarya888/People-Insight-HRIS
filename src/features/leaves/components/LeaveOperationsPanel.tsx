@@ -304,6 +304,7 @@ export function LeaveOperationsPanel({
               </label>
               <select
                 id="accrual-policy"
+                name="accrual_policy"
                 value={accrualPolicyId}
                 onChange={(e) => setAccrualPolicyId(e.target.value)}
                 className="h-9 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"
@@ -394,6 +395,7 @@ export function LeaveOperationsPanel({
                 </label>
                 <select
                   id="cf-lt"
+                  name="cf_lt"
                   value={cfLeaveTypeId}
                   onChange={(e) => setCfLeaveTypeId(e.target.value)}
                   className="h-9 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"
@@ -534,6 +536,7 @@ export function LeaveOperationsPanel({
                   </label>
                   <select
                     id="adj-emp"
+                    name="adj_emp"
                     value={adjEmpId}
                     onChange={(e) => setAdjEmpId(e.target.value)}
                     className="h-9 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"
@@ -551,6 +554,7 @@ export function LeaveOperationsPanel({
                   </label>
                   <select
                     id="adj-lt"
+                    name="adj_lt"
                     value={adjLtId}
                     onChange={(e) => setAdjLtId(e.target.value)}
                     className="h-9 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"
@@ -571,6 +575,7 @@ export function LeaveOperationsPanel({
                   </label>
                   <select
                     id="adj-type"
+                    name="adj_type"
                     value={adjType}
                     onChange={(e) =>
                       setAdjType(e.target.value as 'opening_balance' | 'hr_adjustment')
@@ -652,6 +657,7 @@ export function LeaveOperationsPanel({
                 </label>
                 <select
                   id="rev-debit"
+                  name="rev_debit"
                   value={selectedDebit?.id ?? ''}
                   onChange={(e) => {
                     const found = reversibleDebits.find((d) => d.id === e.target.value) ?? null;

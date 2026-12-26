@@ -535,6 +535,7 @@ export function EmployeeProfilePage() {
                     </label>
                     <select
                       id="doc-type"
+                      name="doc_type"
                       value={docType}
                       onChange={(e) => setDocType(e.target.value as DocumentType)}
                       className="min-h-[40px] w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"

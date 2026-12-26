@@ -106,6 +106,8 @@ export function RbacMatrixPanels({
             </p>
           </div>
           <select
+            id="rbac-perm-category-filter"
+            name="rbac_permission_category_filter"
             aria-label="Filter kategori permission"
             value={permCategoryFilter}
             onChange={(e) => setPermCategoryFilter(e.target.value)}

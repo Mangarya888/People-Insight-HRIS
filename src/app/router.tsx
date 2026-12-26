@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, type ReactNode, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { ForbiddenPage } from '@/features/auth/ForbiddenPage';
 import { LoginPage } from '@/features/auth/LoginPage';
@@ -182,6 +182,10 @@ function PageRouteFallback() {
   );
 }
 
+function withRouteSuspense(element: ReactNode) {
+  return <Suspense fallback={<PageRouteFallback />}>{element}</Suspense>;
+}
+
 export function AppRouter() {
   return (
     <Suspense fallback={<PageRouteFallback />}>
@@ -207,7 +211,7 @@ export function AppRouter() {
             />
           }
         >
-          <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
+          <Route path="/admin/dashboard" element={withRouteSuspense(<AdminDashboardPage />)} />
         </Route>
 
         <Route
@@ -222,7 +226,7 @@ export function AppRouter() {
             />
           }
         >
-          <Route path="/admin/employees" element={<AdminEmployeesPage />} />
+          <Route path="/admin/employees" element={withRouteSuspense(<AdminEmployeesPage />)} />
         </Route>
 
         <Route
@@ -230,7 +234,7 @@ export function AppRouter() {
             <ProtectedRoute requiredPermissions={['organization.view', 'organization.manage']} />
           }
         >
-          <Route path="/admin/organization" element={<AdminOrganizationPage />} />
+          <Route path="/admin/organization" element={withRouteSuspense(<AdminOrganizationPage />)} />
         </Route>
 
         <Route
@@ -238,7 +242,7 @@ export function AppRouter() {
             <ProtectedRoute requiredPermissions={['attendance.view', 'attendance.manage']} />
           }
         >
-          <Route path="/admin/attendance" element={<AdminAttendancePage />} />
+          <Route path="/admin/attendance" element={withRouteSuspense(<AdminAttendancePage />)} />
         </Route>
 
         <Route
@@ -246,11 +250,17 @@ export function AppRouter() {
             <ProtectedRoute requiredPermissions={['attendance.manage', 'attendance.approve']} />
           }
         >
-          <Route path="/admin/attendance-corrections" element={<AdminAttendanceCorrectionsPage />} />
+          <Route
+            path="/admin/attendance-corrections"
+            element={withRouteSuspense(<AdminAttendanceCorrectionsPage />)}
+          />
         </Route>
 
         <Route element={<ProtectedRoute requiredPermissions={['attendance.manage']} />}>
-          <Route path="/admin/workforce-scheduling" element={<AdminSchedulingPage />} />
+          <Route
+            path="/admin/workforce-scheduling"
+            element={withRouteSuspense(<AdminSchedulingPage />)}
+          />
         </Route>
 
         <Route
@@ -258,7 +268,7 @@ export function AppRouter() {
             <ProtectedRoute requiredPermissions={['overtime.view', 'overtime.approve']} />
           }
         >
-          <Route path="/admin/overtime" element={<AdminOvertimePage />} />
+          <Route path="/admin/overtime" element={withRouteSuspense(<AdminOvertimePage />)} />
         </Route>
 
         <Route
@@ -266,15 +276,18 @@ export function AppRouter() {
             <ProtectedRoute requiredPermissions={['leave.view', 'leave.approve', 'leave.manage']} />
           }
         >
-          <Route path="/admin/leaves" element={<AdminLeavesPage />} />
+          <Route path="/admin/leaves" element={withRouteSuspense(<AdminLeavesPage />)} />
         </Route>
 
         <Route element={<ProtectedRoute requiredPermissions={['leave.manage']} />}>
-          <Route path="/admin/leave-management" element={<AdminLeaveManagementPage />} />
+          <Route
+            path="/admin/leave-management"
+            element={withRouteSuspense(<AdminLeaveManagementPage />)}
+          />
         </Route>
 
         <Route element={<ProtectedRoute requiredPermissions={['employee.manage']} />}>
-          <Route path="/admin/documents" element={<AdminDocumentsPage />} />
+          <Route path="/admin/documents" element={withRouteSuspense(<AdminDocumentsPage />)} />
         </Route>
 
         <Route
@@ -284,11 +297,14 @@ export function AppRouter() {
             />
           }
         >
-          <Route path="/admin/payroll" element={<AdminPayrollPage />} />
+          <Route path="/admin/payroll" element={withRouteSuspense(<AdminPayrollPage />)} />
         </Route>
 
         <Route element={<ProtectedRoute requiredPermissions={['reports.view']} />}>
-          <Route path="/admin/analytics" element={<AdminAnalyticsPage />} />
+          <Route path="/admin/analytics" element={withRouteSuspense(<AdminAnalyticsPage />)} />
+        </Route>
+
+        <Route element={<ProtectedRoute requiredPermissions={['reports.view']} />}>
           <Route
             path="/admin/workforce-analytics"
             element={<Navigate to="/admin/analytics?tab=workforce" replace />}
@@ -302,7 +318,7 @@ export function AppRouter() {
             />
           }
         >
-          <Route path="/admin/data" element={<AdminDataPage />} />
+          <Route path="/admin/data" element={withRouteSuspense(<AdminDataPage />)} />
         </Route>
 
         <Route
@@ -317,7 +333,10 @@ export function AppRouter() {
             />
           }
         >
-          <Route path="/admin/group-dashboard" element={<AdminGroupDashboardPage />} />
+          <Route
+            path="/admin/group-dashboard"
+            element={withRouteSuspense(<AdminGroupDashboardPage />)}
+          />
         </Route>
 
         <Route
@@ -327,7 +346,7 @@ export function AppRouter() {
             />
           }
         >
-          <Route path="/admin/companies" element={<AdminCompaniesPage />} />
+          <Route path="/admin/companies" element={withRouteSuspense(<AdminCompaniesPage />)} />
         </Route>
 
         <Route
@@ -341,7 +360,10 @@ export function AppRouter() {
             />
           }
         >
-          <Route path="/admin/approval-workflows" element={<AdminApprovalWorkflowsPage />} />
+          <Route
+            path="/admin/approval-workflows"
+            element={withRouteSuspense(<AdminApprovalWorkflowsPage />)}
+          />
         </Route>
 
         <Route
@@ -357,7 +379,10 @@ export function AppRouter() {
             />
           }
         >
-          <Route path="/admin/approval-monitoring" element={<AdminApprovalMonitoringPage />} />
+          <Route
+            path="/admin/approval-monitoring"
+            element={withRouteSuspense(<AdminApprovalMonitoringPage />)}
+          />
         </Route>
 
         <Route
@@ -365,7 +390,7 @@ export function AppRouter() {
             <ProtectedRoute requiredPermissions={['access_control.view', 'access_control.manage']} />
           }
         >
-          <Route path="/admin/access-control" element={<AdminRbacPage />} />
+          <Route path="/admin/access-control" element={withRouteSuspense(<AdminRbacPage />)} />
         </Route>
 
         <Route
@@ -373,7 +398,7 @@ export function AppRouter() {
             <ProtectedRoute requiredPermissions={['access_control.manage', 'organization.manage']} />
           }
         >
-          <Route path="/admin/integrations" element={<AdminIntegrationsPage />} />
+          <Route path="/admin/integrations" element={withRouteSuspense(<AdminIntegrationsPage />)} />
         </Route>
 
         <Route
@@ -381,20 +406,41 @@ export function AppRouter() {
             <ProtectedRoute requiredPermissions={['attendance.manage', 'access_control.manage']} />
           }
         >
-          <Route path="/admin/settings" element={<SettingsPage role="admin" />} />
+          <Route
+            path="/admin/settings"
+            element={withRouteSuspense(<SettingsPage role="admin" />)}
+          />
         </Route>
 
         {/* Employee Self-Service & Unified Manager/Delegated Approvals Routes */}
         <Route element={<ProtectedRoute allowedRole="employee" />}>
-          <Route path="/employee/dashboard" element={<EmployeeDashboardPage />} />
-          <Route path="/employee/approvals" element={<DelegatedApprovalsPage />} />
-          <Route path="/employee/settings" element={<SettingsPage role="employee" />} />
-          <Route path="/employee/attendance" element={<EmployeeAttendancePage />} />
-          <Route path="/employee/attendance-corrections" element={<EmployeeAttendanceCorrectionsPage />} />
-          <Route path="/employee/overtime" element={<EmployeeOvertimePage />} />
-          <Route path="/employee/leaves" element={<EmployeeLeavesPage />} />
-          <Route path="/employee/profile" element={<EmployeeProfilePage />} />
-          <Route path="/employee/payroll" element={<EmployeePayrollPage />} />
+          <Route
+            path="/employee/dashboard"
+            element={withRouteSuspense(<EmployeeDashboardPage />)}
+          />
+          <Route
+            path="/employee/approvals"
+            element={withRouteSuspense(<DelegatedApprovalsPage />)}
+          />
+          <Route
+            path="/employee/settings"
+            element={withRouteSuspense(<SettingsPage role="employee" />)}
+          />
+          <Route
+            path="/employee/attendance"
+            element={withRouteSuspense(<EmployeeAttendancePage />)}
+          />
+          <Route
+            path="/employee/attendance-corrections"
+            element={withRouteSuspense(<EmployeeAttendanceCorrectionsPage />)}
+          />
+          <Route
+            path="/employee/overtime"
+            element={withRouteSuspense(<EmployeeOvertimePage />)}
+          />
+          <Route path="/employee/leaves" element={withRouteSuspense(<EmployeeLeavesPage />)} />
+          <Route path="/employee/profile" element={withRouteSuspense(<EmployeeProfilePage />)} />
+          <Route path="/employee/payroll" element={withRouteSuspense(<EmployeePayrollPage />)} />
         </Route>
 
         <Route path="*" element={<NotFoundPage />} />

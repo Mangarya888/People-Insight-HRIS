@@ -82,6 +82,8 @@ export function EmployeeLedgerHistory({
           />
         </div>
         <select
+          id="ledger-leave-type-filter"
+          name="ledger_leave_type_filter"
           value={leaveTypeFilter}
           onChange={(e) => setLeaveTypeFilter(e.target.value)}
           aria-label="Filter jenis cuti transaksi"
@@ -95,6 +97,8 @@ export function EmployeeLedgerHistory({
           ))}
         </select>
         <select
+          id="ledger-entry-type-filter"
+          name="ledger_entry_type_filter"
           value={entryTypeFilter}
           onChange={(e) => setEntryTypeFilter(e.target.value)}
           aria-label="Filter tipe transaksi"

@@ -264,6 +264,7 @@ export function AdminApprovalWorkflowsPage() {
                   </label>
                   <select
                     id="wf-module"
+                    name="workflow_module_type"
                     value={moduleType}
                     onChange={(e) => setModuleType(e.target.value as ApprovalModuleType)}
                     className="min-h-[40px] w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"
@@ -295,6 +296,7 @@ export function AdminApprovalWorkflowsPage() {
                   </label>
                   <select
                     id="wf-scope-type"
+                    name="workflow_scope_type"
                     value={scopeType}
                     onChange={(e) => {
                       const next = e.target.value as RbacScopeType;
@@ -317,6 +319,7 @@ export function AdminApprovalWorkflowsPage() {
                     </label>
                     <select
                       id="wf-scope-id"
+                      name="workflow_scope_id"
                       value={scopeId}
                       onChange={(e) => setScopeId(e.target.value)}
                       className="min-h-[40px] w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"
@@ -413,8 +416,15 @@ export function AdminApprovalWorkflowsPage() {
                         />
                       </div>
                       <div>
-                        <label className="text-[11px] text-muted-foreground">Mode Grup</label>
+                        <label
+                          htmlFor={`wf-step-${idx}-mode`}
+                          className="text-[11px] text-muted-foreground"
+                        >
+                          Mode Grup
+                        </label>
                         <select
+                          id={`wf-step-${idx}-mode`}
+                          name={`step_${idx}_approval_mode`}
                           value={step.approval_mode}
                           onChange={(e) =>
                             handleUpdateStep(idx, { approval_mode: e.target.value as 'all' | 'any' })
@@ -437,8 +447,15 @@ export function AdminApprovalWorkflowsPage() {
 
                     <div className="grid grid-cols-2 gap-2">
                       <div>
-                        <label className="text-[11px] text-muted-foreground">Tipe Approver</label>
+                        <label
+                          htmlFor={`wf-step-${idx}-approver-type`}
+                          className="text-[11px] text-muted-foreground"
+                        >
+                          Tipe Approver
+                        </label>
                         <select
+                          id={`wf-step-${idx}-approver-type`}
+                          name={`step_${idx}_approver_type`}
                           value={step.approver_type}
                           onChange={(e) =>
                             handleUpdateStep(idx, {
@@ -473,8 +490,15 @@ export function AdminApprovalWorkflowsPage() {
 
                     {step.approver_type === 'specific_role' ? (
                       <div>
-                        <label className="text-[11px] text-muted-foreground">Kode Role Target</label>
+                        <label
+                          htmlFor={`wf-step-${idx}-target-role`}
+                          className="text-[11px] text-muted-foreground"
+                        >
+                          Kode Role Target
+                        </label>
                         <select
+                          id={`wf-step-${idx}-target-role`}
+                          name={`step_${idx}_target_role_code`}
                           value={step.target_role_code ?? 'company_admin'}
                           onChange={(e) => handleUpdateStep(idx, { target_role_code: e.target.value })}
                           className="min-h-[40px] w-full rounded-lg border border-input bg-card px-2.5 text-xs text-foreground"
@@ -490,8 +514,15 @@ export function AdminApprovalWorkflowsPage() {
 
                     {step.approver_type === 'specific_employee' ? (
                       <div>
-                        <label className="text-[11px] text-muted-foreground">Karyawan Target</label>
+                        <label
+                          htmlFor={`wf-step-${idx}-target-emp`}
+                          className="text-[11px] text-muted-foreground"
+                        >
+                          Karyawan Target
+                        </label>
                         <select
+                          id={`wf-step-${idx}-target-emp`}
+                          name={`step_${idx}_target_employee_id`}
                           value={step.target_employee_id ?? ''}
                           onChange={(e) =>
                             handleUpdateStep(idx, { target_employee_id: e.target.value || null })
@@ -509,8 +540,15 @@ export function AdminApprovalWorkflowsPage() {
                     ) : null}
 
                     <div>
-                      <label className="text-[11px] text-muted-foreground">Target Eskalasi SLA</label>
+                      <label
+                        htmlFor={`wf-step-${idx}-escalation`}
+                        className="text-[11px] text-muted-foreground"
+                      >
+                        Target Eskalasi SLA
+                      </label>
                       <select
+                        id={`wf-step-${idx}-escalation`}
+                        name={`step_${idx}_escalation_target`}
                         value={step.escalation_target}
                         onChange={(e) =>
                           handleUpdateStep(idx, {
@@ -561,6 +599,8 @@ export function AdminApprovalWorkflowsPage() {
                 Daftar Versi Workflow ({workflows.length})
               </h2>
               <select
+                id="wf-list-module-filter"
+                name="workflow_list_module_filter"
                 aria-label="Filter modul workflow"
                 value={moduleFilter}
                 onChange={(e) => setModuleFilter(e.target.value as ApprovalModuleType | '')}

@@ -370,6 +370,7 @@ export function OrganizationMasterPanels({
             <label htmlFor="bu-head" className="mb-1 block text-xs font-medium">Kepala Unit Bisnis</label>
             <select
               id="bu-head"
+              name="bu_head"
               value={buHead}
               onChange={(e) => setBuHead(e.target.value)}
               className="h-10 w-full rounded-[8px] border border-border bg-white px-3 text-sm"
@@ -462,6 +463,7 @@ export function OrganizationMasterPanels({
             <label htmlFor="br-office" className="mb-1 block text-xs font-medium">Lokasi Kantor Geofence (Opsional)</label>
             <select
               id="br-office"
+              name="br_office"
               value={brOfficeId}
               onChange={(e) => setBrOfficeId(e.target.value)}
               className="h-10 w-full rounded-[8px] border border-border bg-white px-3 text-sm"
@@ -576,6 +578,7 @@ export function OrganizationMasterPanels({
             <label htmlFor="dept-parent" className="mb-1 block text-xs font-medium">Departemen Induk</label>
             <select
               id="dept-parent"
+              name="dept_parent"
               value={deptParentId}
               onChange={(e) => setDeptParentId(e.target.value)}
               className="h-10 w-full rounded-[8px] border border-border bg-white px-3 text-sm"
@@ -594,6 +597,7 @@ export function OrganizationMasterPanels({
             <label htmlFor="dept-bu" className="mb-1 block text-xs font-medium">Unit Bisnis</label>
             <select
               id="dept-bu"
+              name="dept_bu"
               value={deptBuId}
               onChange={(e) => setDeptBuId(e.target.value)}
               className="h-10 w-full rounded-[8px] border border-border bg-white px-3 text-sm"
@@ -608,6 +612,7 @@ export function OrganizationMasterPanels({
             <label htmlFor="dept-branch" className="mb-1 block text-xs font-medium">Cabang Utama</label>
             <select
               id="dept-branch"
+              name="dept_branch"
               value={deptBranchId}
               onChange={(e) => setDeptBranchId(e.target.value)}
               className="h-10 w-full rounded-[8px] border border-border bg-white px-3 text-sm"
@@ -622,6 +627,7 @@ export function OrganizationMasterPanels({
             <label htmlFor="dept-head" className="mb-1 block text-xs font-medium">Kepala Departemen</label>
             <select
               id="dept-head"
+              name="dept_head"
               value={deptHeadId}
               onChange={(e) => setDeptHeadId(e.target.value)}
               className="h-10 w-full rounded-[8px] border border-border bg-white px-3 text-sm"
@@ -653,6 +659,8 @@ export function OrganizationMasterPanels({
                 className="h-8 w-44 text-xs"
               />
               <select
+                id="org-dept-status-filter"
+                name="organization_department_status_filter"
                 aria-label="Filter status departemen"
                 value={deptStatusFilter}
                 onChange={(e) => setDeptStatusFilter(e.target.value as 'all' | 'active' | 'inactive')}
@@ -792,6 +800,7 @@ export function OrganizationMasterPanels({
           <label htmlFor="pos-dept" className="mb-1 block text-xs font-medium">Departemen</label>
           <select
             id="pos-dept"
+            name="pos_dept"
             value={posDeptId}
             onChange={(e) => setPosDeptId(e.target.value)}
             className="h-10 w-full rounded-[8px] border border-border bg-white px-3 text-sm"
@@ -806,6 +815,7 @@ export function OrganizationMasterPanels({
           <label htmlFor="pos-bu" className="mb-1 block text-xs font-medium">Unit Bisnis</label>
           <select
             id="pos-bu"
+            name="pos_bu"
             value={posBuId}
             onChange={(e) => setPosBuId(e.target.value)}
             className="h-10 w-full rounded-[8px] border border-border bg-white px-3 text-sm"
@@ -821,6 +831,7 @@ export function OrganizationMasterPanels({
             <label htmlFor="pos-grade" className="mb-1 block text-xs font-medium">Job Grade</label>
             <select
               id="pos-grade"
+              name="pos_grade"
               value={posGradeId}
               onChange={(e) => setPosGradeId(e.target.value)}
               className="h-10 w-full rounded-[8px] border border-border bg-white px-3 text-sm"
@@ -835,6 +846,7 @@ export function OrganizationMasterPanels({
             <label htmlFor="pos-class" className="mb-1 block text-xs font-medium">Klasifikasi *</label>
             <select
               id="pos-class"
+              name="pos_class"
               value={posClass}
               onChange={(e) => setPosClass(e.target.value as EmploymentClassification)}
               className="h-10 w-full rounded-[8px] border border-border bg-white px-3 text-sm"

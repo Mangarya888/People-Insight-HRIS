@@ -136,6 +136,7 @@ export function AttendanceCorrectionForm({
           </label>
           <select
             id="corr-type"
+            name="corr_type"
             value={correctionType}
             onChange={(e) => setCorrectionType(e.target.value as CorrectionType)}
             className="min-h-[40px] w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"

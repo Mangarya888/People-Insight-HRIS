@@ -643,6 +643,8 @@ export function AppShell({ role, pageTitle, children }: AppShellProps) {
             <NotificationBell />
             {companies && companies.length > 0 && switchCompany ? (
               <select
+                id="active-company-switcher"
+                name="active_company_id"
                 aria-label="Pilih perusahaan aktif"
                 value={activeCompanyId ?? companies[0]?.id ?? ''}
                 disabled={switchingCompany}
@@ -730,7 +732,7 @@ export function AppShell({ role, pageTitle, children }: AppShellProps) {
                     to={item.to}
                     aria-current={active ? 'page' : undefined}
                     className={cn(
-                      'flex min-h-[56px] flex-col items-center justify-center gap-1 px-1 py-2 text-xs font-medium transition-colors',
+                      'flex min-h-[56px] flex-col items-center justify-center gap-1 px-1 py-2 text-[12px] leading-4 font-medium transition-colors',
                       active
                         ? 'bg-accent text-foreground'
                         : 'text-muted-foreground hover:text-foreground',

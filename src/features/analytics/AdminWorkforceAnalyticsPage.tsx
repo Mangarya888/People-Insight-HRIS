@@ -231,6 +231,7 @@ export function WorkforceAnalyticsContent({
               </label>
               <select
                 id="wf-department"
+                name="wf_department"
                 value={localDepartmentId}
                 onChange={(e) => setLocalDepartmentId(e.target.value)}
                 className="h-10 w-full rounded-[8px] border border-border bg-white px-3 text-sm text-foreground"

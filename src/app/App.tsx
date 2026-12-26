@@ -4,7 +4,7 @@ import { AuthProvider } from '@/features/auth/AuthContext';
 
 export function App() {
   return (
-    <BrowserRouter>
+    <BrowserRouter useTransitions={false}>
       <AuthProvider>
         <AppRouter />
       </AuthProvider>

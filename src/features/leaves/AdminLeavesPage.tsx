@@ -362,6 +362,7 @@ export function AdminLeavesPage() {
             </label>
             <select
               id="lv-type-filter"
+              name="lv_type_filter"
               aria-label="Filter jenis izin"
               value={leaveTypeFilter}
               onChange={(e) => setLeaveTypeFilter(e.target.value as 'all' | LeaveType)}
@@ -379,6 +380,7 @@ export function AdminLeavesPage() {
             </label>
             <select
               id="lv-status-filter"
+              name="lv_status_filter"
               aria-label="Filter status izin"
               value={statusFilter}
               onChange={(e) =>

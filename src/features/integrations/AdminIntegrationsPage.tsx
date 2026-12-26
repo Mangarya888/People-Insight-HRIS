@@ -553,6 +553,7 @@ export function AdminIntegrationsPage() {
                 </label>
                 <select
                   id="emit-type"
+                  name="emit_type"
                   value={emitEventType}
                   onChange={(e) => setEmitEventType(e.target.value)}
                   className="min-h-[40px] w-full rounded-lg border border-input bg-card px-3 text-xs text-foreground"

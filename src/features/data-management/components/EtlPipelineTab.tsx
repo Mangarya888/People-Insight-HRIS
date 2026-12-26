@@ -141,6 +141,7 @@ export function EtlPipelineTab({
           </label>
           <select
             id="etl-mode"
+            name="etl_mode"
             value={etlMode}
             onChange={(e) => setEtlMode(e.target.value as 'incremental' | 'full')}
             className="min-h-[40px] rounded-lg border border-input bg-card px-3 text-sm text-foreground"

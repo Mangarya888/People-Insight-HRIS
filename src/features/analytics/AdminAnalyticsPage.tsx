@@ -91,10 +91,7 @@ export function AdminAnalyticsPage() {
     parseAnalyticsTabParam(searchParams.get('tab')),
   );
   React.useEffect(() => {
-    const paramTab = searchParams.get('tab');
-    if (paramTab) {
-      setTab(parseAnalyticsTabParam(paramTab));
-    }
+    setTab(parseAnalyticsTabParam(searchParams.get('tab')));
   }, [searchParams]);
 
   const handleTabChange = (next: AnalyticsTab) => {
@@ -309,6 +306,7 @@ export function AdminAnalyticsPage() {
             </label>
             <select
               id="ana-dept"
+              name="ana_dept"
               value={departmentId}
               onChange={(e) => setDepartmentId(e.target.value)}
               className="min-h-[40px] rounded-lg border border-input bg-card px-3 text-sm text-foreground"

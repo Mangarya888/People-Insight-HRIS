@@ -133,6 +133,8 @@ export function ScheduleCalendar({
             className="w-40"
           />
           <select
+            id="sched-cal-emp-filter"
+            name="schedule_calendar_employee_filter"
             value={empFilter}
             onChange={(e) => setEmpFilter(e.target.value)}
             aria-label="Filter karyawan kalender"
@@ -272,6 +274,7 @@ export function ScheduleCalendar({
                 </label>
                 <select
                   id="sched-emp"
+                  name="schedule_employee_id"
                   value={formEmpId}
                   onChange={(e) => setFormEmpId(e.target.value)}
                   className="h-9 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"
@@ -312,6 +315,7 @@ export function ScheduleCalendar({
                   </label>
                   <select
                     id="sched-shift"
+                    name="schedule_shift_id"
                     value={formShiftId}
                     onChange={(e) => setFormShiftId(e.target.value)}
                     className="h-9 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"

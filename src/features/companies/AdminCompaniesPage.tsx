@@ -324,6 +324,7 @@ export function AdminCompaniesPage() {
                   </label>
                   <select
                     id="co-group"
+                    name="co_group"
                     value={coGroupId}
                     onChange={(e) => setCoGroupId(e.target.value)}
                     className="min-h-[40px] w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"
@@ -473,6 +474,7 @@ export function AdminCompaniesPage() {
               <label htmlFor="cfg-co" className="text-xs font-medium text-foreground">Perusahaan Target</label>
               <select
                 id="cfg-co"
+                name="cfg_co"
                 value={selectedCompanyId}
                 onChange={(e) => setSelectedCompanyId(e.target.value)}
                 className="min-h-[40px] w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"
@@ -537,6 +539,7 @@ export function AdminCompaniesPage() {
               <label htmlFor="mem-co" className="text-xs font-medium text-foreground">Perusahaan</label>
               <select
                 id="mem-co"
+                name="mem_co"
                 value={selectedCompanyId}
                 onChange={(e) => setSelectedCompanyId(e.target.value)}
                 className="min-h-[40px] w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"
@@ -557,6 +560,7 @@ export function AdminCompaniesPage() {
                 <label htmlFor="mem-role" className="text-xs font-medium text-foreground">Peran Keanggotaan</label>
                 <select
                   id="mem-role"
+                  name="mem_role"
                   value={memRole}
                   onChange={(e) => setMemRole(e.target.value as CompanyMembershipRole)}
                   className="min-h-[40px] w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"

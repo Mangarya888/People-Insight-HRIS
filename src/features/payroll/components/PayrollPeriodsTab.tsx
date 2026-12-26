@@ -455,6 +455,8 @@ export function PayrollPeriodsTab({
                   />
                 </div>
                 <select
+                  id="payroll-dept-filter"
+                  name="payroll_department_filter"
                   aria-label="Filter departemen payroll"
                   value={deptFilter}
                   onChange={(e) => {
@@ -471,6 +473,8 @@ export function PayrollPeriodsTab({
                   ))}
                 </select>
                 <select
+                  id="payroll-pay-status-filter"
+                  name="payroll_payment_status_filter"
                   aria-label="Filter status bayar payroll"
                   value={payStatusFilter}
                   onChange={(e) => {

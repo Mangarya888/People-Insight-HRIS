@@ -550,6 +550,7 @@ export function EmployeeLeavesPage() {
               </label>
               <select
                 id="lv-type"
+                name="lv_type"
                 value={leaveType}
                 onChange={(e) => setLeaveType(e.target.value as LeaveType)}
                 className="min-h-[40px] w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"
@@ -864,6 +865,7 @@ export function EmployeeLeavesPage() {
                   </label>
                   <select
                     id="rev-type"
+                    name="rev_type"
                     value={revType}
                     onChange={(e) => setRevType(e.target.value as LeaveType)}
                     className="min-h-[40px] w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"

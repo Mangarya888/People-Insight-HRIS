@@ -124,6 +124,7 @@ export function OvertimePolicyPanel({ policies, onRefresh }: OvertimePolicyPanel
           </label>
           <select
             id="ot-round-min"
+            name="ot_round_min"
             value={roundingMins}
             onChange={(e) => setRoundingMins(Number(e.target.value) as 1 | 15 | 30)}
             className="h-9 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"
@@ -139,6 +140,7 @@ export function OvertimePolicyPanel({ policies, onRefresh }: OvertimePolicyPanel
           </label>
           <select
             id="ot-round-mode"
+            name="ot_round_mode"
             value={roundingMode}
             onChange={(e) => setRoundingMode(e.target.value as OvertimeRoundingMode)}
             className="h-9 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"

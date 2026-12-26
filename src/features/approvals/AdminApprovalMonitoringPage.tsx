@@ -434,6 +434,8 @@ export function AdminApprovalMonitoringPage() {
         <>
         <div className="flex flex-wrap items-center gap-3 rounded-[10px] border border-border bg-card p-4">
           <select
+            id="monitoring-module-filter"
+            name="monitoring_module_filter"
             aria-label="Filter modul monitoring"
             value={moduleFilter}
             onChange={(e) => setModuleFilter(e.target.value as ApprovalModuleType | '')}
@@ -447,6 +449,8 @@ export function AdminApprovalMonitoringPage() {
           </select>
 
           <select
+            id="monitoring-status-filter"
+            name="monitoring_status_filter"
             aria-label="Filter status monitoring"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
@@ -461,6 +465,8 @@ export function AdminApprovalMonitoringPage() {
           </select>
 
           <select
+            id="monitoring-department-filter"
+            name="monitoring_department_filter"
             aria-label="Filter departemen monitoring"
             value={departmentFilter}
             onChange={(e) => setDepartmentFilter(e.target.value)}

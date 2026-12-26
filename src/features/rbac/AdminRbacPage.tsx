@@ -223,6 +223,8 @@ export function AdminRbacPage() {
                     className="h-8 w-44 text-xs"
                   />
                   <select
+                    id="rbac-log-action-filter"
+                    name="rbac_log_action_filter"
                     aria-label="Filter aksi audit RBAC"
                     value={logActionFilter}
                     onChange={(e) => setLogActionFilter(e.target.value)}

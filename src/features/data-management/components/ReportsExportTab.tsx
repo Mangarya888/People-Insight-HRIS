@@ -219,6 +219,7 @@ export function ReportsExportTab({
           </label>
           <select
             id="rep-dept"
+            name="rep_dept"
             value={repDeptId}
             onChange={(e) => setRepDeptId(e.target.value)}
             className="min-h-[40px] rounded-lg border border-input bg-card px-3 text-sm text-foreground"
@@ -239,6 +240,7 @@ export function ReportsExportTab({
           </label>
           <select
             id="rep-cat"
+            name="rep_cat"
             value={repCategory}
             onChange={(e) => setRepCategory(e.target.value as ReportCategory)}
             className="min-h-[40px] rounded-lg border border-input bg-card px-3 text-sm text-foreground"

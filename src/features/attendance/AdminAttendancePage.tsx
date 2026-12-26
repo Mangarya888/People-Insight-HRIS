@@ -182,6 +182,7 @@ export function AdminAttendancePage() {
             </label>
             <select
               id="att-dept-filter"
+              name="att_dept_filter"
               aria-label="Filter departemen absensi"
               value={departmentFilter}
               onChange={(e) => setDepartmentFilter(e.target.value)}
@@ -201,6 +202,7 @@ export function AdminAttendancePage() {
             </label>
             <select
               id="att-status-filter"
+              name="att_status_filter"
               aria-label="Filter status absensi"
               value={statusFilter}
               onChange={(e) =>

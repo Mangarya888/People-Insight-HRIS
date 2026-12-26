@@ -130,6 +130,8 @@ export function LeaveTypesPanel({ leaveTypes, loading, onRefresh }: LeaveTypesPa
             />
           </div>
           <select
+            id="leave-types-kind-filter"
+            name="leave_types_kind_filter"
             value={filterKind}
             onChange={(e) => setFilterKind(e.target.value as 'all' | 'system' | 'custom')}
             aria-label="Filter tipe jenis izin"
@@ -140,6 +142,8 @@ export function LeaveTypesPanel({ leaveTypes, loading, onRefresh }: LeaveTypesPa
             <option value="custom">Kustom</option>
           </select>
           <select
+            id="leave-types-active-filter"
+            name="leave_types_active_filter"
             value={filterActive}
             onChange={(e) => setFilterActive(e.target.value as 'all' | 'active' | 'inactive')}
             aria-label="Filter status aktif"

@@ -74,6 +74,8 @@ export function EmployeesDirectoryTab({
 
         <div className="flex flex-wrap items-center gap-2">
           <select
+            id="emp-dir-department-filter"
+            name="employee_department_filter"
             aria-label="Filter departemen"
             value={departmentFilter}
             onChange={(e) => setDepartmentFilter(e.target.value)}
@@ -88,6 +90,8 @@ export function EmployeesDirectoryTab({
           </select>
 
           <select
+            id="emp-dir-status-filter"
+            name="employee_status_filter"
             aria-label="Filter status"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}

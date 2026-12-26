@@ -238,6 +238,7 @@ export function RbacAssignmentDelegationPanels({
             <label htmlFor="ura-profile" className="mb-1 block text-xs font-medium">Akun Pengguna *</label>
             <select
               id="ura-profile"
+              name="ura_profile"
               value={assignProfileId}
               onChange={(e) => setAssignProfileId(e.target.value)}
               className="h-10 w-full rounded-[8px] border border-border bg-white px-3 text-sm"
@@ -254,6 +255,7 @@ export function RbacAssignmentDelegationPanels({
             <label htmlFor="ura-role" className="mb-1 block text-xs font-medium">Role RBAC *</label>
             <select
               id="ura-role"
+              name="ura_role"
               value={assignRoleCode}
               onChange={(e) => setAssignRoleCode(e.target.value)}
               className="h-10 w-full rounded-[8px] border border-border bg-white px-3 text-sm"
@@ -269,6 +271,7 @@ export function RbacAssignmentDelegationPanels({
             <label htmlFor="ura-scope-type" className="mb-1 block text-xs font-medium">Tipe Scope *</label>
             <select
               id="ura-scope-type"
+              name="ura_scope_type"
               value={assignScopeType}
               onChange={(e) => {
                 setAssignScopeType(e.target.value as RbacScopeType);
@@ -288,6 +291,7 @@ export function RbacAssignmentDelegationPanels({
               <label htmlFor="ura-scope-id" className="mb-1 block text-xs font-medium">Entitas Scope *</label>
               <select
                 id="ura-scope-id"
+                name="ura_scope_id"
                 value={assignScopeId}
                 onChange={(e) => setAssignScopeId(e.target.value)}
                 className="h-10 w-full rounded-[8px] border border-border bg-white px-3 text-sm"
@@ -406,6 +410,7 @@ export function RbacAssignmentDelegationPanels({
           <label htmlFor="del-from-user" className="mb-1 block text-xs font-medium">Pemberi Delegasi (Delegator) *</label>
           <select
             id="del-from-user"
+            name="del_from_user"
             value={delegatorId}
             disabled={Boolean(editingDelegationId)}
             onChange={(e) => setDelegatorId(e.target.value)}
@@ -423,6 +428,7 @@ export function RbacAssignmentDelegationPanels({
           <label htmlFor="del-to-user" className="mb-1 block text-xs font-medium">Penerima Delegasi (Delegate) *</label>
           <select
             id="del-to-user"
+            name="del_to_user"
             value={delegateId}
             disabled={Boolean(editingDelegationId)}
             onChange={(e) => setDelegateId(e.target.value)}
@@ -442,6 +448,7 @@ export function RbacAssignmentDelegationPanels({
           <label htmlFor="del-scope-type" className="mb-1 block text-xs font-medium">Tipe Scope *</label>
           <select
             id="del-scope-type"
+            name="del_scope_type"
             value={delScopeType}
             onChange={(e) => {
               setDelScopeType(e.target.value as RbacScopeType);
@@ -461,6 +468,7 @@ export function RbacAssignmentDelegationPanels({
             <label htmlFor="del-scope-id" className="mb-1 block text-xs font-medium">Entitas Scope *</label>
             <select
               id="del-scope-id"
+              name="del_scope_id"
               value={delScopeId}
               onChange={(e) => setDelScopeId(e.target.value)}
               className="h-10 w-full rounded-[8px] border border-border bg-white px-3 text-sm"

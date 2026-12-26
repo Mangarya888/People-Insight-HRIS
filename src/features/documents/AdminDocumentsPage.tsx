@@ -194,6 +194,8 @@ export function AdminDocumentsPage() {
 
         <div className="flex flex-wrap items-center gap-2">
           <select
+            id="doc-type-filter"
+            name="document_type_filter"
             aria-label="Filter jenis dokumen"
             value={typeFilter}
             onChange={(e) => setTypeFilter(e.target.value)}
@@ -208,6 +210,8 @@ export function AdminDocumentsPage() {
           </select>
 
           <select
+            id="doc-status-filter"
+            name="document_status_filter"
             aria-label="Filter status dokumen"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}

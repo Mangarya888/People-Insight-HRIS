@@ -412,6 +412,8 @@ export function AdminPayrollPage() {
             canManage={canManagePayroll}
             canApprove={canApprovePayroll}
             finalizedPeriods={finalizedPeriods}
+            initialRecordsPeriodId={selectedPeriod?.id ?? null}
+            initialRecords={records}
             revisions={revisionRuns}
             onRefresh={loadExpansionData}
             onError={setErrorMsg}

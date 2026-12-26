@@ -167,6 +167,7 @@ export function EmployeeFormModal({
             </label>
             <select
               id="emp-type"
+              name="emp_type"
               value={empType}
               onChange={(e) => setEmpType(e.target.value as EmploymentType)}
               className="min-h-[40px] w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"
@@ -197,6 +198,7 @@ export function EmployeeFormModal({
             </label>
             <select
               id="emp-dept"
+              name="emp_dept"
               value={empDeptId}
               onChange={(e) => setEmpDeptId(e.target.value)}
               className="min-h-[40px] w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"
@@ -253,6 +255,7 @@ export function EmployeeFormModal({
           </label>
           <select
             id="emp-profile"
+            name="emp_profile"
             value={empProfileId}
             onChange={(e) => setEmpProfileId(e.target.value)}
             className="min-h-[40px] w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"
@@ -272,6 +275,7 @@ export function EmployeeFormModal({
           </label>
           <select
             id="emp-manager"
+            name="emp_manager"
             value={empManagerId}
             onChange={(e) => setEmpManagerId(e.target.value)}
             className="min-h-[40px] w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"

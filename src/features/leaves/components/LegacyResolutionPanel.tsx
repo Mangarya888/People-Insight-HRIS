@@ -144,6 +144,8 @@ export function LegacyResolutionPanel({
                     </td>
                     <td className="px-4 py-3">
                       <select
+                        id={`legacy-assign-${lv.id}`}
+                        name={`legacy_assignment_${lv.id}`}
                         aria-label={`Pilih kebijakan untuk ${lv.employee?.full_name ?? lv.id}`}
                         value={selectedAssignmentByLeave[lv.id] ?? ''}
                         onChange={(e) =>

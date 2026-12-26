@@ -115,6 +115,8 @@ export function EmployeeAssignmentsPanel({
             />
           </div>
           <select
+            id="leave-assign-dept-filter"
+            name="leave_assignment_department_filter"
             value={deptFilter}
             onChange={(e) => setDeptFilter(e.target.value)}
             aria-label="Filter departemen"
@@ -128,6 +130,8 @@ export function EmployeeAssignmentsPanel({
             ))}
           </select>
           <select
+            id="leave-assign-status-filter"
+            name="leave_assignment_status_filter"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value as 'all' | 'active' | 'inactive')}
             aria-label="Filter status karyawan"
@@ -248,6 +252,7 @@ export function EmployeeAssignmentsPanel({
                 </label>
                 <select
                   id="assign-emp"
+                  name="assign_emp"
                   value={employeeId}
                   onChange={(e) => setEmployeeId(e.target.value)}
                   className="h-9 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"
@@ -266,6 +271,7 @@ export function EmployeeAssignmentsPanel({
                 </label>
                 <select
                   id="assign-pol"
+                  name="assign_pol"
                   value={policyId}
                   onChange={(e) => setPolicyId(e.target.value)}
                   className="h-9 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"

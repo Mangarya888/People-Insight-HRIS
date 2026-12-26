@@ -212,6 +212,7 @@ export function EmployeeAssignmentsPanel({
             </label>
             <select
               id="org-emp-select"
+              name="org_emp_select"
               value={selectedEmpId}
               onChange={(e) => setSelectedEmpId(e.target.value)}
               className="h-10 w-full rounded-[8px] border border-border bg-white px-3 text-sm"
@@ -240,6 +241,7 @@ export function EmployeeAssignmentsPanel({
               <label htmlFor="as-type" className="mb-1 block text-xs font-medium">Tipe Penugasan *</label>
               <select
                 id="as-type"
+                name="as_type"
                 value={assignType}
                 onChange={(e) => setAssignType(e.target.value as AssignmentType)}
                 className="h-10 w-full rounded-[8px] border border-border bg-white px-3 text-sm"
@@ -253,6 +255,7 @@ export function EmployeeAssignmentsPanel({
               <label htmlFor="as-dept" className="mb-1 block text-xs font-medium">Departemen *</label>
               <select
                 id="as-dept"
+                name="as_dept"
                 value={deptId}
                 onChange={(e) => setDeptId(e.target.value)}
                 className="h-10 w-full rounded-[8px] border border-border bg-white px-3 text-sm"
@@ -267,6 +270,7 @@ export function EmployeeAssignmentsPanel({
               <label htmlFor="as-pos" className="mb-1 block text-xs font-medium">Posisi Jabatan</label>
               <select
                 id="as-pos"
+                name="as_pos"
                 value={posId}
                 onChange={(e) => setPosId(e.target.value)}
                 className="h-10 w-full rounded-[8px] border border-border bg-white px-3 text-sm"
@@ -282,6 +286,7 @@ export function EmployeeAssignmentsPanel({
                 <label htmlFor="as-grade" className="mb-1 block text-xs font-medium">Job Grade</label>
                 <select
                   id="as-grade"
+                  name="as_grade"
                   value={gradeId}
                   onChange={(e) => setGradeId(e.target.value)}
                   className="h-10 w-full rounded-[8px] border border-border bg-white px-3 text-sm"
@@ -309,6 +314,7 @@ export function EmployeeAssignmentsPanel({
                 <label htmlFor="as-bu" className="mb-1 block text-xs font-medium">Unit Bisnis</label>
                 <select
                   id="as-bu"
+                  name="as_bu"
                   value={buId}
                   onChange={(e) => setBuId(e.target.value)}
                   className="h-10 w-full rounded-[8px] border border-border bg-white px-3 text-sm"
@@ -323,6 +329,7 @@ export function EmployeeAssignmentsPanel({
                 <label htmlFor="as-br" className="mb-1 block text-xs font-medium">Cabang</label>
                 <select
                   id="as-br"
+                  name="as_br"
                   value={branchId}
                   onChange={(e) => setBranchId(e.target.value)}
                   className="h-10 w-full rounded-[8px] border border-border bg-white px-3 text-sm"
@@ -463,6 +470,7 @@ export function EmployeeAssignmentsPanel({
               <label htmlFor="rl-mgr" className="mb-1 block text-xs font-medium">Atasan Pelaporan *</label>
               <select
                 id="rl-mgr"
+                name="rl_mgr"
                 value={mgrEmpId}
                 onChange={(e) => setMgrEmpId(e.target.value)}
                 className="h-10 w-full rounded-[8px] border border-border bg-white px-3 text-sm"
@@ -481,6 +489,7 @@ export function EmployeeAssignmentsPanel({
               <label htmlFor="rl-type" className="mb-1 block text-xs font-medium">Jenis Garis *</label>
               <select
                 id="rl-type"
+                name="rl_type"
                 value={lineType}
                 onChange={(e) => setLineType(e.target.value as ReportingLineType)}
                 className="h-10 w-full rounded-[8px] border border-border bg-white px-3 text-sm"
@@ -493,6 +502,7 @@ export function EmployeeAssignmentsPanel({
               <label htmlFor="rl-dept" className="mb-1 block text-xs font-medium">Departemen Konteks (Opsional)</label>
               <select
                 id="rl-dept"
+                name="rl_dept"
                 value={rlDeptId}
                 onChange={(e) => setRlDeptId(e.target.value)}
                 className="h-10 w-full rounded-[8px] border border-border bg-white px-3 text-sm"

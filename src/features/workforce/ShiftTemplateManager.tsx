@@ -336,6 +336,7 @@ export function ShiftTemplateManager({
                   </label>
                   <select
                     id="tpl-cycle"
+                    name="template_cycle_days"
                     value={cycleDays}
                     onChange={(e) => handleCycleChange(Number(e.target.value) as 7 | 14 | 28)}
                     className="h-9 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"
@@ -357,6 +358,8 @@ export function ShiftTemplateManager({
                     >
                       <span className="font-medium text-foreground">Hari ke-{slot.day_offset + 1}</span>
                       <select
+                        id={`tpl-slot-day-${slot.day_offset + 1}`}
+                        name={`template_slot_day_${slot.day_offset + 1}`}
                         aria-label={`Shift hari ke-${slot.day_offset + 1}`}
                         value={slot.is_day_off ? '__OFF__' : (slot.shift_id ?? '')}
                         onChange={(e) => {
@@ -447,6 +450,7 @@ export function ShiftTemplateManager({
                   </label>
                   <select
                     id="gen-emp"
+                    name="generate_target_employee_id"
                     value={targetEmployeeId}
                     onChange={(e) => setTargetEmployeeId(e.target.value)}
                     className="h-9 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"
@@ -465,6 +469,7 @@ export function ShiftTemplateManager({
                   </label>
                   <select
                     id="gen-dept"
+                    name="generate_target_department_id"
                     value={targetDepartmentId}
                     onChange={(e) => setTargetDepartmentId(e.target.value)}
                     className="h-9 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"

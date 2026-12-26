@@ -72,7 +72,7 @@ function makeEmployeeAuth(): AuthState {
 }
 
 describe('Sprint 3A — [MOBILE-P2-1] 390px Mobile ESS Touch Targets, Bottom Nav & Stacked Cards', () => {
-  it('enforces 44px mobile touch targets on Button (default & sm) and text-xs labels on employee bottom navigation', () => {
+  it('enforces 44px mobile touch targets on Button (default & sm) and 12px labels on employee bottom navigation', () => {
     const { rerender } = render(<Button>Simpan</Button>);
     const defaultBtn = screen.getByRole('button', { name: 'Simpan' });
     expect(defaultBtn.className).toContain('min-h-[44px]');
@@ -97,8 +97,9 @@ describe('Sprint 3A — [MOBILE-P2-1] 390px Mobile ESS Touch Targets, Bottom Nav
     const links = bottomNav.querySelectorAll('a');
     expect(links.length).toBe(4);
     for (const link of links) {
-      expect(link.className).toContain('text-xs');
+      expect(link.className).toContain('text-[12px]');
       expect(link.className).not.toContain('text-[11px]');
+      expect(link.className).not.toMatch(/\btext-xs\b/);
     }
   });
 

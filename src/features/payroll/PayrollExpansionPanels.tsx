@@ -247,6 +247,7 @@ export function PayrollOffcyclePanel({
                 </label>
                 <select
                   id="settle-off"
+                  name="settlement_offboarding_id"
                   value={selectedOffboardingId}
                   onChange={(e) => setSelectedOffboardingId(e.target.value)}
                   className="min-h-[40px] w-full rounded-lg border border-input bg-card px-3 text-xs text-foreground"
@@ -406,6 +407,8 @@ interface RevisionPanelProps {
   canManage: boolean;
   canApprove: boolean;
   finalizedPeriods: PayrollPeriod[];
+  initialRecordsPeriodId?: string | null;
+  initialRecords?: PayrollRecord[];
   revisions: PayrollRevisionRun[];
   onRefresh: () => Promise<void>;
   onError: (msg: string | null) => void;
@@ -419,6 +422,8 @@ export function PayrollRevisionPanel({
   canManage,
   canApprove,
   finalizedPeriods,
+  initialRecordsPeriodId = null,
+  initialRecords = [],
   revisions,
   onRefresh,
   onError,
@@ -427,9 +432,27 @@ export function PayrollRevisionPanel({
   const { companies, activeCompanyId } = useAuth();
   const activeCompany = (companies ?? []).find((c) => c.id === activeCompanyId) ?? null;
   const activeTimezone = activeCompany?.timezone ?? 'Asia/Makassar';
-  const [sourcePeriodId, setSourcePeriodId] = React.useState('');
-  const [sourceRecords, setSourceRecords] = React.useState<PayrollRecord[]>([]);
-  const [selectedEmpId, setSelectedEmpId] = React.useState('');
+
+  const defaultSourcePeriodId =
+    initialRecordsPeriodId && finalizedPeriods.some((p) => p.id === initialRecordsPeriodId)
+      ? initialRecordsPeriodId
+      : finalizedPeriods[0]?.id ?? '';
+
+  const preloadedForDefault =
+    defaultSourcePeriodId &&
+    defaultSourcePeriodId === initialRecordsPeriodId &&
+    initialRecords.length > 0
+      ? initialRecords
+      : [];
+
+  const [sourcePeriodId, setSourcePeriodId] = React.useState(defaultSourcePeriodId);
+  const [sourceRecords, setSourceRecords] = React.useState<PayrollRecord[]>(preloadedForDefault);
+  const [loadingSourceRecords, setLoadingSourceRecords] = React.useState(
+    Boolean(defaultSourcePeriodId && preloadedForDefault.length === 0),
+  );
+  const [selectedEmpId, setSelectedEmpId] = React.useState(
+    preloadedForDefault[0]?.employee_id ?? '',
+  );
   const [revType, setRevType] = React.useState<RevisionType>('supplement');
   const [reason, setReason] = React.useState('');
   const [deltaGross, setDeltaGross] = React.useState('250000');
@@ -443,10 +466,18 @@ export function PayrollRevisionPanel({
   const [revItems, setRevItems] = React.useState<PayrollRevisionItem[]>([]);
 
   React.useEffect(() => {
-    if (!sourcePeriodId && finalizedPeriods.length > 0) {
-      setSourcePeriodId(finalizedPeriods[0].id);
+    if (finalizedPeriods.length === 0) {
+      if (sourcePeriodId) setSourcePeriodId('');
+      return;
     }
-  }, [finalizedPeriods, sourcePeriodId]);
+    if (!sourcePeriodId || !finalizedPeriods.some((p) => p.id === sourcePeriodId)) {
+      const preferred =
+        initialRecordsPeriodId && finalizedPeriods.some((p) => p.id === initialRecordsPeriodId)
+          ? initialRecordsPeriodId
+          : finalizedPeriods[0].id;
+      setSourcePeriodId(preferred);
+    }
+  }, [finalizedPeriods, initialRecordsPeriodId, sourcePeriodId]);
 
   React.useEffect(() => {
     setSelectedRevision((prev) => revisions.find((r) => r.id === prev?.id) ?? revisions[0] ?? null);
@@ -457,23 +488,40 @@ export function PayrollRevisionPanel({
     async function loadSourceRecs() {
       if (!sourcePeriodId) {
         setSourceRecords([]);
+        setSelectedEmpId('');
+        setLoadingSourceRecords(false);
         return;
       }
+      if (sourcePeriodId === initialRecordsPeriodId && initialRecords.length > 0) {
+        setSourceRecords(initialRecords);
+        setSelectedEmpId((prev) =>
+          initialRecords.some((r) => r.employee_id === prev)
+            ? prev
+            : initialRecords[0]?.employee_id ?? '',
+        );
+        setLoadingSourceRecords(false);
+        return;
+      }
+      setLoadingSourceRecords(true);
       try {
         const recs = await payrollService.listPayrollRecordsByPeriod(sourcePeriodId);
         if (active) {
           setSourceRecords(recs);
-          setSelectedEmpId((prev) => (recs.some((r) => r.employee_id === prev) ? prev : recs[0]?.employee_id ?? ''));
+          setSelectedEmpId((prev) =>
+            recs.some((r) => r.employee_id === prev) ? prev : recs[0]?.employee_id ?? '',
+          );
         }
       } catch {
         if (active) setSourceRecords([]);
+      } finally {
+        if (active) setLoadingSourceRecords(false);
       }
     }
     void loadSourceRecs();
     return () => {
       active = false;
     };
-  }, [sourcePeriodId]);
+  }, [sourcePeriodId, initialRecordsPeriodId, initialRecords]);
 
   React.useEffect(() => {
     let active = true;
@@ -584,6 +632,7 @@ export function PayrollRevisionPanel({
               </label>
               <select
                 id="rev-period"
+                name="revision_source_period_id"
                 value={sourcePeriodId}
                 onChange={(e) => setSourcePeriodId(e.target.value)}
                 className="min-h-[40px] w-full rounded-lg border border-input bg-card px-3 text-xs text-foreground"
@@ -604,6 +653,7 @@ export function PayrollRevisionPanel({
               </label>
               <select
                 id="rev-type"
+                name="revision_type"
                 value={revType}
                 onChange={(e) => setRevType(e.target.value as RevisionType)}
                 className="min-h-[40px] w-full rounded-lg border border-input bg-card px-3 text-xs text-foreground"
@@ -619,11 +669,14 @@ export function PayrollRevisionPanel({
               </label>
               <select
                 id="rev-emp"
+                name="revision_employee_id"
                 value={selectedEmpId}
                 onChange={(e) => setSelectedEmpId(e.target.value)}
                 className="min-h-[40px] w-full rounded-lg border border-input bg-card px-3 text-xs text-foreground"
               >
-                {sourceRecords.length === 0 ? (
+                {loadingSourceRecords && sourceRecords.length === 0 ? (
+                  <option value="">Memuat daftar karyawan…</option>
+                ) : sourceRecords.length === 0 ? (
                   <option value="">Tidak ada record</option>
                 ) : null}
                 {sourceRecords.map((r) => (
@@ -951,6 +1004,7 @@ export function PayrollBankBatchPanel({
               </label>
               <select
                 id="bank-src-type"
+                name="bank_batch_source_type"
                 value={sourceType}
                 onChange={(e) => setSourceType(e.target.value as BankBatchSourceType)}
                 className="min-h-[40px] w-full rounded-lg border border-input bg-card px-3 text-xs text-foreground"
@@ -966,6 +1020,7 @@ export function PayrollBankBatchPanel({
               </label>
               <select
                 id="bank-src-id"
+                name="bank_batch_source_id"
                 value={sourceId}
                 onChange={(e) => setSourceId(e.target.value)}
                 className="min-h-[40px] w-full rounded-lg border border-input bg-card px-3 text-xs text-foreground"

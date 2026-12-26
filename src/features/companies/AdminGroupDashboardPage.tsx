@@ -333,6 +333,8 @@ export function AdminGroupDashboardPage() {
         <div className="rounded-[10px] border border-border bg-card p-4 space-y-3">
           <div className="flex flex-wrap items-center gap-3">
             <select
+              id="grp-group-filter"
+              name="group_filter"
               aria-label="Filter grup perusahaan"
               value={groupFilter}
               onChange={(e) => {
@@ -353,6 +355,8 @@ export function AdminGroupDashboardPage() {
             </select>
 
             <select
+              id="grp-company-filter"
+              name="company_filter"
               aria-label="Filter perusahaan"
               value={companyFilter}
               onChange={(e) => {
@@ -373,6 +377,8 @@ export function AdminGroupDashboardPage() {
 
             {deptOptions.length > 0 ? (
               <select
+                id="grp-department-filter"
+                name="department_filter"
                 aria-label="Filter departemen grup"
                 value={departmentFilter}
                 onChange={(e) => setDepartmentFilter(e.target.value)}
@@ -389,6 +395,8 @@ export function AdminGroupDashboardPage() {
 
             {branchOptions.length > 0 ? (
               <select
+                id="grp-branch-filter"
+                name="branch_filter"
                 aria-label="Filter cabang grup"
                 value={branchFilter}
                 onChange={(e) => setBranchFilter(e.target.value)}
@@ -405,6 +413,8 @@ export function AdminGroupDashboardPage() {
 
             {buOptions.length > 0 ? (
               <select
+                id="grp-bu-filter"
+                name="business_unit_filter"
                 aria-label="Filter unit bisnis grup"
                 value={buFilter}
                 onChange={(e) => setBuFilter(e.target.value)}
@@ -471,6 +481,7 @@ export function AdminGroupDashboardPage() {
               </label>
               <select
                 id="grp-year"
+                name="group_year_preset"
                 value={yearPreset}
                 onChange={(e) => handleYearPreset(e.target.value)}
                 className="h-9 rounded-lg border border-input bg-card px-2.5 text-xs text-foreground"

@@ -382,6 +382,7 @@ export function LeavePoliciesPanel({
                   </label>
                   <select
                     id="pol-lt"
+                    name="pol_lt"
                     value={leaveTypeId}
                     onChange={(e) => setLeaveTypeId(e.target.value)}
                     className="h-9 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"
@@ -446,6 +447,7 @@ export function LeavePoliciesPanel({
                   </label>
                   <select
                     id="pol-accrual"
+                    name="pol_accrual"
                     value={accrualMethod}
                     onChange={(e) => setAccrualMethod(e.target.value as AccrualMethod)}
                     className="h-9 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"
@@ -461,6 +463,7 @@ export function LeavePoliciesPanel({
                   </label>
                   <select
                     id="pol-rounding"
+                    name="pol_rounding"
                     value={roundingMode}
                     onChange={(e) => setRoundingMode(e.target.value as RoundingMode)}
                     className="h-9 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"
@@ -576,6 +579,7 @@ export function LeavePoliciesPanel({
                     </label>
                     <select
                       id="pol-dept"
+                      name="pol_dept"
                       value={deptId}
                       onChange={(e) => setDeptId(e.target.value)}
                       className="h-9 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"
