@@ -2,26 +2,30 @@ import * as React from 'react';
 import { History, X } from 'lucide-react';
 import { StatusChip } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
+import { useActiveTimezone } from '@/features/auth/useActiveTimezone';
 import { getLeaveDisplayStatus } from '@/features/leaves/leaveService';
 import {
   getOvertimeApprovalLogs,
   reviewOvertimeRequest,
 } from '@/features/overtime/overtimeService';
 import { formatDateID, formatIDR } from '@/lib/format';
-import { formatTimeWita } from '@/lib/geo';
+import { formatTimeInTimezone } from '@/lib/geo';
 import type { OvertimeApprovalLog, OvertimeRequest } from '@/types/domain';
 
 interface OvertimeApprovalPanelProps {
   requests: OvertimeRequest[];
   loading: boolean;
+  timeZone?: string;
   onRefresh: () => Promise<void>;
 }
 
 export function OvertimeApprovalPanel({
   requests,
   loading,
+  timeZone,
   onRefresh,
 }: OvertimeApprovalPanelProps) {
+  const activeTimezone = useActiveTimezone(timeZone);
   const [tab, setTab] = React.useState<'pending_hr' | 'pending_manager' | 'history'>('pending_hr');
   const [selected, setSelected] = React.useState<OvertimeRequest | null>(null);
   const [logs, setLogs] = React.useState<OvertimeApprovalLog[]>([]);
@@ -189,7 +193,8 @@ export function OvertimeApprovalPanel({
                     <td className="px-4 py-3 text-xs text-foreground">
                       <div>{formatDateID(req.work_date)}</div>
                       <div className="text-muted-foreground tabular-nums">
-                        {formatTimeWita(req.requested_start_at)} – {formatTimeWita(req.requested_end_at)}
+                        {formatTimeInTimezone(req.requested_start_at, activeTimezone)} –{' '}
+                        {formatTimeInTimezone(req.requested_end_at, activeTimezone)}
                       </div>
                     </td>
                     <td className="px-4 py-3 text-xs text-muted-foreground tabular-nums">
@@ -233,8 +238,9 @@ export function OvertimeApprovalPanel({
                   {selected.employee?.full_name ?? 'Karyawan'}
                 </h3>
                 <p className="text-xs text-muted-foreground">
-                  {formatDateID(selected.work_date)} · {formatTimeWita(selected.requested_start_at)} –{' '}
-                  {formatTimeWita(selected.requested_end_at)}
+                  {formatDateID(selected.work_date)} ·{' '}
+                  {formatTimeInTimezone(selected.requested_start_at, activeTimezone)} –{' '}
+                  {formatTimeInTimezone(selected.requested_end_at, activeTimezone)}
                 </p>
               </div>
               <button

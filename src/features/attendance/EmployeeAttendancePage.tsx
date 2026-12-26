@@ -18,8 +18,9 @@ import { formatDateID } from '@/lib/format';
 import {
   type BrowserPositionResult,
   calculateHaversineMeters,
-  formatTimeWita,
-  getTodayWitaISO,
+  formatTimeInTimezone,
+  getTimezoneShortLabel,
+  getTodayInTimezoneISO,
   requestBrowserLocation,
 } from '@/lib/geo';
 import { captureAndCompressVideoFrame } from '@/lib/image';
@@ -33,7 +34,10 @@ import type {
 type StepPhase = 'idle' | 'locating' | 'location_ready' | 'camera' | 'preview' | 'submitting' | 'done';
 
 export function EmployeeAttendancePage() {
-  const { context } = useAuth();
+  const { context, companies, activeCompanyId } = useAuth();
+  const activeCompany = (companies ?? []).find((c) => c.id === activeCompanyId) ?? null;
+  const activeTimezone = activeCompany?.timezone ?? 'Asia/Makassar';
+  const tzLabel = getTimezoneShortLabel(activeTimezone);
   const employeeId = context?.employee_id ?? null;
   const [tab, setTab] = React.useState<'clock' | 'schedule' | 'history'>('clock');
   const [loading, setLoading] = React.useState(true);
@@ -78,7 +82,7 @@ export function EmployeeAttendancePage() {
   const loadData = React.useCallback(async () => {
     setLoading(true);
     setErrorMsg(null);
-    const today = getTodayWitaISO();
+    const today = getTodayInTimezoneISO(activeTimezone);
     const endRange = new Date(Date.parse(`${today}T00:00:00Z`) + 14 * 86_400_000)
       .toISOString()
       .slice(0, 10);
@@ -102,13 +106,13 @@ export function EmployeeAttendancePage() {
     } finally {
       setLoading(false);
     }
-  }, [employeeId]);
+  }, [activeTimezone, employeeId]);
 
   React.useEffect(() => {
     void loadData();
   }, [loadData]);
 
-  const todayIso = getTodayWitaISO();
+  const todayIso = getTodayInTimezoneISO(activeTimezone);
   const todaySchedule = schedules.find((s) => s.work_date === todayIso) ?? null;
 
   const attendanceMode: 'check_in' | 'check_out' | 'completed' = !todayRecord
@@ -311,7 +315,7 @@ export function EmployeeAttendancePage() {
                 <p className="font-semibold">Absensi tidak tersedia hari ini</p>
                 <p className="text-xs">
                   Anda memiliki pengajuan izin yang sudah disetujui untuk tanggal{' '}
-                  <strong>{formatDateID(getTodayWitaISO())}</strong> (
+                  <strong>{formatDateID(todayIso)}</strong> (
                   {formatDateID(todayApprovedLeave.start_date)} –{' '}
                   {formatDateID(todayApprovedLeave.end_date)}). Sesuai aturan, absensi check-in
                   diblokir saat izin disetujui.
@@ -328,8 +332,8 @@ export function EmployeeAttendancePage() {
                         : 'Absensi masuk berhasil tercatat'}
                     </p>
                     <p className="mt-1 text-xs tabular-nums">
-                      Masuk: {formatTimeWita(todayRecord?.check_in_at)} · Pulang:{' '}
-                      {formatTimeWita(todayRecord?.check_out_at)}
+                      Masuk: {formatTimeInTimezone(todayRecord?.check_in_at, activeTimezone)} · Pulang:{' '}
+                      {formatTimeInTimezone(todayRecord?.check_out_at, activeTimezone)}
                     </p>
                   </div>
                 </div>
@@ -355,8 +359,8 @@ export function EmployeeAttendancePage() {
                     <p className="text-xs text-muted-foreground">
                       Radius {office.radius_m} m ·{' '}
                       {todaySchedule && !todaySchedule.is_day_off && todaySchedule.shift
-                        ? `Shift ${todaySchedule.shift.name}: ${todaySchedule.shift.start_time.slice(0, 5)}–${todaySchedule.shift.end_time.slice(0, 5)} WITA`
-                        : `Jadwal ${office.work_start.slice(0, 5)}–${office.work_end.slice(0, 5)} WITA`}
+                        ? `Shift ${todaySchedule.shift.name}: ${todaySchedule.shift.start_time.slice(0, 5)}–${todaySchedule.shift.end_time.slice(0, 5)} ${tzLabel}`
+                        : `Jadwal ${office.work_start.slice(0, 5)}–${office.work_end.slice(0, 5)} ${tzLabel}`}
                     </p>
                   </div>
                   <StatusChip
@@ -445,7 +449,7 @@ export function EmployeeAttendancePage() {
                     />
                     <p className="text-xs text-muted-foreground tabular-nums">
                       Ukuran foto: {photoBlob ? `${Math.round(photoBlob.size / 1024)} KB` : '—'} ·
-                      Waktu pencatatan ditentukan oleh server WITA.
+                      Waktu pencatatan ditentukan oleh server ({tzLabel}).
                     </p>
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                       <Button
@@ -475,47 +479,100 @@ export function EmployeeAttendancePage() {
             )}
           </div>
         ) : (
-          <div className="rounded-[10px] border border-border bg-card overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[540px] text-left text-sm">
-                <thead>
-                  <tr className="border-b border-border bg-secondary/50 text-xs font-medium text-muted-foreground">
-                    <th className="h-11 px-4">Tanggal</th>
-                    <th className="h-11 px-4">Masuk</th>
-                    <th className="h-11 px-4">Pulang</th>
-                    <th className="h-11 px-4">Status</th>
-                    <th className="h-11 px-4 text-right">Telat</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {history.length === 0 ? (
-                    <tr>
-                      <td colSpan={5} className="px-4 py-8 text-center text-sm text-muted-foreground">
-                        Belum ada catatan absensi.
-                      </td>
+          <div className="space-y-3">
+            {/* Mobile stacked cards (< 640px) — zero horizontal overflow on 390px */}
+            <div data-testid="mobile-attendance-cards" className="space-y-3 sm:hidden">
+              {history.length === 0 ? (
+                <div className="rounded-[10px] border border-border bg-card p-6 text-center text-sm text-muted-foreground">
+                  Belum ada catatan absensi.
+                </div>
+              ) : (
+                history.map((row) => (
+                  <article
+                    key={row.id}
+                    className="rounded-[10px] border border-border bg-card p-4 space-y-2.5"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="text-sm font-semibold text-foreground tabular-nums">
+                        {formatDateID(row.work_date)}
+                      </p>
+                      <StatusChip
+                        label={row.late_minutes > 0 ? 'Terlambat' : 'Hadir'}
+                        tone={row.late_minutes > 0 ? 'warning' : 'success'}
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 rounded-lg bg-secondary/60 p-2.5 text-xs">
+                      <div>
+                        <p className="text-muted-foreground">Masuk</p>
+                        <p className="mt-0.5 font-medium text-foreground tabular-nums">
+                          {formatTimeInTimezone(row.check_in_at, activeTimezone)}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-muted-foreground">Pulang</p>
+                        <p className="mt-0.5 font-medium text-foreground tabular-nums">
+                          {formatTimeInTimezone(row.check_out_at, activeTimezone)}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between text-xs text-muted-foreground tabular-nums">
+                      <span>Keterlambatan</span>
+                      <span className="font-medium text-foreground">
+                        {row.late_minutes > 0 ? `${row.late_minutes} mnt` : '0 mnt'}
+                      </span>
+                    </div>
+                  </article>
+                ))
+              )}
+            </div>
+
+            {/* Desktop table (>= 640px) */}
+            <div className="hidden sm:block rounded-[10px] border border-border bg-card overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[540px] text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-border bg-secondary/50 text-xs font-medium text-muted-foreground">
+                      <th className="h-11 px-4">Tanggal</th>
+                      <th className="h-11 px-4">Masuk</th>
+                      <th className="h-11 px-4">Pulang</th>
+                      <th className="h-11 px-4">Status</th>
+                      <th className="h-11 px-4 text-right">Telat</th>
                     </tr>
-                  ) : (
-                    history.map((row) => (
-                      <tr key={row.id}>
-                        <td className="px-4 py-3 font-medium tabular-nums">
-                          {formatDateID(row.work_date)}
-                        </td>
-                        <td className="px-4 py-3 tabular-nums">{formatTimeWita(row.check_in_at)}</td>
-                        <td className="px-4 py-3 tabular-nums">{formatTimeWita(row.check_out_at)}</td>
-                        <td className="px-4 py-3">
-                          <StatusChip
-                            label={row.late_minutes > 0 ? 'Terlambat' : 'Hadir'}
-                            tone={row.late_minutes > 0 ? 'warning' : 'success'}
-                          />
-                        </td>
-                        <td className="px-4 py-3 text-right tabular-nums">
-                          {row.late_minutes > 0 ? `${row.late_minutes} mnt` : '0 mnt'}
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {history.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="px-4 py-8 text-center text-sm text-muted-foreground">
+                          Belum ada catatan absensi.
                         </td>
                       </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
+                    ) : (
+                      history.map((row) => (
+                        <tr key={row.id}>
+                          <td className="px-4 py-3 font-medium tabular-nums">
+                            {formatDateID(row.work_date)}
+                          </td>
+                          <td className="px-4 py-3 tabular-nums">
+                            {formatTimeInTimezone(row.check_in_at, activeTimezone)}
+                          </td>
+                          <td className="px-4 py-3 tabular-nums">
+                            {formatTimeInTimezone(row.check_out_at, activeTimezone)}
+                          </td>
+                          <td className="px-4 py-3">
+                            <StatusChip
+                              label={row.late_minutes > 0 ? 'Terlambat' : 'Hadir'}
+                              tone={row.late_minutes > 0 ? 'warning' : 'success'}
+                            />
+                          </td>
+                          <td className="px-4 py-3 text-right tabular-nums">
+                            {row.late_minutes > 0 ? `${row.late_minutes} mnt` : '0 mnt'}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
         )}

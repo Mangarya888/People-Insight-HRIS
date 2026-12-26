@@ -20,7 +20,7 @@ import {
 import { useAuth } from '@/features/auth/useAuth';
 import { getLeaveDisplayStatus } from '@/features/leaves/leaveService';
 import { formatDateID } from '@/lib/format';
-import { formatTimeWita } from '@/lib/geo';
+import { formatTimeInTimezone } from '@/lib/geo';
 import type {
   AttendanceCorrectionLog,
   AttendanceCorrectionRequest,
@@ -37,7 +37,9 @@ const TYPE_LABEL: Record<CorrectionType, string> = {
 };
 
 export function EmployeeAttendanceCorrectionsPage() {
-  const { context } = useAuth();
+  const { context, companies, activeCompanyId } = useAuth();
+  const activeCompany = (companies ?? []).find((c) => c.id === activeCompanyId) ?? null;
+  const activeTimezone = activeCompany?.timezone ?? 'Asia/Makassar';
   const employeeId = context?.employee_id ?? null;
   const [tab, setTab] = React.useState<'apply' | 'history' | 'team'>('apply');
   const [requests, setRequests] = React.useState<AttendanceCorrectionRequest[]>([]);
@@ -304,10 +306,10 @@ export function EmployeeAttendanceCorrectionsPage() {
                           {TYPE_LABEL[req.correction_type]} · {formatDateID(req.work_date)}
                         </p>
                         <p className="text-xs text-muted-foreground tabular-nums">
-                          Asal: {formatTimeWita(req.original_check_in_at)}–
-                          {formatTimeWita(req.original_check_out_at)} · Usulan:{' '}
-                          {formatTimeWita(req.proposed_check_in_at)}–
-                          {formatTimeWita(req.proposed_check_out_at)}
+                          Asal: {formatTimeInTimezone(req.original_check_in_at, activeTimezone)}–
+                          {formatTimeInTimezone(req.original_check_out_at, activeTimezone)} · Usulan:{' '}
+                          {formatTimeInTimezone(req.proposed_check_in_at, activeTimezone)}–
+                          {formatTimeInTimezone(req.proposed_check_out_at, activeTimezone)}
                         </p>
                         <p className="text-xs text-muted-foreground">{req.reason}</p>
                         {req.manager_note ? (
@@ -374,10 +376,10 @@ export function EmployeeAttendanceCorrectionsPage() {
                         {TYPE_LABEL[item.correction_type]} · {formatDateID(item.work_date)}
                       </p>
                       <p className="text-xs text-muted-foreground tabular-nums">
-                        Asal: {formatTimeWita(item.original_check_in_at)}–
-                        {formatTimeWita(item.original_check_out_at)} · Usulan:{' '}
-                        {formatTimeWita(item.proposed_check_in_at)}–
-                        {formatTimeWita(item.proposed_check_out_at)}
+                        Asal: {formatTimeInTimezone(item.original_check_in_at, activeTimezone)}–
+                        {formatTimeInTimezone(item.original_check_out_at, activeTimezone)} · Usulan:{' '}
+                        {formatTimeInTimezone(item.proposed_check_in_at, activeTimezone)}–
+                        {formatTimeInTimezone(item.proposed_check_out_at, activeTimezone)}
                       </p>
                       <p className="text-xs text-muted-foreground">{item.reason}</p>
                     </div>

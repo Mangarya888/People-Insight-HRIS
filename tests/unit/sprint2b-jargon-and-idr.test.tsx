@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { AppShell } from '@/app/layouts/AppShell';
@@ -240,6 +240,8 @@ describe('Sprint 2B — [UX-P1-1] Zero Internal Jargon, Indonesian KPIs & IDR Cu
     expect(screen.getByText('Tingkat Keterlambatan')).toBeInTheDocument();
     expect(screen.getByText('Tingkat Alpa')).toBeInTheDocument();
     expect(screen.getByText('Hari Cuti')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: /Cuti & Lembur/i }));
     expect(screen.getByText('Absensi Belum Lengkap')).toBeInTheDocument();
   });
 });

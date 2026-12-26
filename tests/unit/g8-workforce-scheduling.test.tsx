@@ -354,7 +354,7 @@ describe('HRIS 2.0 G8 Task 08B — Shift Management & Workforce Scheduling', () 
     ];
 
     render(<EmployeeScheduleView schedules={dayOffSchedule} loading={false} />);
-    expect(screen.getByText('Hari Libur (Off)')).toBeTruthy();
+    expect(screen.getAllByText('Hari Libur (Off)').length).toBeGreaterThanOrEqual(1);
 
     mockRole = 'employee';
     mockFrom.mockImplementation((table: string) => {

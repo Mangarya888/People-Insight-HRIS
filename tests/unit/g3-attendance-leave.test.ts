@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { calculateHaversineMeters, formatTimeWita } from '@/lib/geo';
+import { calculateHaversineMeters, formatTimeInTimezone } from '@/lib/geo';
 
-describe('Gate G3 geo & WITA helpers', () => {
+describe('Gate G3 geo & timezone helpers', () => {
   it('computes zero distance for identical coordinates', () => {
     expect(calculateHaversineMeters(-5.147665, 119.432731, -5.147665, 119.432731)).toBe(0);
   });
@@ -12,9 +12,9 @@ describe('Gate G3 geo & WITA helpers', () => {
     expect(dist).toBeLessThan(115);
   });
 
-  it('formats timestamps into WITA', () => {
+  it('formats timestamps into company timezone', () => {
     // 2026-12-08T00:05:00Z is 08.05 WITA (UTC+8)
-    expect(formatTimeWita('2026-12-08T00:05:00Z')).toBe('08.05 WITA');
-    expect(formatTimeWita(null)).toBe('—');
+    expect(formatTimeInTimezone('2026-12-08T00:05:00Z', 'Asia/Makassar')).toBe('08.05 WITA');
+    expect(formatTimeInTimezone(null, 'Asia/Makassar')).toBe('—');
   });
 });

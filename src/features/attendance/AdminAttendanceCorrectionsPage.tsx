@@ -19,7 +19,7 @@ import { usePermission } from '@/features/rbac/usePermission';
 import { useCompanyRealtimeSync } from '@/hooks/useCompanyRealtimeSync';
 import { buildSafeCsv, triggerCsvDownload } from '@/lib/csv';
 import { formatDateID } from '@/lib/format';
-import { formatTimeWita, getTodayInTimezoneISO } from '@/lib/geo';
+import { formatTimeInTimezone, getTodayInTimezoneISO } from '@/lib/geo';
 import {
   DEFAULT_ADMIN_PAGE_SIZE,
   getPaginationMeta,
@@ -353,12 +353,12 @@ export function AdminAttendanceCorrectionsPage() {
                       </td>
                       <td className="px-4 py-3 text-xs text-muted-foreground tabular-nums">
                         <div>
-                          Asal: {formatTimeWita(req.original_check_in_at)}–
-                          {formatTimeWita(req.original_check_out_at)}
+                          Asal: {formatTimeInTimezone(req.original_check_in_at, activeTimezone)}–
+                          {formatTimeInTimezone(req.original_check_out_at, activeTimezone)}
                         </div>
                         <div className="font-medium text-foreground">
-                          Usulan: {formatTimeWita(req.proposed_check_in_at)}–
-                          {formatTimeWita(req.proposed_check_out_at)}
+                          Usulan: {formatTimeInTimezone(req.proposed_check_in_at, activeTimezone)}–
+                          {formatTimeInTimezone(req.proposed_check_out_at, activeTimezone)}
                         </div>
                       </td>
                       <td className="px-4 py-3">
@@ -419,15 +419,15 @@ export function AdminAttendanceCorrectionsPage() {
                 <div>
                   <dt className="text-muted-foreground">Jam Asal</dt>
                   <dd className="font-medium text-foreground">
-                    {formatTimeWita(selected.original_check_in_at)}–
-                    {formatTimeWita(selected.original_check_out_at)}
+                    {formatTimeInTimezone(selected.original_check_in_at, activeTimezone)}–
+                    {formatTimeInTimezone(selected.original_check_out_at, activeTimezone)}
                   </dd>
                 </div>
                 <div>
                   <dt className="text-muted-foreground">Jam Usulan</dt>
                   <dd className="font-semibold text-foreground">
-                    {formatTimeWita(selected.proposed_check_in_at)}–
-                    {formatTimeWita(selected.proposed_check_out_at)}
+                    {formatTimeInTimezone(selected.proposed_check_in_at, activeTimezone)}–
+                    {formatTimeInTimezone(selected.proposed_check_out_at, activeTimezone)}
                   </dd>
                 </div>
               </dl>

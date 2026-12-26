@@ -8,11 +8,13 @@ import {
 } from '@/features/notifications/notificationService';
 import { useCompanyRealtimeSync } from '@/hooks/useCompanyRealtimeSync';
 import { formatDateID } from '@/lib/format';
-import { formatTimeWita } from '@/lib/geo';
+import { formatTimeInTimezone } from '@/lib/geo';
 import type { NotificationItem } from '@/types/domain';
 
 export function NotificationBell() {
-  const { context, activeCompanyId, companySwitchNonce } = useAuth();
+  const { context, companies, activeCompanyId, companySwitchNonce } = useAuth();
+  const activeCompany = (companies ?? []).find((c) => c.id === activeCompanyId) ?? null;
+  const activeTimezone = activeCompany?.timezone ?? 'Asia/Makassar';
   const [open, setOpen] = React.useState(false);
   const [unreadCount, setUnreadCount] = React.useState(0);
   const [items, setItems] = React.useState<NotificationItem[]>([]);
@@ -171,7 +173,7 @@ export function NotificationBell() {
                   </div>
                   <p className="mt-0.5 text-[11px] text-muted-foreground line-clamp-2">{n.body}</p>
                   <p className="mt-1 text-[10px] text-muted-foreground tabular-nums">
-                    {formatDateID(n.created_at)} · {formatTimeWita(n.created_at)}
+                    {formatDateID(n.created_at)} · {formatTimeInTimezone(n.created_at, activeTimezone)}
                   </p>
                 </button>
               ))

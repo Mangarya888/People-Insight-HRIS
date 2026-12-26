@@ -10,11 +10,6 @@ const AdminAnalyticsPage = lazy(() =>
     default: m.AdminAnalyticsPage,
   })),
 );
-const AdminWorkforceAnalyticsPage = lazy(() =>
-  import('@/features/analytics/AdminWorkforceAnalyticsPage').then((m) => ({
-    default: m.AdminWorkforceAnalyticsPage,
-  })),
-);
 const AdminApprovalMonitoringPage = lazy(() =>
   import('@/features/approvals/AdminApprovalMonitoringPage').then((m) => ({
     default: m.AdminApprovalMonitoringPage,
@@ -294,7 +289,10 @@ export function AppRouter() {
 
         <Route element={<ProtectedRoute requiredPermissions={['reports.view']} />}>
           <Route path="/admin/analytics" element={<AdminAnalyticsPage />} />
-          <Route path="/admin/workforce-analytics" element={<AdminWorkforceAnalyticsPage />} />
+          <Route
+            path="/admin/workforce-analytics"
+            element={<Navigate to="/admin/analytics?tab=workforce" replace />}
+          />
         </Route>
 
         <Route

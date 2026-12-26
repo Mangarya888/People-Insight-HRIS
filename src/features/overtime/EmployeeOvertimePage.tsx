@@ -23,7 +23,11 @@ import {
   resubmitOvertimeRequest,
 } from '@/features/overtime/overtimeService';
 import { formatDateID } from '@/lib/format';
-import { formatTimeWita, getTodayWitaISO } from '@/lib/geo';
+import {
+  formatTimeInTimezone,
+  getTimezoneShortLabel,
+  getTodayInTimezoneISO,
+} from '@/lib/geo';
 import type {
   ManagerOvertimeRequest,
   OvertimeApprovalLog,
@@ -34,14 +38,15 @@ export function EmployeeOvertimePage() {
   const { context, companies, activeCompanyId } = useAuth();
   const activeCompany = (companies ?? []).find((c) => c.id === activeCompanyId) ?? null;
   const activeTimezone = activeCompany?.timezone ?? 'Asia/Makassar';
+  const tzLabel = getTimezoneShortLabel(activeTimezone);
   const employeeId = context?.employee_id ?? null;
   const [tab, setTab] = React.useState<'apply' | 'history' | 'team'>('apply');
   const [requests, setRequests] = React.useState<OvertimeRequest[]>([]);
   const [teamRequests, setTeamRequests] = React.useState<ManagerOvertimeRequest[]>([]);
   const [loading, setLoading] = React.useState(true);
 
-  const todayWita = getTodayWitaISO();
-  const [workDate, setWorkDate] = React.useState(todayWita);
+  const todayLocal = getTodayInTimezoneISO(activeTimezone);
+  const [workDate, setWorkDate] = React.useState(todayLocal);
   const [startTime, setStartTime] = React.useState('17:00');
   const [endTime, setEndTime] = React.useState('19:00');
   const [isOvernight, setIsOvernight] = React.useState(false);
@@ -57,7 +62,7 @@ export function EmployeeOvertimePage() {
 
   // Resubmit modal
   const [resubmitting, setResubmitting] = React.useState<OvertimeRequest | null>(null);
-  const [revDate, setRevDate] = React.useState(todayWita);
+  const [revDate, setRevDate] = React.useState(todayLocal);
   const [revStart, setRevStart] = React.useState('17:00');
   const [revEnd, setRevEnd] = React.useState('19:00');
   const [revReason, setRevReason] = React.useState('');
@@ -312,7 +317,7 @@ export function EmployeeOvertimePage() {
           >
             <div className="space-y-1">
               <label htmlFor="ot-work-date" className="text-xs font-medium text-foreground">
-                Tanggal Kerja (WITA) *
+                Tanggal Kerja ({tzLabel}) *
               </label>
               <Input
                 id="ot-work-date"
@@ -405,8 +410,9 @@ export function EmployeeOvertimePage() {
                         {item.full_name} ({item.employee_code})
                       </p>
                       <p className="text-xs text-foreground">
-                        {formatDateID(item.work_date)} · {formatTimeWita(item.requested_start_at)} –{' '}
-                        {formatTimeWita(item.requested_end_at)} ({item.estimated_minutes} mnt)
+                        {formatDateID(item.work_date)} ·{' '}
+                        {formatTimeInTimezone(item.requested_start_at, activeTimezone)} –{' '}
+                        {formatTimeInTimezone(item.requested_end_at, activeTimezone)} ({item.estimated_minutes} mnt)
                       </p>
                       <p className="text-xs text-muted-foreground">{item.reason}</p>
                     </div>

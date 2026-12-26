@@ -7,6 +7,7 @@ import { PageHeader } from '@/components/common/PageHeader';
 import { RealtimeLiveBadge } from '@/components/common/RealtimeLiveBadge';
 import { StatusChip } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { processApprovalAction } from '@/features/approvals/approvalEngineService';
 import { useAuth } from '@/features/auth/useAuth';
 import { ApprovalTimeline } from '@/features/leaves/ApprovalTimeline';
@@ -42,6 +43,11 @@ export function AdminLeavesPage() {
   const canFinalApproveLeave =
     usePermission('leave.approve', 'any').allowed && canManageLeave;
   const [tab, setTab] = React.useState<'pending_hr' | 'pending_manager' | 'history'>('pending_hr');
+  const [searchQuery, setSearchQuery] = React.useState('');
+  const [leaveTypeFilter, setLeaveTypeFilter] = React.useState<'all' | LeaveType>('all');
+  const [statusFilter, setStatusFilter] = React.useState<
+    'all' | 'pending' | 'approved' | 'rejected' | 'cancelled'
+  >('all');
   const [loading, setLoading] = React.useState(true);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
   const [leaves, setLeaves] = React.useState<LeaveRequest[]>([]);
@@ -134,12 +140,35 @@ export function AdminLeavesPage() {
     [leaves],
   );
 
-  const visibleLeaves =
+  const tabLeaves =
     tab === 'pending_hr'
       ? pendingHrList
       : tab === 'pending_manager'
         ? pendingManagerList
         : historyList;
+
+  const visibleLeaves = React.useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return tabLeaves.filter((lv) => {
+      if (q) {
+        const name = (lv.employee?.full_name ?? '').toLowerCase();
+        const code = (lv.employee?.employee_code ?? '').toLowerCase();
+        const reason = (lv.reason ?? '').toLowerCase();
+        if (!name.includes(q) && !code.includes(q) && !reason.includes(q)) return false;
+      }
+      if (leaveTypeFilter !== 'all' && lv.leave_type !== leaveTypeFilter) {
+        return false;
+      }
+      if (statusFilter !== 'all' && lv.status !== statusFilter) {
+        return false;
+      }
+      return true;
+    });
+  }, [tabLeaves, searchQuery, leaveTypeFilter, statusFilter]);
+
+  const hasActiveFilters = Boolean(
+    searchQuery.trim() || leaveTypeFilter !== 'all' || statusFilter !== 'all',
+  );
 
   const openDetail = async (lv: LeaveRequest) => {
     setSelected(lv);
@@ -309,6 +338,76 @@ export function AdminLeavesPage() {
           >
             Riwayat ({historyList.length})
           </button>
+        </div>
+
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="space-y-1">
+            <label htmlFor="lv-search" className="block text-xs font-medium text-foreground">
+              Cari karyawan / alasan
+            </label>
+            <div className="w-56">
+              <Input
+                id="lv-search"
+                type="search"
+                aria-label="Cari karyawan izin"
+                placeholder="Nama, kode, atau alasan…"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+            </div>
+          </div>
+          <div className="space-y-1">
+            <label htmlFor="lv-type-filter" className="block text-xs font-medium text-foreground">
+              Jenis izin
+            </label>
+            <select
+              id="lv-type-filter"
+              aria-label="Filter jenis izin"
+              value={leaveTypeFilter}
+              onChange={(e) => setLeaveTypeFilter(e.target.value as 'all' | LeaveType)}
+              className="min-h-[40px] rounded-lg border border-input bg-card px-3 text-sm text-foreground"
+            >
+              <option value="all">Semua jenis</option>
+              <option value="annual_leave">Cuti tahunan</option>
+              <option value="sick">Sakit</option>
+              <option value="permission">Izin pribadi</option>
+            </select>
+          </div>
+          <div className="space-y-1">
+            <label htmlFor="lv-status-filter" className="block text-xs font-medium text-foreground">
+              Status
+            </label>
+            <select
+              id="lv-status-filter"
+              aria-label="Filter status izin"
+              value={statusFilter}
+              onChange={(e) =>
+                setStatusFilter(
+                  e.target.value as 'all' | 'pending' | 'approved' | 'rejected' | 'cancelled',
+                )
+              }
+              className="min-h-[40px] rounded-lg border border-input bg-card px-3 text-sm text-foreground"
+            >
+              <option value="all">Semua status</option>
+              <option value="pending">Menunggu</option>
+              <option value="approved">Disetujui</option>
+              <option value="rejected">Ditolak</option>
+              <option value="cancelled">Dibatalkan</option>
+            </select>
+          </div>
+          {hasActiveFilters ? (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setSearchQuery('');
+                setLeaveTypeFilter('all');
+                setStatusFilter('all');
+              }}
+            >
+              Reset filter
+            </Button>
+          ) : null}
         </div>
 
         {loading ? (

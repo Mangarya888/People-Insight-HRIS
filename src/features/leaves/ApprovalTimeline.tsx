@@ -1,5 +1,6 @@
+import { useActiveTimezone } from '@/features/auth/useActiveTimezone';
 import { formatDateID } from '@/lib/format';
-import { formatTimeWita } from '@/lib/geo';
+import { formatTimeInTimezone } from '@/lib/geo';
 import type { LeaveApprovalAction, LeaveApprovalLog } from '@/types/domain';
 
 const ROLE_LABEL: Record<LeaveApprovalLog['actor_role_label'], string> = {
@@ -21,9 +22,16 @@ const ACTION_LABEL: Record<LeaveApprovalAction, string> = {
 interface ApprovalTimelineProps {
   logs: LeaveApprovalLog[];
   loading?: boolean;
+  timeZone?: string;
 }
 
-export function ApprovalTimeline({ logs, loading = false }: ApprovalTimelineProps) {
+export function ApprovalTimeline({
+  logs,
+  loading = false,
+  timeZone,
+}: ApprovalTimelineProps) {
+  const activeTimezone = useActiveTimezone(timeZone);
+
   if (loading) {
     return (
       <p className="text-xs text-muted-foreground" aria-busy="true">
@@ -52,7 +60,7 @@ export function ApprovalTimeline({ logs, loading = false }: ApprovalTimelineProp
             {ROLE_LABEL[log.actor_role_label]} · {ACTION_LABEL[log.action]}
           </p>
           <p className="text-[11px] text-muted-foreground tabular-nums">
-            {formatDateID(log.created_at)} · {formatTimeWita(log.created_at)}
+            {formatDateID(log.created_at)} · {formatTimeInTimezone(log.created_at, activeTimezone)}
           </p>
           {log.note ? (
             <p className="mt-1 rounded bg-secondary/70 px-2.5 py-1.5 text-foreground">

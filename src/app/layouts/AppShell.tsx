@@ -5,6 +5,7 @@ import {
   CalendarClock,
   CalendarDays,
   ChartNoAxesCombined,
+  ChevronDown,
   ClipboardCheck,
   Clock,
   Database,
@@ -54,6 +55,8 @@ const ADMIN_GROUP_ORDER = [
   'Sistem & Pengaturan',
 ] as const;
 
+const COLLAPSIBLE_ADMIN_GROUPS = new Set<string>(['Sistem & Pengaturan']);
+
 const ADMIN_NAV_ITEMS: NavItem[] = [
   // 1. Utama
   {
@@ -75,13 +78,6 @@ const ADMIN_NAV_ITEMS: NavItem[] = [
   {
     label: 'Analitik & Laporan',
     to: '/admin/analytics',
-    icon: ChartNoAxesCombined,
-    group: 'Utama',
-    requiredPermissions: ['reports.view'],
-  },
-  {
-    label: 'Analitik Tenaga Kerja',
-    to: '/admin/workforce-analytics',
     icon: ChartNoAxesCombined,
     group: 'Utama',
     requiredPermissions: ['reports.view'],
@@ -291,6 +287,30 @@ export function AppShell({ role, pageTitle, children }: AppShellProps) {
   const [drawerOpen, setDrawerOpen] = React.useState(false);
   const [switchError, setSwitchError] = React.useState<string | null>(null);
 
+  const activeGroupForPath = React.useMemo(() => {
+    const matched = ADMIN_NAV_ITEMS.find((item) => item.to === location.pathname);
+    return matched?.group ?? null;
+  }, [location.pathname]);
+
+  const [expandedGroups, setExpandedGroups] = React.useState<Record<string, boolean>>(() => ({
+    'Sistem & Pengaturan': activeGroupForPath === 'Sistem & Pengaturan',
+  }));
+
+  React.useEffect(() => {
+    if (activeGroupForPath && COLLAPSIBLE_ADMIN_GROUPS.has(activeGroupForPath)) {
+      setExpandedGroups((prev) =>
+        prev[activeGroupForPath] ? prev : { ...prev, [activeGroupForPath]: true },
+      );
+    }
+  }, [activeGroupForPath]);
+
+  const toggleSidebarGroup = (groupName: string) => {
+    setExpandedGroups((prev) => ({
+      ...prev,
+      [groupName]: !prev[groupName],
+    }));
+  };
+
   const effectiveRole = context?.role ?? role;
   const userName =
     context?.full_name ?? (role === 'admin' ? 'HR Admin' : 'Karyawan');
@@ -388,42 +408,70 @@ export function AppShell({ role, pageTitle, children }: AppShellProps) {
       <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label="Navigasi utama">
         {role === 'admin' ? (
           <div className="space-y-4">
-            {groupedAdminNav.map((group) => (
-              <div key={group.name}>
-                <p className="mb-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-sidebar-muted">
-                  {group.name}
-                </p>
-                <ul className="space-y-0.5">
-                  {group.items.map((item) => {
-                    const Icon = item.icon;
-                    const active = location.pathname === item.to;
-                    return (
-                      <li key={item.to}>
-                        <Link
-                          to={item.to}
-                          aria-current={active ? 'page' : undefined}
-                          className={cn(
-                            'flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-150',
-                            active
-                              ? 'bg-sidebar-primary text-white'
-                              : 'text-sidebar-foreground hover:bg-sidebar-accent',
-                          )}
-                        >
-                          <span className="flex min-w-0 items-center gap-3">
-                            <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                            <span className="truncate">
-                              <span>{item.label}</span>
-                              {item.labelSuffix ? <span>{item.labelSuffix}</span> : null}
-                              {item.srAlias ? <span className="sr-only">{item.srAlias}</span> : null}
+            {groupedAdminNav.map((group) => {
+              const isCollapsible = COLLAPSIBLE_ADMIN_GROUPS.has(group.name);
+              const isExpanded = !isCollapsible || Boolean(expandedGroups[group.name]);
+              const listId = `sidebar-group-${group.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+              return (
+                <div key={group.name}>
+                  {isCollapsible ? (
+                    <button
+                      type="button"
+                      aria-expanded={isExpanded}
+                      aria-controls={listId}
+                      onClick={() => toggleSidebarGroup(group.name)}
+                      className="mb-1 flex w-full items-center justify-between rounded-md px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-sidebar-muted hover:bg-sidebar-accent/50 hover:text-sidebar-foreground focus-visible:outline-2 focus-visible:outline-sidebar-ring"
+                    >
+                      <span>{group.name}</span>
+                      <ChevronDown
+                        className={cn(
+                          'h-3.5 w-3.5 shrink-0 transition-transform duration-150',
+                          isExpanded ? 'rotate-180' : '',
+                        )}
+                        aria-hidden="true"
+                      />
+                    </button>
+                  ) : (
+                    <p className="mb-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-sidebar-muted">
+                      {group.name}
+                    </p>
+                  )}
+                  <ul
+                    id={listId}
+                    hidden={!isExpanded}
+                    className={cn('space-y-0.5', !isExpanded && 'hidden')}
+                  >
+                    {group.items.map((item) => {
+                      const Icon = item.icon;
+                      const active = location.pathname === item.to;
+                      return (
+                        <li key={item.to}>
+                          <Link
+                            to={item.to}
+                            aria-current={active ? 'page' : undefined}
+                            className={cn(
+                              'flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-150',
+                              active
+                                ? 'bg-sidebar-primary text-white'
+                                : 'text-sidebar-foreground hover:bg-sidebar-accent',
+                            )}
+                          >
+                            <span className="flex min-w-0 items-center gap-3">
+                              <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                              <span className="truncate">
+                                <span>{item.label}</span>
+                                {item.labelSuffix ? <span>{item.labelSuffix}</span> : null}
+                                {item.srAlias ? <span className="sr-only">{item.srAlias}</span> : null}
+                              </span>
                             </span>
-                          </span>
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            ))}
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              );
+            })}
             {effectiveRole === 'employee' ? (
               <div className="border-t border-sidebar-border pt-4">
                 <p className="mb-1.5 px-3 text-[11px] font-medium uppercase tracking-wider text-sidebar-muted">
@@ -676,7 +724,7 @@ export function AppShell({ role, pageTitle, children }: AppShellProps) {
                     to={item.to}
                     aria-current={active ? 'page' : undefined}
                     className={cn(
-                      'flex min-h-[56px] flex-col items-center justify-center gap-1 px-1 py-2 text-[11px] font-medium transition-colors',
+                      'flex min-h-[56px] flex-col items-center justify-center gap-1 px-1 py-2 text-xs font-medium transition-colors',
                       active
                         ? 'bg-accent text-foreground'
                         : 'text-muted-foreground hover:text-foreground',

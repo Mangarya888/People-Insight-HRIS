@@ -17,8 +17,8 @@ const buttonVariants = cva(
           'bg-destructive text-destructive-foreground hover:bg-destructive/90',
       },
       size: {
-        default: 'h-10 px-4 py-2 min-h-[40px]',
-        sm: 'h-9 px-3 text-xs',
+        default: 'min-h-[44px] md:min-h-[40px] md:h-10 px-4 py-2',
+        sm: 'min-h-[44px] md:min-h-[36px] md:h-9 px-3 text-xs',
         lg: 'h-11 px-5 min-h-[44px]',
         icon: 'h-10 w-10 min-h-[44px] min-w-[44px]',
       },

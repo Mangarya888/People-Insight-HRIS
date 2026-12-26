@@ -1,11 +1,13 @@
 import { StatusChip, type StatusTone } from '@/components/common/StatusChip';
+import { useActiveTimezone } from '@/features/auth/useActiveTimezone';
 import { formatDateID } from '@/lib/format';
-import { formatTimeWita } from '@/lib/geo';
+import { formatTimeInTimezone } from '@/lib/geo';
 import type { AttendanceCorrectionLog } from '@/types/domain';
 
 interface AttendanceCorrectionTimelineProps {
   logs: AttendanceCorrectionLog[];
   loading?: boolean;
+  timeZone?: string;
 }
 
 const ACTION_META: Record<AttendanceCorrectionLog['action'], { label: string; tone: StatusTone }> = {
@@ -28,7 +30,10 @@ const ROLE_LABEL: Record<AttendanceCorrectionLog['actor_role_label'], string> = 
 export function AttendanceCorrectionTimeline({
   logs,
   loading = false,
+  timeZone,
 }: AttendanceCorrectionTimelineProps) {
+  const activeTimezone = useActiveTimezone(timeZone);
+
   if (loading) {
     return <p className="text-xs text-muted-foreground">Memuat linimasa koreksi…</p>;
   }
@@ -54,9 +59,10 @@ export function AttendanceCorrectionTimeline({
             </div>
             {(log.before_check_in_at || log.after_check_in_at || log.after_check_out_at) ? (
               <p className="text-muted-foreground tabular-nums">
-                Sebelum: {formatTimeWita(log.before_check_in_at)}–
-                {formatTimeWita(log.before_check_out_at)} → Sesudah:{' '}
-                {formatTimeWita(log.after_check_in_at)}–{formatTimeWita(log.after_check_out_at)}
+                Sebelum: {formatTimeInTimezone(log.before_check_in_at, activeTimezone)}–
+                {formatTimeInTimezone(log.before_check_out_at, activeTimezone)} → Sesudah:{' '}
+                {formatTimeInTimezone(log.after_check_in_at, activeTimezone)}–
+                {formatTimeInTimezone(log.after_check_out_at, activeTimezone)}
               </p>
             ) : null}
             {log.note ? (

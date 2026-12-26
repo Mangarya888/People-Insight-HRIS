@@ -1,14 +1,16 @@
 import { History, RotateCcw } from 'lucide-react';
 import { StatusChip } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
+import { useActiveTimezone } from '@/features/auth/useActiveTimezone';
 import { getLeaveDisplayStatus } from '@/features/leaves/leaveService';
 import { formatDateID, formatIDR } from '@/lib/format';
-import { formatTimeWita } from '@/lib/geo';
+import { formatTimeInTimezone } from '@/lib/geo';
 import type { OvertimeRequest } from '@/types/domain';
 
 interface OvertimeHistoryProps {
   requests: OvertimeRequest[];
   loading: boolean;
+  timeZone?: string;
   onOpenTimeline?: (overtimeId: string) => void;
   onResubmit?: (req: OvertimeRequest) => void;
   onCancel?: (overtimeId: string) => void;
@@ -17,10 +19,12 @@ interface OvertimeHistoryProps {
 export function OvertimeHistory({
   requests,
   loading,
+  timeZone,
   onOpenTimeline,
   onResubmit,
   onCancel,
 }: OvertimeHistoryProps) {
+  const activeTimezone = useActiveTimezone(timeZone);
   if (loading) {
     return (
       <div className="rounded-[10px] border border-border bg-card p-8 text-center text-sm text-muted-foreground">
@@ -49,8 +53,10 @@ export function OvertimeHistory({
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="space-y-1">
                 <p className="text-sm font-semibold text-foreground">
-                  {formatDateID(req.work_date)} · {formatTimeWita(req.requested_start_at)} –{' '}
-                  {formatTimeWita(req.requested_end_at)} (Estimasi {req.estimated_minutes} mnt)
+                  {formatDateID(req.work_date)} ·{' '}
+                  {formatTimeInTimezone(req.requested_start_at, activeTimezone)} –{' '}
+                  {formatTimeInTimezone(req.requested_end_at, activeTimezone)} (Estimasi{' '}
+                  {req.estimated_minutes} mnt)
                 </p>
                 <p className="text-xs text-muted-foreground">{req.reason}</p>
                 {req.status === 'approved' ? (

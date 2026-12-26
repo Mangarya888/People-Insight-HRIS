@@ -20,23 +20,41 @@ import { listDepartments } from '@/features/employees/employeeService';
 import { usePermission } from '@/features/rbac/usePermission';
 import { buildSafeCsv, triggerCsvDownload } from '@/lib/csv';
 import { formatDateID } from '@/lib/format';
-import { getTodayWitaISO } from '@/lib/geo';
+import { getTimezoneShortLabel, getTodayInTimezoneISO } from '@/lib/geo';
 import type { Department } from '@/types/domain';
 
 type WorkforceSectionTab = 'all' | 'attendance' | 'overtime' | 'coverage' | 'corrections';
 
-export function AdminWorkforceAnalyticsPage() {
+interface WorkforceAnalyticsContentProps {
+  externalStartDate?: string;
+  externalEndDate?: string;
+  externalDepartmentId?: string;
+  embedded?: boolean;
+}
+
+export function WorkforceAnalyticsContent({
+  externalStartDate,
+  externalEndDate,
+  externalDepartmentId,
+  embedded = false,
+}: WorkforceAnalyticsContentProps) {
   const { companies, activeCompanyId } = useAuth();
   const canExportReports = usePermission('reports.export', 'any').allowed;
-  const activeCurrency =
-    (companies ?? []).find((c) => c.id === activeCompanyId)?.currency ?? 'IDR';
-  const todayWita = getTodayWitaISO();
-  const defaultStart = `${todayWita.slice(0, 7)}-01`;
+  const activeCompany = (companies ?? []).find((c) => c.id === activeCompanyId) ?? null;
+  const activeCurrency = activeCompany?.currency ?? 'IDR';
+  const activeTimezone = activeCompany?.timezone ?? 'Asia/Makassar';
+  const tzLabel = getTimezoneShortLabel(activeTimezone);
+  const todayLocal = getTodayInTimezoneISO(activeTimezone);
+  const defaultStart = `${todayLocal.slice(0, 7)}-01`;
 
-  const [startDate, setStartDate] = React.useState(defaultStart);
-  const [endDate, setEndDate] = React.useState(todayWita);
-  const [departmentId, setDepartmentId] = React.useState('');
+  const [localStartDate, setLocalStartDate] = React.useState(defaultStart);
+  const [localEndDate, setLocalEndDate] = React.useState(todayLocal);
+  const [localDepartmentId, setLocalDepartmentId] = React.useState('');
   const [activeTab, setActiveTab] = React.useState<WorkforceSectionTab>('all');
+
+  const startDate = externalStartDate ?? localStartDate;
+  const endDate = externalEndDate ?? localEndDate;
+  const departmentId = externalDepartmentId !== undefined ? externalDepartmentId : localDepartmentId;
 
   const [departments, setDepartments] = React.useState<Department[]>([]);
   const [data, setData] = React.useState<WorkforceAnalyticsResponse | null>(null);
@@ -44,12 +62,13 @@ export function AdminWorkforceAnalyticsPage() {
   const [error, setError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
+    if (embedded) return;
     void listDepartments()
       .then((rows) => setDepartments(rows))
       .catch(() => {
         /* department filter falls back to all */
       });
-  }, []);
+  }, [embedded]);
 
   const loadAnalytics = React.useCallback(async () => {
     if (!startDate || !endDate || startDate > endDate) {
@@ -107,9 +126,9 @@ export function AdminWorkforceAnalyticsPage() {
     triggerCsvDownload(`workforce-analytics-${startDate}-${endDate}.csv`, csv);
   };
 
-  return (
-    <AppShell role="admin" pageTitle="Analitik Tenaga Kerja">
-      <div className="space-y-6">
+  const body = (
+    <div className="space-y-6">
+      {!embedded ? (
         <PageHeader
           title="Analitik Tenaga Kerja"
           description={`Konsolidasi kehadiran, cakupan shift, lembur disetujui, dan koreksi absensi (${formatDateID(startDate)} – ${formatDateID(endDate)}).`}
@@ -140,7 +159,39 @@ export function AdminWorkforceAnalyticsPage() {
             </div>
           }
         />
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs text-muted-foreground">
+            Konsolidasi kehadiran, cakupan shift, lembur disetujui, dan koreksi absensi ({formatDateID(startDate)} – {formatDateID(endDate)}).
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void loadAnalytics()}
+              disabled={loading}
+            >
+              <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+              Muat ulang
+            </Button>
+            {canExportReports ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleExportCsv}
+                disabled={!data || data.department_metrics.length === 0}
+              >
+                <Download className="mr-1.5 h-3.5 w-3.5" />
+                Ekspor CSV
+              </Button>
+            ) : null}
+          </div>
+        </div>
+      )}
 
+      {!embedded ? (
         <div className="rounded-[12px] border border-border bg-white p-4">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div>
@@ -148,13 +199,13 @@ export function AdminWorkforceAnalyticsPage() {
                 htmlFor="wf-start-date"
                 className="mb-1 block text-xs font-medium text-[var(--muted-foreground)]"
               >
-                Tanggal mulai (WITA)
+                Tanggal mulai ({tzLabel})
               </label>
               <Input
                 id="wf-start-date"
                 type="date"
-                value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
+                value={localStartDate}
+                onChange={(e) => setLocalStartDate(e.target.value)}
               />
             </div>
             <div>
@@ -162,13 +213,13 @@ export function AdminWorkforceAnalyticsPage() {
                 htmlFor="wf-end-date"
                 className="mb-1 block text-xs font-medium text-[var(--muted-foreground)]"
               >
-                Tanggal akhir (WITA)
+                Tanggal akhir ({tzLabel})
               </label>
               <Input
                 id="wf-end-date"
                 type="date"
-                value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
+                value={localEndDate}
+                onChange={(e) => setLocalEndDate(e.target.value)}
               />
             </div>
             <div>
@@ -180,8 +231,8 @@ export function AdminWorkforceAnalyticsPage() {
               </label>
               <select
                 id="wf-department"
-                value={departmentId}
-                onChange={(e) => setDepartmentId(e.target.value)}
+                value={localDepartmentId}
+                onChange={(e) => setLocalDepartmentId(e.target.value)}
                 className="h-10 w-full rounded-[8px] border border-border bg-white px-3 text-sm text-foreground"
               >
                 <option value="">Semua departemen</option>
@@ -194,6 +245,7 @@ export function AdminWorkforceAnalyticsPage() {
             </div>
           </div>
         </div>
+      ) : null}
 
         {error && (
           <div
@@ -280,7 +332,16 @@ export function AdminWorkforceAnalyticsPage() {
             )}
           </div>
         ) : null}
-      </div>
+    </div>
+  );
+
+  return body;
+}
+
+export function AdminWorkforceAnalyticsPage() {
+  return (
+    <AppShell role="admin" pageTitle="Analitik Tenaga Kerja">
+      <WorkforceAnalyticsContent />
     </AppShell>
   );
 }

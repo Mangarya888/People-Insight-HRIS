@@ -1,8 +1,8 @@
 import * as React from 'react';
 import {
-  Bar,
-  BarChart,
   CartesianGrid,
+  Line,
+  LineChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -270,6 +270,31 @@ export function AdminGroupDashboardPage() {
     endDate,
   ]);
 
+  const groupOvertimeRatio = React.useMemo(() => {
+    if (!dashboard || dashboard.total_active_employees <= 0) return '—';
+    const totalHours = dashboard.companies.reduce(
+      (sum, c) => sum + (Number(c.approved_overtime_hours_30d) || 0),
+      0,
+    );
+    const ratio = totalHours / dashboard.total_active_employees;
+    return `${ratio.toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} jam/org`;
+  }, [dashboard]);
+
+  const groupTurnoverMetric = React.useMemo(() => {
+    if (
+      !dashboard ||
+      dashboard.total_employees === undefined ||
+      dashboard.total_employees <= 0
+    ) {
+      return { value: '—', helper: 'Data nonaktif belum tersedia' };
+    }
+    const inactive = Math.max(0, dashboard.total_employees - dashboard.total_active_employees);
+    return {
+      value: formatPercent(inactive, dashboard.total_employees, 1),
+      helper: `${inactive} nonaktif dari ${dashboard.total_employees} total`,
+    };
+  }, [dashboard]);
+
   return (
     <AppShell role="admin" pageTitle="Dashboard Konsolidasi Grup">
       <div className="space-y-6">
@@ -466,7 +491,7 @@ export function AdminGroupDashboardPage() {
           </div>
         </div>
 
-        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <MetricCard
             label="Total Perusahaan"
             value={String(dashboard?.total_companies ?? 0)}
@@ -489,8 +514,21 @@ export function AdminGroupDashboardPage() {
             helper={`${dashboard?.attendance_summary?.present_days ?? 0} hadir / ${
               dashboard?.attendance_summary?.expected_days ?? 0
             } hari kerja`}
+            target="Target >= 95%"
             loading={loading}
           />
+          <MetricCard
+            label="Persetujuan Menunggu"
+            value={String(dashboard?.pending_approvals ?? 0)}
+            helper="Antrean Enterprise Approval"
+            loading={loading}
+          />
+        </section>
+
+        <section
+          aria-label="Indikator eksekutif tambahan grup"
+          className="grid grid-cols-1 gap-4 sm:grid-cols-3"
+        >
           <MetricCard
             label="Cuti Disetujui"
             value={`${dashboard?.leave_summary?.approved_working_days ?? 0} hr`}
@@ -498,9 +536,15 @@ export function AdminGroupDashboardPage() {
             loading={loading}
           />
           <MetricCard
-            label="Persetujuan Menunggu"
-            value={String(dashboard?.pending_approvals ?? 0)}
-            helper="Antrean Enterprise Approval"
+            label="Rasio Lembur Grup"
+            value={groupOvertimeRatio}
+            helper="Rata-rata jam lembur disetujui per karyawan aktif"
+            loading={loading}
+          />
+          <MetricCard
+            label="Tingkat Turnover Grup"
+            value={groupTurnoverMetric.value}
+            helper={groupTurnoverMetric.helper}
             loading={loading}
           />
         </section>
@@ -677,14 +721,28 @@ export function AdminGroupDashboardPage() {
             >
               <div className="h-[220px] w-full">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={dashboard.monthly_trends} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
+                  <LineChart data={dashboard.monthly_trends} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
                     <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
                     <XAxis dataKey="month" tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }} />
                     <YAxis allowDecimals={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }} />
                     <Tooltip contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px', fontSize: '12px' }} />
-                    <Bar dataKey="present_days" name="Hadir" fill="var(--chart-1)" radius={[4, 4, 0, 0]} />
-                    <Bar dataKey="absent_days" name="Alpa" fill="var(--destructive)" radius={[4, 4, 0, 0]} />
-                  </BarChart>
+                    <Line
+                      type="monotone"
+                      dataKey="present_days"
+                      name="Hadir"
+                      stroke="var(--chart-1)"
+                      strokeWidth={2.5}
+                      dot={{ r: 3.5, fill: 'var(--chart-1)' }}
+                    />
+                    <Line
+                      type="monotone"
+                      dataKey="absent_days"
+                      name="Alpa"
+                      stroke="var(--destructive)"
+                      strokeWidth={2.5}
+                      dot={{ r: 3.5, fill: 'var(--destructive)' }}
+                    />
+                  </LineChart>
                 </ResponsiveContainer>
               </div>
             </ChartCard>

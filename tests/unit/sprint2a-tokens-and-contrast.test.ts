@@ -113,6 +113,7 @@ describe('Sprint 2A — [A11Y-P1-1] WCAG 2.1 AA Contrast & [DESIGN-P1-1] Prussia
       resolve(process.cwd(), 'src/features/companies/AdminGroupDashboardPage.tsx'),
       'utf8',
     );
-    expect(groupDash).toContain('dataKey="absent_days" name="Alpa" fill="var(--destructive)"');
+    expect(groupDash).toContain('dataKey="absent_days"');
+    expect(groupDash).toContain('stroke="var(--destructive)"');
   });
 });

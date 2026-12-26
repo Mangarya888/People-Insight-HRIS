@@ -166,17 +166,18 @@ export function buildLocalTimestampIso(
   return `${dateStr}T${timeStr}:00${offset}`;
 }
 
-export function formatTimeWita(isoTimestamp: string | null | undefined): string {
-  if (!isoTimestamp) return '—';
-  const date = new Date(isoTimestamp);
-  if (Number.isNaN(date.getTime())) return '—';
-  const parts = new Intl.DateTimeFormat('id-ID', {
-    timeZone: 'Asia/Makassar',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).format(date);
-  return `${parts.replace(':', '.')} WITA`;
+const TIMEZONE_SHORT_LABELS: Record<string, string> = {
+  'Asia/Jakarta': 'WIB',
+  'Asia/Pontianak': 'WIB',
+  'Asia/Makassar': 'WITA',
+  'Asia/Jayapura': 'WIT',
+  'Asia/Singapore': 'SGT',
+  UTC: 'UTC',
+};
+
+export function getTimezoneShortLabel(timeZone = 'Asia/Makassar'): string {
+  const safeTz = timeZone && timeZone.trim() ? timeZone.trim() : 'Asia/Makassar';
+  return TIMEZONE_SHORT_LABELS[safeTz] ?? safeTz;
 }
 
 export function formatTimeInTimezone(
@@ -194,7 +195,8 @@ export function formatTimeInTimezone(
       minute: '2-digit',
       hour12: false,
     }).format(date);
-    return `${parts.replace(':', '.')} (${safeTz})`;
+    const label = TIMEZONE_SHORT_LABELS[safeTz];
+    return label ? `${parts.replace(':', '.')} ${label}` : `${parts.replace(':', '.')} (${safeTz})`;
   } catch {
     const parts = new Intl.DateTimeFormat('id-ID', {
       timeZone: 'Asia/Makassar',
@@ -202,6 +204,6 @@ export function formatTimeInTimezone(
       minute: '2-digit',
       hour12: false,
     }).format(date);
-    return `${parts.replace(':', '.')} (Asia/Makassar)`;
+    return `${parts.replace(':', '.')} WITA`;
   }
 }

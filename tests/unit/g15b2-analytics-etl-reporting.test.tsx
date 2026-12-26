@@ -262,13 +262,14 @@ describe('G15-B.2 — Enterprise Analytics, ETL, Reporting, XLSX/PDF Export & Gr
     );
 
     await waitFor(() => {
-      expect(screen.getByText('Pulang awal')).toBeInTheDocument();
+      expect(screen.getByText('Tingkat Kehadiran')).toBeInTheDocument();
     });
 
     fireEvent.click(screen.getByRole('tab', { name: /Karyawan & Organisasi/i }));
     expect(screen.getByText('Singapore HQ')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('tab', { name: /Cuti & Lembur/i }));
+    expect(screen.getByText('Pulang awal')).toBeInTheDocument();
     expect(screen.getByText('SGD 150')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('tab', { name: /Payroll Final \(SGD\)/i }));

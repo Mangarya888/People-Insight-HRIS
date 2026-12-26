@@ -15,28 +15,31 @@ import { useAuth } from '@/features/auth/useAuth';
 import { useCompanyRealtimeSync } from '@/hooks/useCompanyRealtimeSync';
 import { mapFriendlyError } from '@/lib/friendlyErrors';
 import { formatDateID } from '@/lib/format';
-import { formatTimeInTimezone, getTodayWitaISO } from '@/lib/geo';
+import { formatTimeInTimezone, getTodayInTimezoneISO } from '@/lib/geo';
 import type { AttendanceRecord } from '@/types/domain';
 
-function isRecordIncomplete(rec: AttendanceRecord): boolean {
+function isRecordIncomplete(rec: AttendanceRecord, timeZone: string): boolean {
   if (rec.check_out_at) return false;
-  const today = getTodayWitaISO();
+  const today = getTodayInTimezoneISO(timeZone);
   if (rec.work_date < today) return true;
-  const nowWitaTime = new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Asia/Makassar',
+  const nowLocalTime = new Intl.DateTimeFormat('en-GB', {
+    timeZone,
     hour: '2-digit',
     minute: '2-digit',
     second: '2-digit',
     hour12: false,
   }).format(new Date());
-  return nowWitaTime > rec.scheduled_end;
+  return nowLocalTime > rec.scheduled_end;
 }
 
 export function AdminAttendancePage() {
   const { activeCompanyId, companies } = useAuth();
   const activeCompany = (companies ?? []).find((c) => c.id === activeCompanyId) ?? null;
   const activeTimezone = activeCompany?.timezone ?? 'Asia/Makassar';
-  const [dateFilter, setDateFilter] = React.useState(getTodayWitaISO());
+  const [dateFilter, setDateFilter] = React.useState(() => getTodayInTimezoneISO(activeTimezone));
+  const [searchQuery, setSearchQuery] = React.useState('');
+  const [departmentFilter, setDepartmentFilter] = React.useState('');
+  const [statusFilter, setStatusFilter] = React.useState<'all' | 'present' | 'late' | 'incomplete'>('all');
   const [loading, setLoading] = React.useState(true);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
   const [records, setRecords] = React.useState<AttendanceRecord[]>([]);
@@ -82,6 +85,39 @@ export function AdminAttendancePage() {
     channelKey: 'admin-attendance',
   });
 
+  const departmentOptions = React.useMemo(() => {
+    const map = new Map<string, string>();
+    for (const rec of records) {
+      if (rec.department?.id && rec.department.name) {
+        map.set(rec.department.id, rec.department.name);
+      }
+    }
+    return Array.from(map.entries()).map(([id, name]) => ({ id, name }));
+  }, [records]);
+
+  const filteredRecords = React.useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return records.filter((rec) => {
+      if (q) {
+        const name = (rec.employee?.full_name ?? '').toLowerCase();
+        const code = (rec.employee?.employee_code ?? '').toLowerCase();
+        if (!name.includes(q) && !code.includes(q)) return false;
+      }
+      if (departmentFilter && rec.department?.id !== departmentFilter) {
+        return false;
+      }
+      if (statusFilter !== 'all') {
+        const incomplete = isRecordIncomplete(rec, activeTimezone);
+        if (statusFilter === 'incomplete' && !incomplete) return false;
+        if (statusFilter === 'late' && (incomplete || rec.late_minutes <= 0)) return false;
+        if (statusFilter === 'present' && (incomplete || rec.late_minutes > 0)) return false;
+      }
+      return true;
+    });
+  }, [records, searchQuery, departmentFilter, statusFilter, activeTimezone]);
+
+  const hasExtraFilters = Boolean(searchQuery.trim() || departmentFilter || statusFilter !== 'all');
+
   const openDetail = async (rec: AttendanceRecord) => {
     setSelected(rec);
     setInPhotoUrl(null);
@@ -125,9 +161,75 @@ export function AdminAttendancePage() {
               />
             </div>
           </div>
+          <div className="space-y-1">
+            <label htmlFor="att-search" className="block text-xs font-medium text-foreground">
+              Cari karyawan
+            </label>
+            <div className="w-52">
+              <Input
+                id="att-search"
+                type="search"
+                aria-label="Cari karyawan absensi"
+                placeholder="Nama atau kode…"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+            </div>
+          </div>
+          <div className="space-y-1">
+            <label htmlFor="att-dept-filter" className="block text-xs font-medium text-foreground">
+              Departemen
+            </label>
+            <select
+              id="att-dept-filter"
+              aria-label="Filter departemen absensi"
+              value={departmentFilter}
+              onChange={(e) => setDepartmentFilter(e.target.value)}
+              className="min-h-[40px] rounded-lg border border-input bg-card px-3 text-sm text-foreground"
+            >
+              <option value="">Semua departemen</option>
+              {departmentOptions.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="space-y-1">
+            <label htmlFor="att-status-filter" className="block text-xs font-medium text-foreground">
+              Status
+            </label>
+            <select
+              id="att-status-filter"
+              aria-label="Filter status absensi"
+              value={statusFilter}
+              onChange={(e) =>
+                setStatusFilter(e.target.value as 'all' | 'present' | 'late' | 'incomplete')
+              }
+              className="min-h-[40px] rounded-lg border border-input bg-card px-3 text-sm text-foreground"
+            >
+              <option value="all">Semua status</option>
+              <option value="present">Hadir tepat waktu</option>
+              <option value="late">Terlambat</option>
+              <option value="incomplete">Belum lengkap</option>
+            </select>
+          </div>
           {dateFilter ? (
             <Button variant="outline" size="sm" onClick={() => setDateFilter('')}>
               Tampilkan terbaru
+            </Button>
+          ) : null}
+          {hasExtraFilters ? (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setSearchQuery('');
+                setDepartmentFilter('');
+                setStatusFilter('all');
+              }}
+            >
+              Reset filter
             </Button>
           ) : null}
         </div>
@@ -165,7 +267,7 @@ export function AdminAttendancePage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
-                  {records.length === 0 ? (
+                  {filteredRecords.length === 0 ? (
                     <tr>
                       <td colSpan={8} className="px-4 py-10 text-center">
                         <div className="mx-auto max-w-md space-y-2.5">
@@ -173,11 +275,11 @@ export function AdminAttendancePage() {
                             <Clock className="h-5 w-5" aria-hidden="true" />
                           </div>
                           <p className="text-sm font-medium text-foreground">
-                            Belum ada catatan absensi pada filter tanggal ini.
+                            Belum ada catatan absensi yang cocok dengan filter ini.
                           </p>
                           <p className="text-xs text-muted-foreground">
-                            Tampilkan seluruh tanggal terbaru atau pastikan titik lokasi &amp; jam
-                            kerja kantor sudah diatur agar karyawan dapat melakukan check-in.
+                            Ubah kata kunci pencarian, tampilkan seluruh tanggal terbaru, atau
+                            pastikan lokasi &amp; jam kerja kantor sudah diatur.
                           </p>
                           <div className="flex flex-wrap justify-center gap-2 pt-1">
                             <Link to="/admin/settings">
@@ -190,8 +292,8 @@ export function AdminAttendancePage() {
                       </td>
                     </tr>
                   ) : (
-                    records.map((rec) => {
-                      const incomplete = isRecordIncomplete(rec);
+                    filteredRecords.map((rec) => {
+                      const incomplete = isRecordIncomplete(rec, activeTimezone);
                       return (
                         <tr key={rec.id} className="hover:bg-secondary/40">
                           <td className="px-4 py-3 tabular-nums">{formatDateID(rec.work_date)}</td>

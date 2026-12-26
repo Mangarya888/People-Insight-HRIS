@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Bar,
   BarChart,
@@ -21,6 +22,7 @@ import { MetricCard } from '@/components/common/MetricCard';
 import { PageHeader } from '@/components/common/PageHeader';
 import { PageTabs } from '@/components/common/PageTabs';
 import { Input } from '@/components/ui/input';
+import { WorkforceAnalyticsContent } from '@/features/analytics/AdminWorkforceAnalyticsPage';
 import {
   getHrAnalytics,
   getHrReport,
@@ -38,12 +40,12 @@ import {
   formatDateID,
   formatPercent,
 } from '@/lib/format';
-import { formatTimeInTimezone, getTodayWitaISO } from '@/lib/geo';
+import { formatTimeInTimezone, getTodayInTimezoneISO } from '@/lib/geo';
 import { triggerReportPdfDownload } from '@/lib/reportPdf';
 import { buildSafeXlsxBytes, triggerXlsxDownload } from '@/lib/xlsx';
 import type { Department } from '@/types/domain';
 
-type AnalyticsTab = 'overview' | 'workforce' | 'leave_overtime' | 'payroll';
+type AnalyticsTab = 'overview' | 'organization' | 'workforce' | 'leave_overtime' | 'payroll';
 
 const STATUS_META: Record<string, { label: string; color: string }> = {
   present: { label: 'Hadir', color: 'var(--chart-1)' },
@@ -64,17 +66,50 @@ const SUMMARY_COLUMNS = [
   { key: 'incomplete_days', label: 'Incomplete', align: 'right' as const },
 ];
 
+function parseAnalyticsTabParam(raw: string | null): AnalyticsTab {
+  if (
+    raw === 'organization' ||
+    raw === 'workforce' ||
+    raw === 'leave_overtime' ||
+    raw === 'payroll'
+  ) {
+    return raw;
+  }
+  return 'overview';
+}
+
 export function AdminAnalyticsPage() {
   const { companies, activeCompanyId } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
   const activeCompany = (companies ?? []).find((c) => c.id === activeCompanyId);
   const activeTimezone = activeCompany?.timezone || 'Asia/Makassar';
   const canExportReports = usePermission('reports.export', 'any').allowed;
-  const todayWita = getTodayWitaISO();
-  const defaultStart = `${todayWita.slice(0, 7)}-01`;
+  const todayLocal = getTodayInTimezoneISO(activeTimezone);
+  const defaultStart = `${todayLocal.slice(0, 7)}-01`;
 
-  const [tab, setTab] = React.useState<AnalyticsTab>('overview');
+  const [tab, setTab] = React.useState<AnalyticsTab>(() =>
+    parseAnalyticsTabParam(searchParams.get('tab')),
+  );
+  React.useEffect(() => {
+    const paramTab = searchParams.get('tab');
+    if (paramTab) {
+      setTab(parseAnalyticsTabParam(paramTab));
+    }
+  }, [searchParams]);
+
+  const handleTabChange = (next: AnalyticsTab) => {
+    setTab(next);
+    const nextParams = new URLSearchParams(searchParams);
+    if (next === 'overview') {
+      nextParams.delete('tab');
+    } else {
+      nextParams.set('tab', next);
+    }
+    setSearchParams(nextParams, { replace: true });
+  };
+
   const [startDate, setStartDate] = React.useState(defaultStart);
-  const [endDate, setEndDate] = React.useState(todayWita);
+  const [endDate, setEndDate] = React.useState(todayLocal);
   const [departmentId, setDepartmentId] = React.useState('');
   const [departments, setDepartments] = React.useState<Department[]>([]);
 
@@ -197,6 +232,26 @@ export function AdminAnalyticsPage() {
       w.expected_days > 0 ? Number(((w.present_days / w.expected_days) * 100).toFixed(1)) : 0,
   }));
 
+  const weeklyAttendanceDelta = React.useMemo<{
+    label?: string;
+    tone: 'positive' | 'negative' | 'neutral';
+  }>(() => {
+    if (weeklyChartData.length < 2) {
+      return { tone: 'neutral' };
+    }
+    const prev = weeklyChartData[weeklyChartData.length - 2].hadirPct;
+    const latest = weeklyChartData[weeklyChartData.length - 1].hadirPct;
+    const diff = Number((latest - prev).toFixed(1));
+    if (diff === 0) {
+      return { label: '0,0% vs minggu lalu', tone: 'neutral' };
+    }
+    const sign = diff > 0 ? '+' : '';
+    return {
+      label: `${sign}${diff.toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}% vs minggu lalu`,
+      tone: diff > 0 ? 'positive' : 'negative',
+    };
+  }, [weeklyChartData]);
+
   const highestLateDept = React.useMemo(() => {
     const candidates = (analytics?.late_by_department ?? []).filter((d) => d.hadir > 0);
     if (candidates.length === 0) return null;
@@ -242,7 +297,7 @@ export function AdminAnalyticsPage() {
             <Input
               id="ana-end"
               type="date"
-              max={todayWita}
+              max={todayLocal}
               value={endDate}
               onChange={(e) => setEndDate(e.target.value)}
               className="w-40"
@@ -307,17 +362,25 @@ export function AdminAnalyticsPage() {
         {/* Domain Tabs */}
         <PageTabs<AnalyticsTab>
           value={tab}
-          onChange={setTab}
+          onChange={handleTabChange}
           ariaLabel="Tab domain analitik"
           items={[
             { id: 'overview', label: 'Ringkasan & Absensi' },
-            { id: 'workforce', label: 'Karyawan & Organisasi' },
+            { id: 'organization', label: 'Karyawan & Organisasi' },
+            { id: 'workforce', label: 'Analitik Tenaga Kerja' },
             { id: 'leave_overtime', label: 'Cuti & Lembur' },
             ...(payAna ? [{ id: 'payroll' as const, label: `Payroll Final (${activeCurrency})` }] : []),
           ]}
         />
 
-        {loading || !kpis ? (
+        {tab === 'workforce' ? (
+          <WorkforceAnalyticsContent
+            embedded
+            externalStartDate={startDate}
+            externalEndDate={endDate}
+            externalDepartmentId={departmentId}
+          />
+        ) : loading || !kpis ? (
           <div
             className="rounded-[10px] border border-border bg-card p-8 text-center text-sm text-muted-foreground"
             aria-busy="true"
@@ -328,7 +391,7 @@ export function AdminAnalyticsPage() {
           <>
             <section
               aria-label="Ringkasan KPI analitik"
-              className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
+              className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5"
             >
               <MetricCard
                 label="Karyawan Aktif"
@@ -339,37 +402,48 @@ export function AdminAnalyticsPage() {
                 label="Tingkat Kehadiran"
                 value={formatPercent(kpis.present_days, kpis.expected_workdays)}
                 helper={`${kpis.present_days} / ${kpis.expected_workdays} hari kerja`}
+                delta={weeklyAttendanceDelta.label}
+                deltaTone={weeklyAttendanceDelta.tone}
+                target="Target >= 95%"
               />
               <MetricCard
                 label="Tingkat Keterlambatan"
                 value={formatPercent(kpis.late_days, kpis.present_days)}
                 helper={`${kpis.late_days} / ${kpis.present_days} hadir`}
+                target="Target <= 5%"
               />
               <MetricCard
                 label="Tingkat Alpa"
                 value={formatPercent(kpis.absent_days, kpis.expected_workdays)}
                 helper={`${kpis.absent_days} / ${kpis.expected_workdays} hari kerja`}
+                target="Target <= 2%"
               />
               <MetricCard
                 label="Hari Cuti"
                 value={String(kpis.leave_days)}
                 helper="Izin disetujui (hari kerja)"
               />
-              <MetricCard
-                label="Pulang awal"
-                value={String(attAna?.early_leave ?? 0)}
-                helper="Check-out sebelum jam pulang"
-              />
-              <MetricCard
-                label="Absensi Belum Lengkap"
-                value={String(kpis.incomplete_days)}
-                helper="Check-in tanpa pulang"
-              />
-              <MetricCard
-                label="Jam lembur disetujui"
-                value={`${(otAna?.approved_hours ?? 0).toLocaleString('id-ID', { maximumFractionDigits: 1 })} jam`}
-                helper={`${otAna?.approved ?? 0} pengajuan disetujui`}
-              />
+            </section>
+
+            {/* Executive Insight (SCR Flow: Insight before detailed charts) */}
+            <section
+              aria-label="Ringkasan berbasis aturan"
+              className="rounded-[10px] border border-[var(--info-border)] bg-[var(--info-bg)]/50 p-4 md:p-5"
+            >
+              <h2 className="text-sm font-semibold text-foreground">Ringkasan berbasis aturan</h2>
+              {highestLateDept ? (
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Departemen <strong>{highestLateDept.departemen}</strong> memiliki tingkat
+                  keterlambatan terbesar pada rentang ini ({highestLateDept.telat} terlambat dari{' '}
+                  {highestLateDept.hadir} hari hadir ={' '}
+                  {formatPercent(highestLateDept.telat, highestLateDept.hadir)}).
+                </p>
+              ) : (
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Tidak ada lonjakan keterlambatan signifikan per departemen pada rentang terpilih.
+                  Lihat tab Cuti &amp; Lembur atau Analitik Tenaga Kerja untuk rincian operasional.
+                </p>
+              )}
             </section>
 
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
@@ -601,20 +675,8 @@ export function AdminAnalyticsPage() {
                 </div>
               </ChartCard>
             </div>
-
-            {highestLateDept ? (
-              <section className="rounded-[10px] border border-border bg-card p-4 md:p-5">
-                <h2 className="text-sm font-semibold text-foreground">Ringkasan berbasis aturan</h2>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Departemen <strong>{highestLateDept.departemen}</strong> memiliki tingkat
-                  keterlambatan terbesar pada rentang ini ({highestLateDept.telat} terlambat dari{' '}
-                  {highestLateDept.hadir} hari hadir ={' '}
-                  {formatPercent(highestLateDept.telat, highestLateDept.hadir)}).
-                </p>
-              </section>
-            ) : null}
           </>
-        ) : tab === 'workforce' && empAna && wfDist ? (
+        ) : tab === 'organization' && empAna && wfDist ? (
           <div className="space-y-5">
             <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
               <MetricCard label="Total karyawan" value={String(empAna.total_employees)} helper="Seluruh status" />
@@ -804,70 +866,107 @@ export function AdminAnalyticsPage() {
               </div>
             </div>
           </div>
-        ) : tab === 'leave_overtime' && lvAna && otAna ? (
+        ) : tab === 'leave_overtime' ? (
           <div className="space-y-5">
-            <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <MetricCard label="Pengajuan cuti/izin" value={String(lvAna.total_requests)} helper={`Disetujui: ${lvAna.approved} · Pending: ${lvAna.pending} · Ditolak: ${lvAna.rejected}`} />
-              <MetricCard label="Pengajuan lembur" value={String(otAna.total_requests)} helper={`Disetujui: ${otAna.approved} · Pending: ${otAna.pending} · Ditolak: ${otAna.rejected}`} />
-              <MetricCard label="Total jam lembur" value={`${otAna.approved_hours} jam`} helper="Hanya lembur disetujui" />
-              <MetricCard label={`Biaya lembur (${activeCurrency})`} value={formatCurrency(otAna.approved_cost, activeCurrency)} helper="Terverifikasi pada rentang ini" />
+            <section
+              aria-label="Metrik detail kehadiran, cuti, dan lembur"
+              className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
+            >
+              <MetricCard
+                label="Pulang awal"
+                value={String(attAna?.early_leave ?? 0)}
+                helper="Check-out sebelum jam pulang"
+              />
+              <MetricCard
+                label="Absensi Belum Lengkap"
+                value={String(kpis.incomplete_days)}
+                helper="Check-in tanpa pulang"
+              />
+              <MetricCard
+                label="Jam lembur disetujui"
+                value={`${(otAna?.approved_hours ?? 0).toLocaleString('id-ID', { maximumFractionDigits: 1 })} jam`}
+                helper={`${otAna?.approved ?? 0} pengajuan disetujui`}
+              />
+              {lvAna ? (
+                <MetricCard
+                  label="Pengajuan cuti/izin"
+                  value={String(lvAna.total_requests)}
+                  helper={`Disetujui: ${lvAna.approved} · Pending: ${lvAna.pending} · Ditolak: ${lvAna.rejected}`}
+                />
+              ) : null}
+              {otAna ? (
+                <MetricCard
+                  label="Pengajuan lembur"
+                  value={String(otAna.total_requests)}
+                  helper={`Disetujui: ${otAna.approved} · Pending: ${otAna.pending} · Ditolak: ${otAna.rejected}`}
+                />
+              ) : null}
+              {otAna ? (
+                <MetricCard
+                  label={`Biaya lembur (${activeCurrency})`}
+                  value={formatCurrency(otAna.approved_cost, activeCurrency)}
+                  helper="Terverifikasi pada rentang ini"
+                />
+              ) : null}
             </section>
 
-            <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-              <div className="rounded-[10px] border border-border bg-card p-4 space-y-3">
-                <h3 className="text-sm font-semibold text-foreground">Distribusi Pengajuan Cuti/Izin</h3>
-                {lvAna.by_type.length === 0 ? (
-                  <p className="text-xs text-muted-foreground">Belum ada pengajuan cuti pada rentang ini.</p>
-                ) : (
-                  <table className="w-full text-left text-xs">
-                    <thead>
-                      <tr className="border-b border-border text-muted-foreground">
-                        <th className="py-2">Jenis</th>
-                        <th className="py-2 text-right">Total</th>
-                        <th className="py-2 text-right">Disetujui</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {lvAna.by_type.map((lt) => (
-                        <tr key={lt.leave_type} className="border-b border-border/60">
-                          <td className="py-2 font-medium">{lt.leave_type}</td>
-                          <td className="py-2 text-right tabular-nums">{lt.total}</td>
-                          <td className="py-2 text-right tabular-nums">{lt.approved}</td>
+            {lvAna ? (
+              <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+                <div className="rounded-[10px] border border-border bg-card p-4 space-y-3">
+                  <h3 className="text-sm font-semibold text-foreground">Distribusi Pengajuan Cuti/Izin</h3>
+                  {lvAna.by_type.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">Belum ada pengajuan cuti pada rentang ini.</p>
+                  ) : (
+                    <table className="w-full text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-border text-muted-foreground">
+                          <th className="py-2">Jenis</th>
+                          <th className="py-2 text-right">Total</th>
+                          <th className="py-2 text-right">Disetujui</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                )}
-              </div>
+                      </thead>
+                      <tbody>
+                        {lvAna.by_type.map((lt) => (
+                          <tr key={lt.leave_type} className="border-b border-border/60">
+                            <td className="py-2 font-medium">{lt.leave_type}</td>
+                            <td className="py-2 text-right tabular-nums">{lt.total}</td>
+                            <td className="py-2 text-right tabular-nums">{lt.approved}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
 
-              <div className="rounded-[10px] border border-border bg-card p-4 space-y-3">
-                <h3 className="text-sm font-semibold text-foreground">Ringkasan Saldo Cuti (Ledger Aktif)</h3>
-                {lvAna.balance_summary.length === 0 ? (
-                  <p className="text-xs text-muted-foreground">Belum ada saldo ledger cuti aktif.</p>
-                ) : (
-                  <table className="w-full text-left text-xs">
-                    <thead>
-                      <tr className="border-b border-border text-muted-foreground">
-                        <th className="py-2">Jenis Cuti</th>
-                        <th className="py-2 text-right">Hak</th>
-                        <th className="py-2 text-right">Terpakai</th>
-                        <th className="py-2 text-right">Sisa</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {lvAna.balance_summary.map((bs) => (
-                        <tr key={bs.leave_type_code} className="border-b border-border/60">
-                          <td className="py-2 font-medium">{bs.leave_type_name}</td>
-                          <td className="py-2 text-right tabular-nums">{bs.total_granted}</td>
-                          <td className="py-2 text-right tabular-nums">{bs.total_used}</td>
-                          <td className="py-2 text-right font-semibold tabular-nums">{bs.total_remaining}</td>
+                <div className="rounded-[10px] border border-border bg-card p-4 space-y-3">
+                  <h3 className="text-sm font-semibold text-foreground">Ringkasan Saldo Cuti (Ledger Aktif)</h3>
+                  {lvAna.balance_summary.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">Belum ada saldo ledger cuti aktif.</p>
+                  ) : (
+                    <table className="w-full text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-border text-muted-foreground">
+                          <th className="py-2">Jenis Cuti</th>
+                          <th className="py-2 text-right">Hak</th>
+                          <th className="py-2 text-right">Terpakai</th>
+                          <th className="py-2 text-right">Sisa</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                )}
+                      </thead>
+                      <tbody>
+                        {lvAna.balance_summary.map((bs) => (
+                          <tr key={bs.leave_type_code} className="border-b border-border/60">
+                            <td className="py-2 font-medium">{bs.leave_type_name}</td>
+                            <td className="py-2 text-right tabular-nums">{bs.total_granted}</td>
+                            <td className="py-2 text-right tabular-nums">{bs.total_used}</td>
+                            <td className="py-2 text-right font-semibold tabular-nums">{bs.total_remaining}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
               </div>
-            </div>
+            ) : null}
           </div>
         ) : tab === 'payroll' && payAna ? (
           <div className="space-y-5">

@@ -32,7 +32,7 @@ import {
 } from '@/features/overtime/overtimeService';
 import { getActiveDelegatedGrants } from '@/features/rbac/usePermission';
 import { formatDateID } from '@/lib/format';
-import { formatTimeWita } from '@/lib/geo';
+import { formatTimeInTimezone, getTimezoneShortLabel } from '@/lib/geo';
 import { supabase } from '@/lib/supabase';
 import type {
   ApprovalInboxItem,
@@ -58,7 +58,11 @@ interface ReviewModalState {
 }
 
 export function DelegatedApprovalsPage() {
-  const { context, permissions, refreshPermissions, activeCompanyId, companySwitchNonce } = useAuth();
+  const { context, permissions, refreshPermissions, companies, activeCompanyId, companySwitchNonce } =
+    useAuth();
+  const activeCompany = (companies ?? []).find((c) => c.id === activeCompanyId) ?? null;
+  const activeTimezone = activeCompany?.timezone ?? 'Asia/Makassar';
+  const tzLabel = getTimezoneShortLabel(activeTimezone);
   const [tab, setTab] = React.useState<QueueDomain>('leave');
   const [inboxFilter, setInboxFilter] = React.useState<'all' | 'delegated' | 'overdue'>('all');
   const [loading, setLoading] = React.useState(true);
@@ -283,7 +287,8 @@ export function DelegatedApprovalsPage() {
                     <span>· Izin: {del.delegated_permissions.join(', ')}</span>
                     <span>· Scope: {del.scope_type}</span>
                     <span>
-                      · Berlaku s.d. {formatDateID(del.valid_until)} {formatTimeWita(del.valid_until)}
+                      · Berlaku s.d. {formatDateID(del.valid_until)}{' '}
+                      {formatTimeInTimezone(del.valid_until, activeTimezone)}
                     </span>
                   </li>
                 ))}
@@ -401,7 +406,7 @@ export function DelegatedApprovalsPage() {
                 <table className="w-full min-w-[680px] text-left text-xs">
                   <thead>
                     <tr className="border-b border-border bg-secondary/50 text-muted-foreground">
-                      <th className="p-3">Waktu (WITA)</th>
+                      <th className="p-3">Waktu ({tzLabel})</th>
                       <th className="p-3">Modul &amp; Pemohon</th>
                       <th className="p-3">Tahap</th>
                       <th className="p-3">Aksi &amp; Transisi</th>
@@ -413,7 +418,8 @@ export function DelegatedApprovalsPage() {
                     {approvalHistory.map((h) => (
                       <tr key={h.decision_id}>
                         <td className="p-3 text-muted-foreground tabular-nums">
-                          {formatDateID(h.created_at)} · {formatTimeWita(h.created_at)}
+                          {formatDateID(h.created_at)} ·{' '}
+                          {formatTimeInTimezone(h.created_at, activeTimezone)}
                         </td>
                         <td className="p-3">
                           <p className="font-medium text-foreground">
@@ -545,7 +551,7 @@ export function DelegatedApprovalsPage() {
                           {item.current_step_due_at ? (
                             <p className="text-xs text-muted-foreground">
                               Batas SLA: {formatDateID(item.current_step_due_at)}{' '}
-                              {formatTimeWita(item.current_step_due_at)}
+                              {formatTimeInTimezone(item.current_step_due_at, activeTimezone)}
                             </p>
                           ) : null}
                         </div>
@@ -750,8 +756,9 @@ export function DelegatedApprovalsPage() {
                           ) : null}
                         </div>
                         <p className="text-xs text-foreground">
-                          {formatDateID(item.work_date)} · {formatTimeWita(item.requested_start_at)} –{' '}
-                          {formatTimeWita(item.requested_end_at)} ({item.estimated_minutes} mnt)
+                          {formatDateID(item.work_date)} ·{' '}
+                          {formatTimeInTimezone(item.requested_start_at, activeTimezone)} –{' '}
+                          {formatTimeInTimezone(item.requested_end_at, activeTimezone)} ({item.estimated_minutes} mnt)
                         </p>
                         <p className="text-xs text-muted-foreground">{item.reason}</p>
                       </div>

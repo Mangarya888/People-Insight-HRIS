@@ -148,9 +148,9 @@ export function EmployeeDashboardPage() {
               </div>
             </div>
 
-            <div className="flex flex-wrap gap-2">
-              <Link to="/employee/attendance">
-                <Button size="sm">
+            <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap">
+              <Link to="/employee/attendance" className="w-full sm:w-auto">
+                <Button size="sm" className="w-full sm:w-auto">
                   {!todayAtt
                     ? 'Absen masuk'
                     : !todayAtt.check_out_at
@@ -158,8 +158,8 @@ export function EmployeeDashboardPage() {
                       : 'Lihat riwayat'}
                 </Button>
               </Link>
-              <Link to="/employee/leaves">
-                <Button variant="outline" size="sm">
+              <Link to="/employee/leaves" className="w-full sm:w-auto">
+                <Button variant="outline" size="sm" className="w-full sm:w-auto">
                   Ajukan izin
                 </Button>
               </Link>
@@ -196,8 +196,8 @@ export function EmployeeDashboardPage() {
                   : '—'}
               </strong>
             </p>
-            <Link to="/employee/profile" className="inline-block">
-              <Button variant="outline" size="sm">
+            <Link to="/employee/profile" className="block sm:inline-block">
+              <Button variant="outline" size="sm" className="w-full sm:w-auto">
                 Kelola profil &amp; dokumen
               </Button>
             </Link>
