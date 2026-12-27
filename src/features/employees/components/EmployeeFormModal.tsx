@@ -1,9 +1,17 @@
 import * as React from 'react';
+import { AlertTriangle, UserPlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Modal } from '@/components/ui/modal';
+import { OneTimeCredentialCard } from '@/features/employees/components/EmployeeAccountModal';
 import { employeeSchema } from '@/features/employees/employeeSchemas';
 import { upsertEmployee } from '@/features/employees/employeeService';
+import {
+  formatEffectiveAccountRole,
+  isValidAccountEmail,
+  provisionEmployeeAccount,
+  type AssignableAccountRole,
+} from '@/services/accountLifecycleService';
 import type {
   Department,
   Employee,
@@ -13,6 +21,7 @@ import type {
 
 interface EmployeeFormModalProps {
   open: boolean;
+  companyId?: string | null;
   editingEmployee: Employee | null;
   employees: Employee[];
   departments: Department[];
@@ -23,6 +32,7 @@ interface EmployeeFormModalProps {
 
 export function EmployeeFormModal({
   open,
+  companyId,
   editingEmployee,
   employees,
   departments,
@@ -39,12 +49,34 @@ export function EmployeeFormModal({
   const [empType, setEmpType] = React.useState<EmploymentType>('permanent');
   const [empProfileId, setEmpProfileId] = React.useState('');
   const [empManagerId, setEmpManagerId] = React.useState('');
+
+  // Optional immediate account provisioning (Add New Employee mode only)
+  const [createAccountNow, setCreateAccountNow] = React.useState(false);
+  const [accountEmail, setAccountEmail] = React.useState('');
+  const [accountRole, setAccountRole] = React.useState<AssignableAccountRole>('employee');
+  const [provisionedCredential, setProvisionedCredential] = React.useState<{
+    employeeName: string;
+    email: string;
+    temporaryPassword: string;
+    roleLabel: string;
+  } | null>(null);
+  const [partialSaveNotice, setPartialSaveNotice] = React.useState<string | null>(null);
+
   const [formError, setFormError] = React.useState<string | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
 
   React.useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setProvisionedCredential(null);
+      setPartialSaveNotice(null);
+      return;
+    }
     setFormError(null);
+    setProvisionedCredential(null);
+    setPartialSaveNotice(null);
+    setCreateAccountNow(false);
+    setAccountEmail('');
+    setAccountRole('employee');
     if (editingEmployee) {
       setEmpCode(editingEmployee.employee_code);
       setEmpName(editingEmployee.full_name);
@@ -68,6 +100,12 @@ export function EmployeeFormModal({
     }
   }, [open, editingEmployee, departments]);
 
+  const handleClose = () => {
+    setProvisionedCredential(null);
+    setPartialSaveNotice(null);
+    onClose();
+  };
+
   const availableProfiles = React.useMemo(() => {
     return profiles.filter(
       (p) =>
@@ -87,6 +125,7 @@ export function EmployeeFormModal({
     e.preventDefault();
     setFormError(null);
 
+    const shouldProvision = !editingEmployee && createAccountNow;
     const parsed = employeeSchema.safeParse({
       employee_code: empCode,
       full_name: empName,
@@ -95,7 +134,7 @@ export function EmployeeFormModal({
       hire_date: empHireDate,
       end_date: empEndDate,
       employment_type: empType,
-      profile_id: empProfileId,
+      profile_id: shouldProvision ? '' : empProfileId,
       manager_id: empManagerId,
     });
 
@@ -104,9 +143,20 @@ export function EmployeeFormModal({
       return;
     }
 
+    if (shouldProvision) {
+      if (!companyId) {
+        setFormError('Perusahaan aktif belum tersedia untuk membuat akun login.');
+        return;
+      }
+      if (!isValidAccountEmail(accountEmail)) {
+        setFormError('Masukkan alamat email login yang valid.');
+        return;
+      }
+    }
+
     setSubmitting(true);
     try {
-      await upsertEmployee({
+      const savedEmployee = await upsertEmployee({
         id: editingEmployee?.id ?? null,
         employee_code: parsed.data.employee_code,
         full_name: parsed.data.full_name,
@@ -115,10 +165,44 @@ export function EmployeeFormModal({
         hire_date: parsed.data.hire_date,
         end_date: parsed.data.end_date || null,
         employment_type: parsed.data.employment_type,
-        profile_id: parsed.data.profile_id || null,
+        profile_id: shouldProvision ? null : parsed.data.profile_id || null,
         manager_id: parsed.data.manager_id || null,
       });
-      onClose();
+
+      if (shouldProvision && companyId) {
+        try {
+          const prov = await provisionEmployeeAccount({
+            companyId,
+            employeeId: savedEmployee.id,
+            email: accountEmail,
+            role: accountRole,
+          });
+          setProvisionedCredential({
+            employeeName: savedEmployee.full_name,
+            email: prov.email,
+            temporaryPassword: prov.temporary_password,
+            roleLabel: formatEffectiveAccountRole(prov.role),
+          });
+          await onSaved(
+            `Karyawan ${savedEmployee.full_name} dan akun login berhasil dibuat.`,
+          );
+          return;
+        } catch (provErr) {
+          const reason =
+            provErr instanceof Error
+              ? provErr.message
+              : 'Layanan pembuatan akun sedang tidak tersedia.';
+          setPartialSaveNotice(
+            `Profil karyawan ${savedEmployee.full_name} berhasil disimpan, namun pembuatan akun login gagal: ${reason} Anda dapat mengulang pembuatan akun dari tombol "Buat Akun" pada daftar karyawan tanpa membuat data ganda.`,
+          );
+          await onSaved(
+            `Profil karyawan ${savedEmployee.full_name} berhasil disimpan (akun login belum dibuat).`,
+          );
+          return;
+        }
+      }
+
+      handleClose();
       await onSaved(
         editingEmployee
           ? 'Data karyawan berhasil diperbarui.'
@@ -131,15 +215,47 @@ export function EmployeeFormModal({
     }
   };
 
+  const modalTitle = provisionedCredential
+    ? `Kredensial Login · ${provisionedCredential.employeeName}`
+    : partialSaveNotice
+      ? 'Profil Tersimpan · Akun Belum Dibuat'
+      : editingEmployee
+        ? 'Edit karyawan'
+        : 'Tambah karyawan';
+
   return (
     <Modal
       open={open}
-      onClose={onClose}
-      title={editingEmployee ? 'Edit karyawan' : 'Tambah karyawan'}
+      onClose={handleClose}
+      title={modalTitle}
       size="lg"
       closeButtonLabel="Tutup form karyawan"
     >
-      <form onSubmit={handleSaveEmployee} className="space-y-4">
+      {provisionedCredential ? (
+        <OneTimeCredentialCard
+          employeeName={provisionedCredential.employeeName}
+          email={provisionedCredential.email}
+          temporaryPassword={provisionedCredential.temporaryPassword}
+          roleLabel={provisionedCredential.roleLabel}
+          onDone={handleClose}
+        />
+      ) : partialSaveNotice ? (
+        <div className="space-y-4">
+          <div
+            role="alert"
+            className="flex items-start gap-2.5 rounded-lg border border-[var(--warning-border)] bg-[var(--warning-bg)] px-3.5 py-3 text-xs text-[var(--warning-text)]"
+          >
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <p>{partialSaveNotice}</p>
+          </div>
+          <div className="flex justify-end border-t border-border pt-3">
+            <Button type="button" onClick={handleClose}>
+              Tutup
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <form onSubmit={handleSaveEmployee} className="space-y-4">
         {formError ? (
           <div
             role="alert"
@@ -249,25 +365,87 @@ export function EmployeeFormModal({
           </div>
         </div>
 
-        <div className="space-y-1">
-          <label htmlFor="emp-profile" className="text-xs font-medium text-foreground">
-            Tautkan akun Auth terdaftar (opsional)
-          </label>
-          <select
-            id="emp-profile"
-            name="emp_profile"
-            value={empProfileId}
-            onChange={(e) => setEmpProfileId(e.target.value)}
-            className="min-h-[40px] w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"
-          >
-            <option value="">Belum ditautkan</option>
-            {availableProfiles.map((p) => (
-              <option key={p.id} value={p.id}>
-                Profile {p.id.slice(0, 8)}… ({p.role})
-              </option>
-            ))}
-          </select>
-        </div>
+        {!editingEmployee ? (
+          <div className="space-y-3 rounded-lg border border-border bg-secondary/35 p-3.5">
+            <label
+              htmlFor="emp-create-account"
+              className="flex cursor-pointer items-start gap-2.5 text-xs font-medium text-foreground"
+            >
+              <input
+                id="emp-create-account"
+                type="checkbox"
+                checked={createAccountNow}
+                onChange={(e) => setCreateAccountNow(e.target.checked)}
+                className="mt-0.5 h-4 w-4 rounded border-input accent-primary"
+              />
+              <span className="flex items-center gap-1.5">
+                <UserPlus className="h-3.5 w-3.5 text-primary shrink-0" aria-hidden="true" />
+                Sekaligus buat akun login portal (kata sandi di-generate otomatis)
+              </span>
+            </label>
+
+            {createAccountNow ? (
+              <div className="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <label
+                    htmlFor="emp-account-email"
+                    className="text-xs font-medium text-foreground"
+                  >
+                    Email login *
+                  </label>
+                  <Input
+                    id="emp-account-email"
+                    name="emp_account_email"
+                    type="email"
+                    placeholder="nama.karyawan@perusahaan.demo"
+                    value={accountEmail}
+                    onChange={(e) => setAccountEmail(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label
+                    htmlFor="emp-account-role"
+                    className="text-xs font-medium text-foreground"
+                  >
+                    Peran akses portal *
+                  </label>
+                  <select
+                    id="emp-account-role"
+                    name="emp_account_role"
+                    value={accountRole}
+                    onChange={(e) => setAccountRole(e.target.value as AssignableAccountRole)}
+                    className="min-h-[40px] w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"
+                  >
+                    <option value="employee">Karyawan (ESS)</option>
+                    <option value="company_admin">Admin Perusahaan</option>
+                  </select>
+                </div>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+
+        {!(!editingEmployee && createAccountNow) ? (
+          <div className="space-y-1">
+            <label htmlFor="emp-profile" className="text-xs font-medium text-foreground">
+              Tautkan akun Auth terdaftar (opsional)
+            </label>
+            <select
+              id="emp-profile"
+              name="emp_profile"
+              value={empProfileId}
+              onChange={(e) => setEmpProfileId(e.target.value)}
+              className="min-h-[40px] w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"
+            >
+              <option value="">Belum ditautkan</option>
+              {availableProfiles.map((p) => (
+                <option key={p.id} value={p.id}>
+                  Profile {p.id.slice(0, 8)}… ({p.role})
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : null}
 
         <div className="space-y-1">
           <label htmlFor="emp-manager" className="text-xs font-medium text-foreground">
@@ -290,14 +468,19 @@ export function EmployeeFormModal({
         </div>
 
         <div className="flex justify-end gap-2 border-t border-border pt-4">
-          <Button type="button" variant="outline" onClick={onClose} disabled={submitting}>
+          <Button type="button" variant="outline" onClick={handleClose} disabled={submitting}>
             Batal
           </Button>
           <Button type="submit" disabled={submitting}>
-            {submitting ? 'Menyimpan…' : 'Simpan'}
+            {submitting
+              ? 'Menyimpan…'
+              : !editingEmployee && createAccountNow
+                ? 'Simpan & Buat Akun'
+                : 'Simpan'}
           </Button>
         </div>
       </form>
+      )}
     </Modal>
   );
 }

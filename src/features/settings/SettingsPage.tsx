@@ -182,6 +182,7 @@ export function SettingsPage({ role }: SettingsPageProps) {
     setSubmitting(true);
     const { error } = await supabase.auth.updateUser({
       password: parsed.data.new_password,
+      data: { must_change_password: false },
     });
     setSubmitting(false);
 

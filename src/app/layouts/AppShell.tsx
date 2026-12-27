@@ -6,6 +6,7 @@ import {
   ChevronsUpDown,
   ClipboardCheck,
   Home,
+  KeyRound,
   LogOut,
   Menu,
   PanelLeftClose,
@@ -37,6 +38,7 @@ import {
 } from '@/features/rbac/usePermission';
 import { useSidebarPendingCounts } from '@/hooks/useSidebarPendingCounts';
 import { formatDisplayRoleLabel, getInitials } from '@/lib/format';
+import { supabase } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
 import type { UserRole } from '@/types/domain';
 
@@ -277,6 +279,51 @@ function AppShellInner({ role, pageTitle, children, isPersistent = false }: AppS
   const [quickJumpOpen, setQuickJumpOpen] = React.useState(false);
   const [switchError, setSwitchError] = React.useState<string | null>(null);
   const [switchNotice, setSwitchNotice] = React.useState<string | null>(null);
+  const [mustChangePassword, setMustChangePassword] = React.useState(false);
+
+  React.useEffect(() => {
+    let active = true;
+    const client = supabase;
+    if (!context?.user_id || !client?.auth || typeof client.auth.getSession !== 'function') {
+      setMustChangePassword((prev) => (prev ? false : prev));
+      return;
+    }
+
+    const syncFromMetadata = (meta: unknown) => {
+      const next = Boolean(
+        meta &&
+          typeof meta === 'object' &&
+          (meta as Record<string, unknown>).must_change_password === true,
+      );
+      if (active) {
+        setMustChangePassword((prev) => (prev === next ? prev : next));
+      }
+    };
+
+    void client.auth
+      .getSession()
+      .then(({ data }) => {
+        syncFromMetadata(data.session?.user?.user_metadata);
+      })
+      .catch(() => {
+        if (active) setMustChangePassword((prev) => (prev ? false : prev));
+      });
+
+    if (typeof client.auth.onAuthStateChange !== 'function') {
+      return () => {
+        active = false;
+      };
+    }
+
+    const { data: subscription } = client.auth.onAuthStateChange((_event, session) => {
+      syncFromMetadata(session?.user?.user_metadata);
+    });
+
+    return () => {
+      active = false;
+      subscription?.subscription?.unsubscribe();
+    };
+  }, [context?.user_id]);
 
   const activeGroupForPath = React.useMemo(() => {
     const matched = ADMIN_NAV_ITEMS.find((item) => item.to === location.pathname);
@@ -1006,6 +1053,28 @@ function AppShellInner({ role, pageTitle, children, isPersistent = false }: AppS
               className="mb-4 rounded-lg border border-[var(--info-border)] bg-[var(--info-bg)] px-4 py-2 text-xs font-medium text-[var(--info-text)]"
             >
               {switchNotice}
+            </div>
+          ) : null}
+          {mustChangePassword &&
+          location.pathname !== '/admin/settings' &&
+          location.pathname !== '/employee/settings' ? (
+            <div
+              role="status"
+              className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--info-border)] bg-[var(--info-bg)] px-4 py-3 text-xs text-[var(--info-text)]"
+            >
+              <div className="flex items-start gap-2.5 min-w-0">
+                <KeyRound className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>
+                  Anda masuk dengan kata sandi sementara dari HR. Demi keamanan, segera perbarui
+                  kata sandi Anda.
+                </span>
+              </div>
+              <Link
+                to={role === 'admin' ? '/admin/settings' : '/employee/settings'}
+                className="inline-flex shrink-0 items-center rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-[var(--primary-hover)] focus-visible:outline-2 focus-visible:outline-ring"
+              >
+                Ganti Kata Sandi
+              </Link>
             </div>
           ) : null}
           {switchError ? (
