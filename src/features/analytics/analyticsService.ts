@@ -142,8 +142,10 @@ export interface HrAnalyticsResponse {
 export type HrReportType =
   | 'employees'
   | 'employee_movement'
+  | 'contract_expiry'
   | 'attendance_daily'
   | 'attendance_summary'
+  | 'daily_attendance_exceptions'
   | 'leave_summary'
   | 'leave_balance'
   | 'overtime_summary'

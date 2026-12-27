@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   CartesianGrid,
   Legend,
@@ -10,7 +11,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { RefreshCw } from 'lucide-react';
+import { ArrowUpRight, RefreshCw } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { ChartCard } from '@/components/common/ChartCard';
 import { ExportDropdown } from '@/components/common/ExportDropdown';
@@ -19,6 +20,8 @@ import { PageHeader } from '@/components/common/PageHeader';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { logReportExport } from '@/features/analytics/analyticsService';
+import { useAuth } from '@/features/auth/useAuth';
+import { GroupAttendanceComparisonChart } from '@/features/companies/components/GroupAttendanceComparisonChart';
 import {
   getGroupDashboard,
   getMyCompanies,
@@ -61,6 +64,8 @@ function countWorkdaysInclusive(startIso?: string, endIso?: string): number {
 }
 
 export function AdminGroupDashboardPage() {
+  const { switchCompany } = useAuth();
+  const navigate = useNavigate();
   const canExport = usePermission('reports.export', 'any').allowed;
   const todayWita = getTodayWitaISO();
   const currentYear = new Date().getFullYear();
@@ -70,6 +75,7 @@ export function AdminGroupDashboardPage() {
   );
 
   const [loading, setLoading] = React.useState(true);
+  const [switchingCompanyId, setSwitchingCompanyId] = React.useState<string | null>(null);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
   const [groups, setGroups] = React.useState<CompanyGroup[]>([]);
   const [companies, setCompanies] = React.useState<CompanySummary[]>([]);
@@ -156,6 +162,24 @@ export function AdminGroupDashboardPage() {
     setEndDate('');
     setMonthPreset('');
     setYearPreset('');
+  };
+
+  const handleOpenCompany = async (companyId: string) => {
+    if (switchingCompanyId || !switchCompany) return;
+    setSwitchingCompanyId(companyId);
+    setErrorMsg(null);
+    try {
+      const res = await switchCompany(companyId);
+      if (res && res.ok === false) {
+        setErrorMsg(res.error ?? 'Gagal berpindah ke perusahaan tujuan.');
+        return;
+      }
+      navigate('/admin/dashboard');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Gagal berpindah ke perusahaan tujuan.');
+    } finally {
+      setSwitchingCompanyId(null);
+    }
   };
 
   const handleExport = (format: 'csv' | 'xlsx' | 'pdf') => {
@@ -631,16 +655,31 @@ export function AdminGroupDashboardPage() {
           </section>
         ) : null}
 
+        {/* Horizontal Bar Chart: Company Attendance Rate Comparison */}
+        {dashboard ? (
+          <GroupAttendanceComparisonChart
+            companies={dashboard.companies}
+            avgExpectedPerEmployee={avgExpectedPerEmployee}
+            activePeriodLabel={activePeriodLabel}
+            onSelectCompany={(companyId) => void handleOpenCompany(companyId)}
+          />
+        ) : null}
+
         {/* Company Performance Comparison Table */}
         <div className="rounded-[10px] border border-border bg-card overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
-            <h2 className="text-sm font-semibold text-foreground">Perbandingan Kinerja Perusahaan</h2>
+            <div>
+              <h2 className="text-sm font-semibold text-foreground">Perbandingan Kinerja Perusahaan</h2>
+              <p className="text-xs text-muted-foreground">
+                Klik baris perusahaan atau tombol Buka perusahaan untuk berpindah langsung ke Ringkasan SDM entitas.
+              </p>
+            </div>
             <span className="inline-flex items-center rounded-md border border-[var(--info-border)] bg-[var(--info-bg)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--info-text)] tabular-nums">
               Periode: {activePeriodLabel}
             </span>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[860px] text-left text-sm">
+            <table className="w-full min-w-[960px] text-left text-sm">
               <thead>
                 <tr className="border-b border-border bg-secondary/50 text-xs font-medium text-muted-foreground">
                   <th className="h-11 px-4">Perusahaan</th>
@@ -651,13 +690,14 @@ export function AdminGroupDashboardPage() {
                   <th className="h-11 px-4 text-right">Lembur (Jam)</th>
                   <th className="h-11 px-4 text-right">Pending Approval</th>
                   <th className="h-11 px-4 text-right">Payroll Final</th>
+                  <th className="h-11 px-4 text-right">Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {loading ? (
                   <tr>
                     <td
-                      colSpan={8}
+                      colSpan={9}
                       className="px-4 py-8 text-center text-sm text-muted-foreground"
                       aria-busy="true"
                     >
@@ -666,7 +706,7 @@ export function AdminGroupDashboardPage() {
                   </tr>
                 ) : !dashboard || dashboard.companies.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="px-4 py-8 text-center text-sm text-muted-foreground">
+                    <td colSpan={9} className="px-4 py-8 text-center text-sm text-muted-foreground">
                       Tidak ada data perusahaan terotorisasi.
                     </td>
                   </tr>
@@ -690,7 +730,11 @@ export function AdminGroupDashboardPage() {
                         : '0,0%';
 
                     return (
-                      <tr key={row.company_id}>
+                      <tr
+                        key={row.company_id}
+                        onClick={() => void handleOpenCompany(row.company_id)}
+                        className="cursor-pointer transition-colors hover:bg-secondary/40"
+                      >
                         <td className="px-4 py-3">
                           <p className="font-medium text-foreground">{row.display_name}</p>
                           <p className="text-xs text-muted-foreground">
@@ -719,6 +763,22 @@ export function AdminGroupDashboardPage() {
                           ) : (
                             formatCurrency(row.finalized_payroll_net, row.currency)
                           )}
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={switchingCompanyId === row.company_id}
+                            aria-label={`Buka perusahaan ${row.display_name}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void handleOpenCompany(row.company_id);
+                            }}
+                          >
+                            {switchingCompanyId === row.company_id ? 'Membuka…' : 'Buka perusahaan'}
+                            <ArrowUpRight className="ml-1 h-3.5 w-3.5" aria-hidden="true" />
+                          </Button>
                         </td>
                       </tr>
                     );

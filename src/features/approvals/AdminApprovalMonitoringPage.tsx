@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { AlertTriangle, ClipboardCheck, RefreshCw, X } from 'lucide-react';
+import { AlertTriangle, ClipboardCheck, Download, FileSpreadsheet, RefreshCw, X } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { EmptyState } from '@/components/common/EmptyState';
 import { MetricCard } from '@/components/common/MetricCard';
@@ -15,11 +15,20 @@ import {
   processApprovalAction,
 } from '@/features/approvals/approvalEngineService';
 import { getMyApprovalHistory } from '@/features/approvals/approvalHistoryService';
+import {
+  APPROVAL_SLA_EXPORT_COLUMNS,
+  buildApprovalBottleneckByModule,
+  buildApprovalSlaExportRows,
+  computeApprovalMttaHours,
+} from '@/features/approvals/approvalMonitoringHelpers';
+import { ApprovalBottleneckChart } from '@/features/approvals/components/ApprovalBottleneckChart';
 import { useAuth } from '@/features/auth/useAuth';
 import { listDepartments } from '@/features/employees/employeeService';
 import { usePermission } from '@/features/rbac/usePermission';
+import { buildSafeCsv, triggerCsvDownload } from '@/lib/csv';
 import { formatDateID } from '@/lib/format';
-import { formatTimeInTimezone } from '@/lib/geo';
+import { formatTimeInTimezone, getTodayInTimezoneISO } from '@/lib/geo';
+import { buildSafeXlsxBytes, triggerXlsxDownload } from '@/lib/xlsx';
 import type {
   ApprovalInboxItem,
   ApprovalModuleType,
@@ -167,6 +176,37 @@ export function AdminApprovalMonitoringPage() {
   const pendingCount = rows.filter((r) => r.overall_status === 'pending').length;
   const overdueCount = rows.filter((r) => r.is_overdue).length;
   const escalatedCount = rows.filter((r) => r.escalated_count > 0).length;
+  const mtta = React.useMemo(() => computeApprovalMttaHours(rows), [rows]);
+  const bottleneckData = React.useMemo(() => buildApprovalBottleneckByModule(rows), [rows]);
+  const activeCompanyName =
+    (companies ?? []).find((c) => c.id === activeCompanyId)?.display_name || 'Perusahaan Aktif';
+
+  const handleExportSla = (format: 'csv' | 'xlsx') => {
+    if (rows.length === 0) return;
+    const exportRows = buildApprovalSlaExportRows(rows, activeTimezone);
+    const stamp = getTodayInTimezoneISO(activeTimezone);
+    const baseName = `monitoring-sla-persetujuan-${stamp}`;
+    if (format === 'csv') {
+      const csv = buildSafeCsv(
+        APPROVAL_SLA_EXPORT_COLUMNS.map((c) => c.key),
+        exportRows,
+      );
+      triggerCsvDownload(`${baseName}.csv`, csv);
+      setToastMsg(`Berhasil mengekspor ${rows.length} baris monitoring SLA ke CSV.`);
+    } else {
+      const bytes = buildSafeXlsxBytes(
+        'Monitoring SLA',
+        APPROVAL_SLA_EXPORT_COLUMNS.map((c) => ({ key: c.key, label: c.label })),
+        exportRows,
+        [
+          `PeopleInsight — Monitoring SLA Persetujuan (${activeCompanyName})`,
+          `Tanggal ekspor: ${stamp} (${activeTimezone}) · MTTA: ${mtta.formatted}`,
+        ],
+      );
+      triggerXlsxDownload(`${baseName}.xlsx`, bytes);
+      setToastMsg(`Berhasil mengekspor ${rows.length} baris monitoring SLA ke XLSX.`);
+    }
+  };
 
   return (
     <AppShell role="admin" pageTitle="Monitoring Persetujuan">
@@ -176,6 +216,26 @@ export function AdminApprovalMonitoringPage() {
           description="Pantau antrean persetujuan lintas modul, deteksi pelanggaran SLA, dan kelola riwayat eskalasi secara terkontrol."
           action={
             <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => handleExportSla('csv')}
+                disabled={loading || rows.length === 0}
+              >
+                <Download className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                Ekspor CSV
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => handleExportSla('xlsx')}
+                disabled={loading || rows.length === 0}
+              >
+                <FileSpreadsheet className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                Ekspor XLSX
+              </Button>
               <Button
                 type="button"
                 variant="outline"
@@ -219,11 +279,20 @@ export function AdminApprovalMonitoringPage() {
           </div>
         ) : null}
 
-        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
           <MetricCard label="Total Instance" value={String(rows.length)} helper="Sesuai filter & scope" />
           <MetricCard label="Menunggu" value={String(pendingCount)} helper="Status pending aktif" />
           <MetricCard label="Melewati SLA" value={String(overdueCount)} helper="Perlu perhatian / eskalasi" />
           <MetricCard label="Pernah Dieskalasi" value={String(escalatedCount)} helper="Tercatat di log audit" />
+          <MetricCard
+            label="Rata-rata Waktu Persetujuan (MTTA · Jam)"
+            value={mtta.formatted}
+            helper={
+              mtta.decidedCount > 0
+                ? `Dari ${mtta.decidedCount} instance diputuskan`
+                : 'Belum ada instance selesai'
+            }
+          />
         </section>
 
         <div className="flex flex-wrap gap-6 border-b border-border" role="tablist">
@@ -433,6 +502,8 @@ export function AdminApprovalMonitoringPage() {
           )
         ) : (
         <>
+        <ApprovalBottleneckChart data={bottleneckData} />
+
         <div className="flex flex-wrap items-end gap-3 rounded-[10px] border border-border bg-card p-4">
           <select
             id="monitoring-module-filter"

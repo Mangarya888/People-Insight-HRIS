@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { CalendarDays, ExternalLink, Loader2, Paperclip, X } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { AdminPaginationFooter } from '@/components/common/AdminPaginationFooter';
@@ -42,20 +42,55 @@ const LEAVE_TYPE_LABEL: Record<LeaveType, string> = {
   annual_leave: 'Cuti tahunan',
 };
 
+type LeaveStatusFilter = 'all' | 'pending' | 'approved' | 'rejected' | 'cancelled';
+
+function parseLeaveStatusParam(raw: string | null): LeaveStatusFilter | null {
+  if (
+    raw === 'all' ||
+    raw === 'pending' ||
+    raw === 'approved' ||
+    raw === 'rejected' ||
+    raw === 'cancelled'
+  ) {
+    return raw;
+  }
+  return null;
+}
+
 export function AdminLeavesPage() {
   const { activeCompanyId, companySwitchNonce } = useAuth();
+  const [searchParams] = useSearchParams();
+  const urlStatusParam = parseLeaveStatusParam(searchParams.get('status'));
   const canManageLeave = usePermission('leave.manage', 'any').allowed;
   const canFinalApproveLeave =
     usePermission('leave.approve', 'any').allowed && canManageLeave;
-  const [tab, setTab] = React.useState<'pending_hr' | 'pending_manager' | 'history'>('pending_hr');
+  const [tab, setTab] = React.useState<'pending_hr' | 'pending_manager' | 'history'>(() =>
+    urlStatusParam === 'approved' || urlStatusParam === 'rejected' || urlStatusParam === 'cancelled'
+      ? 'history'
+      : 'pending_hr',
+  );
   const [searchQuery, setSearchQuery] = React.useState('');
   const [leaveTypeFilter, setLeaveTypeFilter] = React.useState<'all' | LeaveType>('all');
-  const [statusFilter, setStatusFilter] = React.useState<
-    'all' | 'pending' | 'approved' | 'rejected' | 'cancelled'
-  >('all');
+  const [statusFilter, setStatusFilter] = React.useState<LeaveStatusFilter>(
+    () => urlStatusParam ?? 'all',
+  );
   const [loading, setLoading] = React.useState(true);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
   const [leaves, setLeaves] = React.useState<LeaveRequest[]>([]);
+
+  React.useEffect(() => {
+    if (!urlStatusParam) return;
+    setStatusFilter(urlStatusParam);
+    if (
+      urlStatusParam === 'approved' ||
+      urlStatusParam === 'rejected' ||
+      urlStatusParam === 'cancelled'
+    ) {
+      setTab('history');
+    } else if (urlStatusParam === 'pending') {
+      setTab('pending_hr');
+    }
+  }, [urlStatusParam]);
 
   const [selected, setSelected] = React.useState<LeaveRequest | null>(null);
   const [evidenceUrl, setEvidenceUrl] = React.useState<string | null>(null);
