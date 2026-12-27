@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Clock, X } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { PageHeader } from '@/components/common/PageHeader';
@@ -32,17 +32,47 @@ function isRecordIncomplete(rec: AttendanceRecord, timeZone: string): boolean {
   return nowLocalTime > rec.scheduled_end;
 }
 
+type AttendanceStatusFilter = 'all' | 'present' | 'late' | 'incomplete';
+
+function parseAttendanceStatusParam(raw: string | null): AttendanceStatusFilter | null {
+  if (raw === 'all' || raw === 'present' || raw === 'late' || raw === 'incomplete') {
+    return raw;
+  }
+  return null;
+}
+
+function parseIsoDateParam(raw: string | null): string | null {
+  if (!raw) return null;
+  return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : null;
+}
+
 export function AdminAttendancePage() {
   const { activeCompanyId, companies } = useAuth();
+  const [searchParams] = useSearchParams();
   const activeCompany = (companies ?? []).find((c) => c.id === activeCompanyId) ?? null;
   const activeTimezone = activeCompany?.timezone ?? 'Asia/Makassar';
-  const [dateFilter, setDateFilter] = React.useState(() => getTodayInTimezoneISO(activeTimezone));
+  const urlDateParam = parseIsoDateParam(searchParams.get('date'));
+  const urlStatusParam = parseAttendanceStatusParam(searchParams.get('status'));
+  const [dateFilter, setDateFilter] = React.useState(
+    () => urlDateParam ?? getTodayInTimezoneISO(activeTimezone),
+  );
   const [searchQuery, setSearchQuery] = React.useState('');
   const [departmentFilter, setDepartmentFilter] = React.useState('');
-  const [statusFilter, setStatusFilter] = React.useState<'all' | 'present' | 'late' | 'incomplete'>('all');
+  const [statusFilter, setStatusFilter] = React.useState<AttendanceStatusFilter>(
+    () => urlStatusParam ?? 'all',
+  );
   const [loading, setLoading] = React.useState(true);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
   const [records, setRecords] = React.useState<AttendanceRecord[]>([]);
+
+  React.useEffect(() => {
+    if (urlDateParam !== null) {
+      setDateFilter(urlDateParam);
+    }
+    if (urlStatusParam !== null) {
+      setStatusFilter(urlStatusParam);
+    }
+  }, [urlDateParam, urlStatusParam]);
 
   const [selected, setSelected] = React.useState<AttendanceRecord | null>(null);
   const [inPhotoUrl, setInPhotoUrl] = React.useState<string | null>(null);

@@ -16,12 +16,50 @@ import {
 } from '@/features/data-management/components/reportCatalog';
 import { buildSafeCsv, triggerCsvDownload } from '@/lib/csv';
 import { formatDateID } from '@/lib/format';
-import { formatTimeInTimezone } from '@/lib/geo';
+import { addDaysISO, formatTimeInTimezone } from '@/lib/geo';
 import { triggerReportPdfDownload } from '@/lib/reportPdf';
 import { buildSafeXlsxBytes, triggerXlsxDownload } from '@/lib/xlsx';
 import type { Department } from '@/types/domain';
 
 const PREVIEW_PAGE_SIZE = 10;
+
+type DateRangePresetKey = 'today' | 'last_7_days' | 'this_month' | 'last_month';
+
+const DATE_PRESETS: ReadonlyArray<{ key: DateRangePresetKey; label: string }> = [
+  { key: 'today', label: 'Hari Ini' },
+  { key: 'last_7_days', label: '7 Hari Terakhir' },
+  { key: 'this_month', label: 'Bulan Ini' },
+  { key: 'last_month', label: 'Bulan Lalu' },
+];
+
+function computeReportDatePreset(
+  preset: DateRangePresetKey,
+  todayIso: string,
+): { start: string; end: string } {
+  const safeToday = /^\d{4}-\d{2}-\d{2}$/.test(todayIso) ? todayIso : '2026-01-01';
+  if (preset === 'today') {
+    return { start: safeToday, end: safeToday };
+  }
+  if (preset === 'last_7_days') {
+    return { start: addDaysISO(safeToday, -6), end: safeToday };
+  }
+  if (preset === 'this_month') {
+    return { start: `${safeToday.slice(0, 7)}-01`, end: safeToday };
+  }
+  // last_month: full previous calendar month
+  const [yStr, mStr] = safeToday.split('-');
+  const year = Number(yStr);
+  const month = Number(mStr); // 1..12
+  const prevYear = month === 1 ? year - 1 : year;
+  const prevMonth = month === 1 ? 12 : month - 1;
+  const lastDay = new Date(Date.UTC(prevYear, prevMonth, 0)).getUTCDate();
+  const prevMonthPad = String(prevMonth).padStart(2, '0');
+  const lastDayPad = String(lastDay).padStart(2, '0');
+  return {
+    start: `${prevYear}-${prevMonthPad}-01`,
+    end: `${prevYear}-${prevMonthPad}-${lastDayPad}`,
+  };
+}
 
 interface ReportsExportTabProps {
   departments: Department[];
@@ -62,7 +100,7 @@ export function ReportsExportTab({
 }: ReportsExportTabProps) {
   const [repCategory, setRepCategory] = React.useState<ReportCategory>('all');
   const [repDeptId, setRepDeptId] = React.useState('');
-  const [repStart, setRepStart] = React.useState('2026-11-01');
+  const [repStart, setRepStart] = React.useState(() => `${todayIso.slice(0, 7)}-01`);
   const [repEnd, setRepEnd] = React.useState(todayIso);
   const [exportingKey, setExportingKey] = React.useState<string | null>(null);
   const [previewReport, setPreviewReport] = React.useState<{
@@ -255,6 +293,31 @@ export function ReportsExportTab({
             <option value="payroll">Payroll Final</option>
             <option value="management">Manajemen &amp; Grup</option>
           </select>
+        </div>
+        <div className="w-full flex flex-wrap items-center gap-2 pt-1">
+          <span className="text-xs font-medium text-muted-foreground">Rentang cepat:</span>
+          {DATE_PRESETS.map((preset) => {
+            const range = computeReportDatePreset(preset.key, todayIso);
+            const active = repStart === range.start && repEnd === range.end;
+            return (
+              <button
+                key={preset.key}
+                type="button"
+                aria-pressed={active}
+                onClick={() => {
+                  setRepStart(range.start);
+                  setRepEnd(range.end);
+                }}
+                className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors ${
+                  active
+                    ? 'border-primary bg-accent text-foreground font-semibold'
+                    : 'border-border bg-card text-muted-foreground hover:bg-secondary/60 hover:text-foreground'
+                }`}
+              >
+                {preset.label}
+              </button>
+            );
+          })}
         </div>
         <p className="w-full text-xs text-muted-foreground">
           Semua ekspor bebas NIK, telepon, alamat, koordinat GPS mentah, dinetralkan dari formula

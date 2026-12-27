@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom';
+import { ArrowUpRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 type DeltaTone = 'positive' | 'negative' | 'neutral';
@@ -12,6 +14,8 @@ interface MetricCardProps {
   sparklineData?: number[];
   loading?: boolean;
   className?: string;
+  to?: string;
+  onClick?: () => void;
 }
 
 function buildSparklinePoints(data: number[]): string {
@@ -53,6 +57,8 @@ export function MetricCard({
   sparklineData,
   loading = false,
   className,
+  to,
+  onClick,
 }: MetricCardProps) {
   const validSparkline =
     sparklineData && sparklineData.length >= 2
@@ -63,35 +69,45 @@ export function MetricCard({
     showSparkline && validSparkline[validSparkline.length - 1] < validSparkline[0]
       ? 'var(--destructive)'
       : 'var(--chart-1)';
+  const isInteractive = Boolean(to || onClick);
 
-  return (
-    <div
-      className={cn(
-        'min-w-0 rounded-[10px] border border-border bg-card p-4 md:p-5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md',
-        className,
-      )}
-      aria-busy={loading || undefined}
-    >
+  const cardClassName = cn(
+    'min-w-0 rounded-[10px] border border-border bg-card p-4 md:p-5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md',
+    isInteractive &&
+      'group block w-full text-left hover:border-primary/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+    className,
+  );
+
+  const innerContent = (
+    <>
       <div className="flex items-center justify-between gap-2">
         <p className="min-w-0 truncate text-xs font-medium text-muted-foreground">{label}</p>
-        {showSparkline ? (
-          <svg
-            width="48"
-            height="20"
-            viewBox="0 0 48 20"
-            aria-hidden="true"
-            className="shrink-0 overflow-visible"
-          >
-            <polyline
-              fill="none"
-              stroke={sparklineStroke}
-              strokeWidth="1.75"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              points={buildSparklinePoints(validSparkline)}
+        <div className="flex shrink-0 items-center gap-1.5">
+          {showSparkline ? (
+            <svg
+              width="48"
+              height="20"
+              viewBox="0 0 48 20"
+              aria-hidden="true"
+              className="shrink-0 overflow-visible"
+            >
+              <polyline
+                fill="none"
+                stroke={sparklineStroke}
+                strokeWidth="1.75"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                points={buildSparklinePoints(validSparkline)}
+              />
+            </svg>
+          ) : null}
+          {isInteractive ? (
+            <ArrowUpRight
+              className="h-3.5 w-3.5 text-muted-foreground transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary"
+              aria-hidden="true"
             />
-          </svg>
-        ) : null}
+          ) : null}
+        </div>
       </div>
       {loading ? (
         <div
@@ -125,6 +141,33 @@ export function MetricCard({
           ) : null}
         </div>
       )}
+    </>
+  );
+
+  if (to) {
+    return (
+      <Link to={to} className={cardClassName} aria-busy={loading || undefined}>
+        {innerContent}
+      </Link>
+    );
+  }
+
+  if (onClick) {
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        className={cardClassName}
+        aria-busy={loading || undefined}
+      >
+        {innerContent}
+      </button>
+    );
+  }
+
+  return (
+    <div className={cardClassName} aria-busy={loading || undefined}>
+      {innerContent}
     </div>
   );
 }
