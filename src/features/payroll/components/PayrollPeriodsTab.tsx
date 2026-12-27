@@ -303,7 +303,7 @@ export function PayrollPeriodsTab({
           {canManagePayroll ? (
             <>
               <div className="space-y-1">
-                <label htmlFor="pay-month" className="text-xs font-medium text-foreground">
+                <label htmlFor="pay-month" className="block text-xs font-medium text-foreground">
                   Bulan kalender selesai ({activeTimezone})
                 </label>
                 <Input
@@ -315,7 +315,11 @@ export function PayrollPeriodsTab({
                   className="w-full sm:w-44"
                 />
               </div>
-              <Button onClick={handleGenerateClick} disabled={isPeriodActionBusy}>
+              <Button
+                onClick={handleGenerateClick}
+                disabled={isPeriodActionBusy}
+                className="min-h-[44px] md:min-h-[40px]"
+              >
                 {generating ? 'Memproses…' : 'Generate draft payroll'}
               </Button>
               {selectedPeriod && selectedPeriod.status === 'draft' && records.length > 0 ? (

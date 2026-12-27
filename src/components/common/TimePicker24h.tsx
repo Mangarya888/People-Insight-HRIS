@@ -64,8 +64,8 @@ export function TimePicker24h({
   };
 
   return (
-    <div ref={containerRef} className="relative space-y-1">
-      <label htmlFor={id} className="block text-xs font-medium text-foreground">
+    <div ref={containerRef} className="relative min-w-0 space-y-1">
+      <label htmlFor={id} className="block truncate text-xs font-medium text-foreground">
         {label}
       </label>
 

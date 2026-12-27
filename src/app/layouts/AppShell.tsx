@@ -582,7 +582,7 @@ function AppShellInner({ role, pageTitle, children, isPersistent = false }: AppS
           aria-label={collapsed ? fullLabel : undefined}
           title={collapsed ? fullLabel : undefined}
           className={cn(
-            'relative flex items-center rounded-lg text-sm font-medium transition-colors duration-150',
+            'relative flex items-center rounded-lg text-sm font-medium transition-colors duration-100 focus:outline-none focus-visible:outline-2 focus-visible:outline-sidebar-ring',
             collapsed ? 'justify-center px-2 py-2' : 'justify-between gap-2 px-3 py-1.5',
             active
               ? 'bg-sidebar-accent text-white font-semibold'
@@ -726,7 +726,7 @@ function AppShellInner({ role, pageTitle, children, isPersistent = false }: AppS
                   value={activeCompanyId ?? companies[0]?.id ?? ''}
                   disabled={switchingCompany}
                   onChange={(e) => void handleCompanyChange(e.target.value)}
-                  className="h-9 w-full truncate rounded-lg border border-sidebar-border bg-sidebar-accent/60 px-2.5 text-xs font-medium text-white focus:border-[var(--brand-celadon)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-celadon)]"
+                  className="sidebar-select h-9 w-full truncate rounded-lg border border-sidebar-border bg-sidebar-accent/60 px-2.5 text-xs font-medium text-white focus:border-[var(--brand-celadon)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-celadon)]"
                 >
                   {companies.map((c) => (
                     <option key={c.id} value={c.id} className="bg-sidebar text-white">

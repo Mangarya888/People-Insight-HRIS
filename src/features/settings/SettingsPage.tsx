@@ -302,8 +302,11 @@ export function SettingsPage({ role }: SettingsPageProps) {
                 </div>
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 items-end">
-                  <div className="space-y-1">
-                    <label htmlFor="office-radius" className="text-xs font-medium text-foreground">
+                  <div className="min-w-0 space-y-1">
+                    <label
+                      htmlFor="office-radius"
+                      className="block truncate text-xs font-medium text-foreground"
+                    >
                       Radius (50–500 m) *
                     </label>
                     <Input
@@ -317,14 +320,14 @@ export function SettingsPage({ role }: SettingsPageProps) {
                   </div>
                   <TimePicker24h
                     id="office-start"
-                    label={`Jam masuk (24 jam · ${activeTimezone}) *`}
+                    label="Jam masuk (24 jam) *"
                     value={workStart}
                     onChange={setWorkStart}
                     disabled={officeSaving}
                   />
                   <TimePicker24h
                     id="office-end"
-                    label={`Jam pulang (24 jam · ${activeTimezone}) *`}
+                    label="Jam pulang (24 jam) *"
                     value={workEnd}
                     onChange={setWorkEnd}
                     disabled={officeSaving}

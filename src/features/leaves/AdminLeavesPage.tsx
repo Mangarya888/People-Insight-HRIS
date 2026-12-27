@@ -456,7 +456,7 @@ export function AdminLeavesPage() {
               aria-label="Filter jenis izin"
               value={leaveTypeFilter}
               onChange={(e) => setLeaveTypeFilter(e.target.value as 'all' | LeaveType)}
-              className="min-h-[40px] rounded-lg border border-input bg-card px-3 text-sm text-foreground"
+              className="min-h-[44px] md:min-h-[40px] rounded-lg border border-input bg-card pl-3 pr-9 text-base md:text-sm text-foreground"
             >
               <option value="all">Semua jenis</option>
               <option value="annual_leave">Cuti tahunan</option>
@@ -478,7 +478,7 @@ export function AdminLeavesPage() {
                   e.target.value as 'all' | 'pending' | 'approved' | 'rejected' | 'cancelled',
                 )
               }
-              className="min-h-[40px] rounded-lg border border-input bg-card px-3 text-sm text-foreground"
+              className="min-h-[44px] md:min-h-[40px] rounded-lg border border-input bg-card pl-3 pr-9 text-base md:text-sm text-foreground"
             >
               <option value="all">Semua status</option>
               <option value="pending">Menunggu</option>
@@ -671,17 +671,19 @@ export function AdminLeavesPage() {
                 </tbody>
               </table>
             </div>
-            <div className="border-t border-border p-3">
-              <AdminPaginationFooter
-                loadedCount={leaves.length}
-                totalCount={pageMeta.totalCount}
-                hasMore={pageMeta.hasMore}
-                loadingMore={loadingMore}
-                onLoadMore={() => void handleLoadMore()}
-                itemLabel="pengajuan izin & cuti"
-                pageSize={pageMeta.pageSize}
-              />
-            </div>
+            {visibleLeaves.length > 0 && (leaves.length > 0 || pageMeta.totalCount > 0) ? (
+              <div className="border-t border-border p-3">
+                <AdminPaginationFooter
+                  loadedCount={leaves.length}
+                  totalCount={pageMeta.totalCount}
+                  hasMore={pageMeta.hasMore}
+                  loadingMore={loadingMore}
+                  onLoadMore={() => void handleLoadMore()}
+                  itemLabel="pengajuan izin & cuti"
+                  pageSize={pageMeta.pageSize}
+                />
+              </div>
+            ) : null}
           </div>
         )}
 
