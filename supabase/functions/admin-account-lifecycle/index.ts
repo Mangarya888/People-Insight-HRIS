@@ -911,9 +911,27 @@ async function handleSetAccountStatus(
     return jsonResponse(req, 500, { error: 'Gagal memperbarui status penangguhan akun.' });
   }
 
+  let sessionsRevoked = 0;
+  if (suspended) {
+    // Note: supabaseAdmin.auth.admin.signOut(jwt, 'global') requires the target's JWT
+    // (not user_id). Revoke all active auth.sessions & auth.refresh_tokens globally via
+    // service_role-only RPC so active sessions & refresh tokens are invalidated immediately.
+    const { data: revokedCount, error: revokeErr } = await supabaseAdmin.rpc(
+      'internal_revoke_user_sessions',
+      { p_user_id: targetUserId },
+    );
+    if (revokeErr) {
+      return jsonResponse(req, 500, {
+        error: 'Akun ditangguhkan, namun gagal mencabut seluruh sesi aktif secara global.',
+      });
+    }
+    sessionsRevoked = typeof revokedCount === 'number' ? revokedCount : 0;
+  }
+
   return jsonResponse(req, 200, {
     user_id: targetUserId,
     is_suspended: suspended,
+    sessions_revoked: sessionsRevoked,
   });
 }
 

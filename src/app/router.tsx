@@ -294,11 +294,11 @@ export function AppRouter() {
             <Route path="/admin/payroll" element={<AdminPayrollPage />} />
           </Route>
 
-          <Route element={<ProtectedRoute requiredPermissions={['reports.view']} />}>
+          <Route element={<ProtectedRoute requiredPermissions={['reports.view']} scope="company" />}>
             <Route path="/admin/analytics" element={<AdminAnalyticsPage />} />
           </Route>
 
-          <Route element={<ProtectedRoute requiredPermissions={['reports.view']} />}>
+          <Route element={<ProtectedRoute requiredPermissions={['reports.view']} scope="company" />}>
             <Route
               path="/admin/workforce-analytics"
               element={<Navigate to="/admin/analytics?tab=workforce" replace />}
@@ -368,6 +368,7 @@ export function AppRouter() {
                   'payroll.approve',
                   'reports.view',
                 ]}
+                scope="company"
               />
             }
           >

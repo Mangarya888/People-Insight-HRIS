@@ -175,6 +175,7 @@ export function LoginPage() {
     context,
     permissions,
     activeCompanyId,
+    membershipRevoked,
     authNotice,
     signIn,
     clearNotice,
@@ -202,6 +203,7 @@ export function LoginPage() {
     return (
       <Navigate
         to={
+          !membershipRevoked &&
           canAccessAdminPortal(permissions, context.role, activeCompanyId)
             ? '/admin/dashboard'
             : '/employee/dashboard'

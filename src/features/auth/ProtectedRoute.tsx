@@ -1,4 +1,6 @@
-import { Navigate, Outlet } from 'react-router-dom';
+import { LogOut, ShieldAlert } from 'lucide-react';
+import { Navigate, Outlet, useNavigate } from 'react-router-dom';
+import { Button } from '@/components/ui/button';
 import { useAuth } from '@/features/auth/useAuth';
 import {
   evaluateOperationalPermissions,
@@ -13,6 +15,44 @@ interface ProtectedRouteProps {
   scope?: PermissionScopeQuery;
 }
 
+export function MembershipRevokedGate() {
+  const { signOut } = useAuth();
+  const navigate = useNavigate();
+
+  const handleSignOut = async () => {
+    await signOut();
+    navigate('/login', { replace: true });
+  };
+
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-background p-6 text-foreground">
+      <div
+        role="alert"
+        className="w-full max-w-md rounded-xl border border-border bg-card p-6 text-center shadow-sm space-y-4"
+      >
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[var(--danger-bg)] text-[var(--danger-text)]">
+          <ShieldAlert className="h-6 w-6" aria-hidden="true" />
+        </div>
+        <div className="space-y-1.5">
+          <h1 className="text-lg font-semibold text-foreground">
+            Akses Perusahaan Tidak Aktif
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            Keanggotaan perusahaan Anda tidak aktif atau telah dicabut.
+          </p>
+          <p className="text-xs text-muted-foreground">
+            Hubungi HR Admin atau pengelola akun perusahaan Anda untuk mengaktifkan kembali akses.
+          </p>
+        </div>
+        <Button type="button" onClick={() => void handleSignOut()} className="w-full">
+          <LogOut className="h-4 w-4" aria-hidden="true" />
+          Keluar dari sesi
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 export function ProtectedRoute({
   allowedRole,
   requiredPermissions,
@@ -25,6 +65,7 @@ export function ProtectedRoute({
     context,
     permissions,
     activeCompanyId,
+    membershipRevoked,
     companySwitchNonce,
   } = useAuth();
   const companyOutletKey = `${activeCompanyId ?? 'default'}-${companySwitchNonce ?? 0}`;
@@ -42,6 +83,10 @@ export function ProtectedRoute({
 
   if (!context) {
     return <Navigate to="/login" replace />;
+  }
+
+  if (membershipRevoked) {
+    return <MembershipRevokedGate />;
   }
 
   if (requiredPermissions && requiredPermissions.length > 0) {

@@ -845,12 +845,14 @@ export interface PermissionGrant {
   permission_code: string;
   scope_type: RbacScopeType;
   scope_id: string | null;
+  company_id?: string | null;
   source: 'legacy_admin_fallback' | 'role' | 'delegation';
   valid_until?: string;
 }
 
 export interface MyPermissionsResponse {
   is_legacy_admin_fallback: boolean;
+  is_suspended?: boolean;
   max_rank: number;
   roles: {
     assignment_id?: string;
@@ -859,6 +861,7 @@ export interface MyPermissionsResponse {
     hierarchy_rank: number;
     scope_type: RbacScopeType;
     scope_id: string | null;
+    company_id?: string | null;
     effective_from?: string;
     effective_to?: string | null;
   }[];

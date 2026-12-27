@@ -97,6 +97,10 @@ export function AdminAnalyticsPage() {
   const activeCompany = (companies ?? []).find((c) => c.id === activeCompanyId);
   const activeTimezone = activeCompany?.timezone || 'Asia/Makassar';
   const canExportReports = usePermission('reports.export', 'any').allowed;
+  const canViewAttendance = usePermission('attendance.view', 'any').allowed;
+  const canManageAttendance = usePermission('attendance.manage', 'any').allowed;
+  const canViewEmployees = usePermission('employee.view', 'any').allowed;
+  const canExportAttendanceSummary = canViewAttendance && canExportReports;
   const todayLocal = getTodayInTimezoneISO(activeTimezone);
   const defaultStart = `${todayLocal.slice(0, 7)}-01`;
 
@@ -158,6 +162,11 @@ export function AdminAnalyticsPage() {
   }, [loadAnalytics]);
 
   React.useEffect(() => {
+    if (!canExportAttendanceSummary) {
+      setRecapRows([]);
+      setRecapLoading(false);
+      return;
+    }
     let active = true;
     setRecapLoading(true);
     const loadSecondary = async () => {
@@ -181,9 +190,13 @@ export function AdminAnalyticsPage() {
     return () => {
       active = false;
     };
-  }, [startDate, endDate, departmentId, activeCompanyId]);
+  }, [startDate, endDate, departmentId, activeCompanyId, canExportAttendanceSummary]);
 
   React.useEffect(() => {
+    if (!canViewEmployees) {
+      setExpiringContracts([]);
+      return;
+    }
     let active = true;
     void Promise.resolve(listExpiringContractsRadar(endDate, 60, activeCompanyId))
       .then((items) => {
@@ -195,7 +208,7 @@ export function AdminAnalyticsPage() {
     return () => {
       active = false;
     };
-  }, [endDate, activeCompanyId]);
+  }, [endDate, activeCompanyId, canViewEmployees]);
 
   React.useEffect(() => {
     setCrossFilterDept(null);
@@ -364,7 +377,7 @@ export function AdminAnalyticsPage() {
           title="Analitik & Laporan"
           description={`KPI dan grafik diturunkan dari ringkasan data kehadiran, transaksi terverifikasi, dan snapshot payroll final (${activeCurrency}).`}
           action={
-            canExportReports ? (
+            canExportAttendanceSummary ? (
               <ExportDropdown
                 disabled={exporting}
                 onExport={(format) => void handleExportSummary(format)}
@@ -452,7 +465,7 @@ export function AdminAnalyticsPage() {
                 : 'Belum pernah dijalankan'
             }
             isStale={analytics.freshness.is_stale}
-            onRefresh={() => void handleRefreshEtl()}
+            onRefresh={canManageAttendance ? () => void handleRefreshEtl() : undefined}
             refreshDisabled={refreshing}
           />
         ) : null}
