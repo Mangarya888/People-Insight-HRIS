@@ -6,10 +6,12 @@ import { Input } from '@/components/ui/input';
 import {
   formatThousandInput,
   parseNonNegativeInt,
+  sanitizeSalaryAmountInput,
 } from '@/features/payroll/components/payrollHelpers';
 import * as payrollService from '@/features/payroll/payrollService';
 import { formatCurrency } from '@/lib/format';
 import { mapFriendlyError } from '@/lib/friendlyErrors';
+import { getTodayInTimezoneISO } from '@/lib/geo';
 import type { Employee, EmployeeTaxProfile, SalaryComponent } from '@/types/domain';
 
 interface SalaryComponentsTabProps {
@@ -17,6 +19,7 @@ interface SalaryComponentsTabProps {
   components: SalaryComponent[];
   taxProfiles: EmployeeTaxProfile[];
   activeCurrency: string;
+  activeTimezone?: string;
   onSaved: () => Promise<void>;
   onError: (msg: string | null) => void;
   onToast: (msg: string | null) => void;
@@ -27,15 +30,21 @@ export function SalaryComponentsTab({
   components,
   taxProfiles,
   activeCurrency,
+  activeTimezone = 'Asia/Makassar',
   onSaved,
   onError,
   onToast,
 }: SalaryComponentsTabProps) {
   const [compEmpId, setCompEmpId] = React.useState('');
-  const [compMonth, setCompMonth] = React.useState('2026-11');
+  const [compMonth, setCompMonth] = React.useState(() =>
+    getTodayInTimezoneISO(activeTimezone).slice(0, 7),
+  );
   const [compBase, setCompBase] = React.useState('');
   const [compFixed, setCompFixed] = React.useState('');
   const [compMeal, setCompMeal] = React.useState('');
+  const [baseError, setBaseError] = React.useState<string | null>(null);
+  const [fixedError, setFixedError] = React.useState<string | null>(null);
+  const [mealError, setMealError] = React.useState<string | null>(null);
   const [savingComp, setSavingComp] = React.useState(false);
 
   React.useEffect(() => {
@@ -44,12 +53,18 @@ export function SalaryComponentsTab({
       setCompBase('');
       setCompFixed('');
       setCompMeal('');
+      setBaseError(null);
+      setFixedError(null);
+      setMealError(null);
     }
   }, [compEmpId, employees]);
 
   const handleSelectComponentEmployee = (nextEmpId: string) => {
     setCompEmpId(nextEmpId);
     onError(null);
+    setBaseError(null);
+    setFixedError(null);
+    setMealError(null);
     if (!nextEmpId) {
       setCompBase('');
       setCompFixed('');
@@ -83,6 +98,11 @@ export function SalaryComponentsTab({
     }
     if (compBase.trim() === '') {
       onError('Gaji pokok wajib diisi.');
+      return;
+    }
+    const inlineErr = baseError ?? fixedError ?? mealError;
+    if (inlineErr) {
+      onError(inlineErr);
       return;
     }
     const baseParsed = parseNonNegativeInt(compBase, 'Gaji pokok');
@@ -208,9 +228,19 @@ export function SalaryComponentsTab({
               inputMode="numeric"
               placeholder="mis. 7.500.000"
               className="tabular-nums"
+              aria-invalid={Boolean(baseError)}
               value={compBase}
-              onChange={(e) => setCompBase(formatThousandInput(e.target.value))}
+              onChange={(e) => {
+                const res = sanitizeSalaryAmountInput(e.target.value, compBase);
+                setCompBase(res.display);
+                setBaseError(res.error);
+              }}
             />
+            {baseError ? (
+              <p role="alert" className="text-[11px] text-[var(--danger-text)]">
+                {baseError}
+              </p>
+            ) : null}
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
@@ -223,9 +253,19 @@ export function SalaryComponentsTab({
                 inputMode="numeric"
                 placeholder="0"
                 className="tabular-nums"
+                aria-invalid={Boolean(fixedError)}
                 value={compFixed}
-                onChange={(e) => setCompFixed(formatThousandInput(e.target.value))}
+                onChange={(e) => {
+                  const res = sanitizeSalaryAmountInput(e.target.value, compFixed);
+                  setCompFixed(res.display);
+                  setFixedError(res.error);
+                }}
               />
+              {fixedError ? (
+                <p role="alert" className="text-[11px] text-[var(--danger-text)]">
+                  {fixedError}
+                </p>
+              ) : null}
             </div>
             <div className="space-y-1">
               <label htmlFor="comp-meal" className="text-xs font-medium text-foreground">
@@ -237,12 +277,26 @@ export function SalaryComponentsTab({
                 inputMode="numeric"
                 placeholder="0"
                 className="tabular-nums"
+                aria-invalid={Boolean(mealError)}
                 value={compMeal}
-                onChange={(e) => setCompMeal(formatThousandInput(e.target.value))}
+                onChange={(e) => {
+                  const res = sanitizeSalaryAmountInput(e.target.value, compMeal);
+                  setCompMeal(res.display);
+                  setMealError(res.error);
+                }}
               />
+              {mealError ? (
+                <p role="alert" className="text-[11px] text-[var(--danger-text)]">
+                  {mealError}
+                </p>
+              ) : null}
             </div>
           </div>
-          <Button type="submit" className="w-full" disabled={savingComp || !compEmpId}>
+          <Button
+            type="submit"
+            className="w-full"
+            disabled={savingComp || !compEmpId || Boolean(baseError || fixedError || mealError)}
+          >
             {savingComp ? 'Menyimpan…' : 'Simpan komponen'}
           </Button>
         </form>

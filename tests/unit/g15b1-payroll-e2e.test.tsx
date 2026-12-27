@@ -230,6 +230,9 @@ describe('G15-B.1 Payroll Management Frontend Audit & Remediation', () => {
     expect(within(screen.getByRole('table')).queryByText('Karyawan SG 12')).not.toBeInTheDocument();
 
     // PAY-04: Clicking Generate on existing draft opens confirmation modal instead of immediately wiping edits
+    fireEvent.change(screen.getByLabelText(/Bulan kalender selesai/i), {
+      target: { value: '2026-11' },
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Generate draft payroll' }));
     expect(screen.getByRole('dialog', { name: 'Konfirmasi generate ulang draft payroll' })).toBeInTheDocument();
     expect(generatePayrollMock).not.toHaveBeenCalled();

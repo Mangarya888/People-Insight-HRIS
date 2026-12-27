@@ -14,6 +14,7 @@ import * as payrollService from '@/features/payroll/payrollService';
 import { createPayslipPdfPreviewUrl } from '@/features/payroll/payslipPdf';
 import { formatCurrency } from '@/lib/format';
 import { mapFriendlyError } from '@/lib/friendlyErrors';
+import { getTodayInTimezoneISO } from '@/lib/geo';
 import type {
   ApprovalStepDecisionRow,
   PayrollPeriod,
@@ -72,7 +73,9 @@ export function PayrollPeriodsTab({
   const [payStatusFilter, setPayStatusFilter] = React.useState<'all' | 'unpaid' | 'paid'>('all');
   const [currentPage, setCurrentPage] = React.useState(1);
 
-  const [monthInput, setMonthInput] = React.useState('2026-11');
+  const [monthInput, setMonthInput] = React.useState(() =>
+    getTodayInTimezoneISO(activeTimezone).slice(0, 7),
+  );
   const [generating, setGenerating] = React.useState(false);
   const [showRegenerateConfirm, setShowRegenerateConfirm] = React.useState(false);
   const [computingStatutory, setComputingStatutory] = React.useState(false);

@@ -407,6 +407,7 @@ export function AdminAttendanceCorrectionsPage() {
             itemLabel="koreksi absensi"
             onClearSelection={() => setSelectedIds(new Set())}
             onConfirmBulk={async ({ decision, note: bulkNote, onProgress }) => {
+              setToastMsg(null);
               const targetRows = pendingHr.filter((item) => selectedIds.has(item.id));
               const batchNonce =
                 typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
@@ -442,13 +443,8 @@ export function AdminAttendanceCorrectionsPage() {
                 4,
               );
             }}
-            onDone={async (res, decision) => {
+            onDone={async (res) => {
               if (res.succeeded > 0) {
-                setToastMsg(
-                  decision === 'approved'
-                    ? `${res.succeeded} dari ${res.total} koreksi absensi berhasil disetujui.`
-                    : `${res.succeeded} dari ${res.total} koreksi absensi berhasil ditolak.`,
-                );
                 await loadAll(true);
               }
             }}

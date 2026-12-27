@@ -5,6 +5,11 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Modal } from '@/components/ui/modal';
 import { useAuth } from '@/features/auth/useAuth';
+import {
+  formatAccrualMethodLabel,
+  formatEmploymentTypeLabel,
+  formatRoundingModeLabel,
+} from '@/features/leaves/leavePolicyLabels';
 import { leavePolicySchema } from '@/features/leaves/leavePolicySchemas';
 import { upsertLeavePolicy } from '@/features/leaves/leavePolicyService';
 import { formatDateID } from '@/lib/format';
@@ -241,7 +246,7 @@ export function LeavePoliciesPanel({
                       {pol.leave_type?.name ?? pol.leave_type_id}
                     </td>
                     <td className="px-4 py-3 text-muted-foreground">
-                      {pol.annual_entitlement_days} hr · {pol.accrual_method}
+                      {pol.annual_entitlement_days} hr · {formatAccrualMethodLabel(pol.accrual_method)}
                     </td>
                     <td className="px-4 py-3 text-muted-foreground">
                       {formatDateID(pol.effective_from)} –{' '}
@@ -296,11 +301,15 @@ export function LeavePoliciesPanel({
               </div>
               <div>
                 <dt className="text-muted-foreground">Metode Accrual</dt>
-                <dd className="font-medium text-foreground">{selectedDetail.accrual_method}</dd>
+                <dd className="font-medium text-foreground">
+                  {formatAccrualMethodLabel(selectedDetail.accrual_method)}
+                </dd>
               </div>
               <div>
                 <dt className="text-muted-foreground">Pembulatan</dt>
-                <dd className="font-medium text-foreground">{selectedDetail.rounding_mode}</dd>
+                <dd className="font-medium text-foreground">
+                  {formatRoundingModeLabel(selectedDetail.rounding_mode)}
+                </dd>
               </div>
               <div>
                 <dt className="text-muted-foreground">Carry-Forward</dt>
@@ -315,7 +324,7 @@ export function LeavePoliciesPanel({
               <p className="text-xs font-semibold text-foreground">Aturan Kelayakan</p>
               {(selectedDetail.eligibilities ?? []).map((el) => (
                 <div key={el.id} className="rounded-lg border border-border bg-secondary/30 p-2.5 text-xs">
-                  <p>Status: {el.employment_types.join(', ')}</p>
+                  <p>Status: {el.employment_types.map(formatEmploymentTypeLabel).join(', ')}</p>
                   <p>Masa kerja minimal: {el.min_tenure_months} bulan</p>
                   <p>Departemen: {el.department?.name ?? 'Semua departemen'}</p>
                 </div>
@@ -442,9 +451,13 @@ export function LeavePoliciesPanel({
                     onChange={(e) => setAccrualMethod(e.target.value as AccrualMethod)}
                     className="h-9 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"
                   >
-                    <option value="monthly_pro_rata">monthly_pro_rata</option>
-                    <option value="upfront_annual">upfront_annual</option>
-                    <option value="none">none</option>
+                    <option value="monthly_pro_rata">
+                      {formatAccrualMethodLabel('monthly_pro_rata')}
+                    </option>
+                    <option value="upfront_annual">
+                      {formatAccrualMethodLabel('upfront_annual')}
+                    </option>
+                    <option value="none">{formatAccrualMethodLabel('none')}</option>
                   </select>
                 </div>
                 <div className="space-y-1">
@@ -458,9 +471,13 @@ export function LeavePoliciesPanel({
                     onChange={(e) => setRoundingMode(e.target.value as RoundingMode)}
                     className="h-9 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"
                   >
-                    <option value="half_up_2dp">half_up_2dp</option>
-                    <option value="half_day_floor">half_day_floor</option>
-                    <option value="half_day_nearest">half_day_nearest</option>
+                    <option value="half_up_2dp">{formatRoundingModeLabel('half_up_2dp')}</option>
+                    <option value="half_day_floor">
+                      {formatRoundingModeLabel('half_day_floor')}
+                    </option>
+                    <option value="half_day_nearest">
+                      {formatRoundingModeLabel('half_day_nearest')}
+                    </option>
                   </select>
                 </div>
               </div>
@@ -546,7 +563,7 @@ export function LeavePoliciesPanel({
                         checked={empTypes.includes(t)}
                         onChange={() => toggleEmpType(t)}
                       />
-                      {t}
+                      {formatEmploymentTypeLabel(t)}
                     </label>
                   ))}
                 </div>

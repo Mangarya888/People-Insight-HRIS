@@ -114,8 +114,8 @@ export function buildReportCatalog({
         { key: 'full_name', label: 'Nama' },
         { key: 'department_name', label: 'Departemen' },
         { key: 'status', label: 'Status' },
-        { key: 'check_in_wita', label: 'Masuk' },
-        { key: 'check_out_wita', label: 'Pulang' },
+        { key: 'check_in_local', label: `Masuk (${activeTimezone})` },
+        { key: 'check_out_local', label: `Pulang (${activeTimezone})` },
         { key: 'late_minutes', label: 'Telat (m)', align: 'right' },
         { key: 'worked_minutes', label: 'Kerja (m)', align: 'right' },
       ],
@@ -285,4 +285,21 @@ export function buildReportCatalog({
       ],
     },
   ];
+}
+
+export function normalizeReportRows(
+  reportType: HrReportType,
+  rows: Record<string, unknown>[],
+): Record<string, unknown>[] {
+  if (reportType !== 'attendance_daily') {
+    return rows;
+  }
+  return rows.map((row) => {
+    const { check_in_wita, check_out_wita, ...rest } = row;
+    return {
+      ...rest,
+      check_in_local: row.check_in_local ?? check_in_wita ?? null,
+      check_out_local: row.check_out_local ?? check_out_wita ?? null,
+    };
+  });
 }

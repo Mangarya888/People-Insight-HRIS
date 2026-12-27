@@ -288,6 +288,7 @@ export function OvertimeApprovalPanel({
           itemLabel="pengajuan lembur"
           onClearSelection={() => setSelectedIds(new Set())}
           onConfirmBulk={async ({ decision, note: bulkNote, onProgress }) => {
+            setToastMsg(null);
             const targetRows = pendingHr.filter((item) => selectedIds.has(item.id));
             const batchNonce =
               typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
@@ -323,13 +324,8 @@ export function OvertimeApprovalPanel({
               4,
             );
           }}
-          onDone={async (res, decision) => {
+          onDone={async (res) => {
             if (res.succeeded > 0) {
-              setToastMsg(
-                decision === 'approved'
-                  ? `${res.succeeded} dari ${res.total} pengajuan lembur berhasil disetujui.`
-                  : `${res.succeeded} dari ${res.total} pengajuan lembur berhasil ditolak.`,
-              );
               await onRefresh();
             }
           }}

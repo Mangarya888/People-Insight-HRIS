@@ -268,7 +268,7 @@ describe('G13C.2B — Frontend Operational Permission & Delegated Queue Alignmen
 
     expect(screen.getByText('Konten Payroll Legacy Admin')).toBeInTheDocument();
     expect(screen.getByText('Karyawan')).toBeInTheDocument();
-    expect(screen.getByText('Kontrol akses')).toBeInTheDocument();
+    expect(screen.getByText('Hak Akses')).toBeInTheDocument();
   });
 
   it('allows Finance Approver to access /admin/payroll, hides unauthorized menus & buttons, and blocks /admin/documents', async () => {
@@ -304,7 +304,7 @@ describe('G13C.2B — Frontend Operational Permission & Delegated Queue Alignmen
     expect(screen.queryByRole('button', { name: /Generate draft payroll/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: /Komponen gaji/i })).not.toBeInTheDocument();
     expect(screen.queryByText('Dokumen')).not.toBeInTheDocument();
-    expect(screen.queryByText('Kontrol akses')).not.toBeInTheDocument();
+    expect(screen.queryByText('Hak Akses')).not.toBeInTheDocument();
 
     unmount();
 

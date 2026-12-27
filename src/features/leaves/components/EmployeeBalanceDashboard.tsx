@@ -1,6 +1,7 @@
 import { MetricCard } from '@/components/common/MetricCard';
 import { StatusChip } from '@/components/common/StatusChip';
 import { Input } from '@/components/ui/input';
+import { formatAccrualMethodLabel } from '@/features/leaves/leavePolicyLabels';
 import { getLeaveWorkingDays } from '@/features/leaves/leaveService';
 import { formatDateID } from '@/lib/format';
 import type {
@@ -192,7 +193,7 @@ export function EmployeeBalanceDashboard({
                       <div>
                         <dt className="text-muted-foreground">Metode Akrual</dt>
                         <dd className="font-medium text-foreground">
-                          {assign?.policy?.accrual_method ?? '—'}
+                          {formatAccrualMethodLabel(assign?.policy?.accrual_method)}
                         </dd>
                       </div>
                       <div>

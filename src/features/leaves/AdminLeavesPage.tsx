@@ -544,6 +544,7 @@ export function AdminLeavesPage() {
             itemLabel="pengajuan izin & cuti"
             onClearSelection={() => setSelectedIds(new Set())}
             onConfirmBulk={async ({ decision, note, onProgress }) => {
+              setToastMsg(null);
               const targetRows = pendingHrList.filter((item) => selectedIds.has(item.id));
               const batchNonce =
                 typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
@@ -579,13 +580,8 @@ export function AdminLeavesPage() {
                 4,
               );
             }}
-            onDone={async (res, decision) => {
+            onDone={async (res) => {
               if (res.succeeded > 0) {
-                setToastMsg(
-                  decision === 'approved'
-                    ? `${res.succeeded} dari ${res.total} pengajuan izin berhasil disetujui.`
-                    : `${res.succeeded} dari ${res.total} pengajuan izin berhasil ditolak.`,
-                );
                 await loadLeaves(true);
               }
             }}
