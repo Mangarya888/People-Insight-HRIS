@@ -9,18 +9,31 @@ import type {
   SessionContext,
 } from '@/types/domain';
 
+export const SUSPENDED_ACCOUNT_NOTICE =
+  'Akun Anda sedang ditangguhkan oleh admin. Hubungi HR untuk informasi lebih lanjut.';
+
+function extractErrorText(err: unknown): string {
+  if (!err) return '';
+  if (typeof err === 'string') return err;
+  const rec = err as { message?: unknown; details?: unknown; code?: unknown };
+  return [rec.message, rec.details, rec.code]
+    .filter((part) => typeof part === 'string')
+    .join(' ');
+}
+
+function isSuspendedError(err: unknown): boolean {
+  return /account_suspended/i.test(extractErrorText(err));
+}
+
 function isTransientNetworkError(err: unknown): boolean {
   if (!err) return false;
   if (typeof TypeError !== 'undefined' && err instanceof TypeError) {
     return true;
   }
-  const rec = err as { message?: unknown; details?: unknown; code?: unknown };
-  const msg = [rec.message, rec.details, rec.code]
-    .filter((part) => typeof part === 'string')
-    .join(' ');
+  const msg = extractErrorText(err);
   if (!msg) return false;
   if (
-    /jwt|pgrst301|forbidden|unauthorized|unauthenticated|account_inactive|invalid_profile|auth_required/i.test(
+    /jwt|pgrst301|forbidden|unauthorized|unauthenticated|account_inactive|account_suspended|invalid_profile|auth_required/i.test(
       msg,
     )
   ) {
@@ -38,6 +51,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [permissions, setPermissions] = React.useState<MyPermissionsResponse | null>(null);
   const [permissionsError, setPermissionsError] = React.useState<string | null>(null);
   const [companies, setCompanies] = React.useState<CompanySummary[]>([]);
+  const [companiesLoaded, setCompaniesLoaded] = React.useState(false);
   const [activeCompanyId, setActiveCompanyId] = React.useState<string | null>(null);
   const [companySwitchNonce, setCompanySwitchNonce] = React.useState(0);
   const [switchingCompany, setSwitchingCompany] = React.useState(false);
@@ -45,6 +59,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const contextRef = React.useRef<SessionContext | null>(null);
   const permissionsRef = React.useRef<MyPermissionsResponse | null>(null);
   const activeCompanyIdRef = React.useRef<string | null>(null);
+  const companiesLoadedRef = React.useRef(false);
+  const lastAuthErrorRef = React.useRef<string | null>(null);
   const inFlightContextRef = React.useRef<Promise<SessionContext | null> | null>(null);
   const signInCycleRef = React.useRef<{
     resolved: boolean;
@@ -52,10 +68,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   } | null>(null);
   const [authNotice, setAuthNotice] = React.useState<string | null>(null);
 
+  const clearSessionState = React.useCallback((notice: string | null) => {
+    contextRef.current = null;
+    permissionsRef.current = null;
+    activeCompanyIdRef.current = null;
+    companiesLoadedRef.current = false;
+    lastAuthErrorRef.current = notice;
+    setContext(null);
+    setPermissions(null);
+    setPermissionsError(null);
+    setCompanies([]);
+    setCompaniesLoaded(false);
+    setActiveCompanyId(null);
+    setAuthNotice(notice);
+  }, []);
+
   const fetchCompaniesSafe = React.useCallback(async () => {
     if (!supabase || !isSupabaseConfigured) {
       activeCompanyIdRef.current = null;
+      companiesLoadedRef.current = false;
       setCompanies([]);
+      setCompaniesLoaded(false);
       setActiveCompanyId(null);
       return;
     }
@@ -63,54 +96,66 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const { data, error } = await supabase.rpc('get_my_companies');
       if (error || !data) {
         activeCompanyIdRef.current = null;
+        companiesLoadedRef.current = false;
         setCompanies([]);
+        setCompaniesLoaded(false);
         setActiveCompanyId(null);
         return;
       }
       const parsed = data as MyCompaniesResponse;
       const nextActiveCompanyId = parsed.active_company_id ?? null;
       activeCompanyIdRef.current = nextActiveCompanyId;
+      companiesLoadedRef.current = true;
       setCompanies(parsed.companies ?? []);
+      setCompaniesLoaded(true);
       setActiveCompanyId(nextActiveCompanyId);
     } catch {
       activeCompanyIdRef.current = null;
+      companiesLoadedRef.current = false;
       setCompanies([]);
+      setCompaniesLoaded(false);
       setActiveCompanyId(null);
     }
   }, []);
 
-  const fetchPermissionsSafe = React.useCallback(async () => {
-    if (!supabase || !isSupabaseConfigured) {
-      permissionsRef.current = null;
-      setPermissions(null);
-      setPermissionsError(null);
-      setPermissionsLoading(false);
-      return;
-    }
-    setPermissionsLoading(true);
-    try {
-      const { data, error } = await supabase.rpc('get_my_permissions');
-      if (error || !data) {
-        // Additive & backward-compatible if migration 0013 is not applied yet
+  const fetchPermissionsSafe = React.useCallback(
+    async (options?: { manageLoading?: boolean }): Promise<MyPermissionsResponse | null> => {
+      const manageLoading = options?.manageLoading ?? true;
+      if (!supabase || !isSupabaseConfigured) {
         permissionsRef.current = null;
         setPermissions(null);
-        setPermissionsError(error ? error.message : null);
-        return;
+        setPermissionsError(null);
+        if (manageLoading) setPermissionsLoading(false);
+        return null;
       }
-      const parsedPerms = data as MyPermissionsResponse;
-      permissionsRef.current = parsedPerms;
-      setPermissions(parsedPerms);
-      setPermissionsError(null);
-    } catch (err) {
-      permissionsRef.current = null;
-      setPermissions(null);
-      setPermissionsError(
-        err instanceof Error ? err.message : 'Gagal memuat hak akses pengguna.',
-      );
-    } finally {
-      setPermissionsLoading(false);
-    }
-  }, []);
+      if (manageLoading) setPermissionsLoading(true);
+      try {
+        const { data, error } = await supabase.rpc('get_my_permissions');
+        if (error || !data) {
+          // Additive & backward-compatible if migration 0013 is not applied yet
+          permissionsRef.current = null;
+          setPermissions(null);
+          setPermissionsError(error ? error.message : null);
+          return null;
+        }
+        const parsedPerms = data as MyPermissionsResponse;
+        permissionsRef.current = parsedPerms;
+        setPermissions(parsedPerms);
+        setPermissionsError(null);
+        return parsedPerms;
+      } catch (err) {
+        permissionsRef.current = null;
+        setPermissions(null);
+        setPermissionsError(
+          err instanceof Error ? err.message : 'Gagal memuat hak akses pengguna.',
+        );
+        return null;
+      } finally {
+        if (manageLoading) setPermissionsLoading(false);
+      }
+    },
+    [],
+  );
 
   const loadSessionContext = React.useCallback(
     async (options?: { force?: boolean }): Promise<SessionContext | null> => {
@@ -118,6 +163,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!client || !isSupabaseConfigured) {
         contextRef.current = null;
         setContext(null);
+        setPermissionsLoading(false);
         setLoading(false);
         return null;
       }
@@ -136,12 +182,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             }
             contextRef.current = null;
             setContext(null);
+            setPermissionsLoading(false);
             setLoading(false);
             return null;
           }
           if (!sessionData.session) {
             contextRef.current = null;
             setContext(null);
+            setPermissionsLoading(false);
             setLoading(false);
             return null;
           }
@@ -152,6 +200,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           }
           contextRef.current = null;
           setContext(null);
+          setPermissionsLoading(false);
           setLoading(false);
           return null;
         }
@@ -175,16 +224,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           return null;
         }
 
-        if (ctxErr || !ctx) {
+        if (ctxErr && isSuspendedError(ctxErr)) {
           await client.auth.signOut();
-          contextRef.current = null;
           if (signInCycleRef.current) {
             signInCycleRef.current = { resolved: true, context: null };
           }
-          setContext(null);
-          setAuthNotice(
+          clearSessionState(SUSPENDED_ACCOUNT_NOTICE);
+          setPermissionsLoading(false);
+          setLoading(false);
+          return null;
+        }
+
+        if (ctxErr || !ctx) {
+          await client.auth.signOut();
+          if (signInCycleRef.current) {
+            signInCycleRef.current = { resolved: true, context: null };
+          }
+          clearSessionState(
             'Profil akun belum tertaut atau sesi tidak valid. Hubungi pengelola akun.',
           );
+          setPermissionsLoading(false);
           setLoading(false);
           return null;
         }
@@ -192,22 +251,41 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const parsed = ctx as SessionContext;
         if (parsed.role === 'employee' && parsed.employee_status === 'inactive') {
           await client.auth.signOut();
-          contextRef.current = null;
           if (signInCycleRef.current) {
             signInCycleRef.current = { resolved: true, context: null };
           }
-          setContext(null);
-          setAuthNotice('Akun Anda tidak aktif. Hubungi pengelola akun.');
+          clearSessionState('Akun Anda tidak aktif. Hubungi pengelola akun.');
+          setPermissionsLoading(false);
           setLoading(false);
           return null;
         }
 
+        // Wait for BOTH permissions and active companies to resolve before exposing hydrated
+        // context & clearing permissionsLoading (prevents AUD-P1-06 hydration race).
+        setPermissionsLoading(true);
+        const [loadedPerms] = await Promise.all([
+          fetchPermissionsSafe({ manageLoading: false }),
+          fetchCompaniesSafe(),
+        ]);
+
+        if (loadedPerms?.is_suspended === true) {
+          await client.auth.signOut();
+          if (signInCycleRef.current) {
+            signInCycleRef.current = { resolved: true, context: null };
+          }
+          clearSessionState(SUSPENDED_ACCOUNT_NOTICE);
+          setPermissionsLoading(false);
+          setLoading(false);
+          return null;
+        }
+
+        lastAuthErrorRef.current = null;
         contextRef.current = parsed;
         if (signInCycleRef.current) {
           signInCycleRef.current = { resolved: true, context: parsed };
         }
         setContext(parsed);
-        await Promise.all([fetchPermissionsSafe(), fetchCompaniesSafe()]);
+        setPermissionsLoading(false);
         setLoading(false);
         return parsed;
       })();
@@ -221,7 +299,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
       }
     },
-    [fetchPermissionsSafe, fetchCompaniesSafe],
+    [clearSessionState, fetchPermissionsSafe, fetchCompaniesSafe],
   );
 
   React.useEffect(() => {
@@ -236,10 +314,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         contextRef.current = null;
         permissionsRef.current = null;
         activeCompanyIdRef.current = null;
+        companiesLoadedRef.current = false;
         setContext(null);
         setPermissions(null);
         setPermissionsError(null);
         setCompanies([]);
+        setCompaniesLoaded(false);
         setActiveCompanyId(null);
         setPermissionsLoading(false);
         setLoading(false);
@@ -264,6 +344,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         };
       }
 
+      lastAuthErrorRef.current = null;
       setAuthNotice(null);
       signInCycleRef.current = { resolved: false, context: null };
       try {
@@ -286,7 +367,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (!loaded) {
           return {
             ok: false,
-            error: 'Akun Anda tidak aktif atau belum tertaut ke profil yang valid.',
+            error:
+              lastAuthErrorRef.current ??
+              'Akun Anda tidak aktif atau belum tertaut ke profil yang valid.',
           };
         }
 
@@ -308,16 +391,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (supabase) {
       await supabase.auth.signOut();
     }
-    contextRef.current = null;
-    permissionsRef.current = null;
-    activeCompanyIdRef.current = null;
-    setContext(null);
-    setPermissions(null);
-    setPermissionsError(null);
-    setCompanies([]);
-    setActiveCompanyId(null);
-    setAuthNotice(null);
-  }, []);
+    clearSessionState(null);
+  }, [clearSessionState]);
 
   const switchCompany = React.useCallback(
     async (companyId: string) => {
@@ -326,6 +401,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       const seq = ++switchSeqRef.current;
       setSwitchingCompany(true);
+      setPermissionsLoading(true);
       try {
         const { error } = await supabase.rpc('switch_active_company', {
           p_company_id: companyId,
@@ -339,9 +415,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           void fetchCompaniesSafe();
           return { ok: false, error: error.message };
         }
-        await Promise.all([fetchCompaniesSafe(), fetchPermissionsSafe()]);
+        const [, loadedPerms] = await Promise.all([
+          fetchCompaniesSafe(),
+          fetchPermissionsSafe({ manageLoading: false }),
+        ]);
         if (seq !== switchSeqRef.current) {
           return { ok: false, error: 'Permintaan perpindahan perusahaan tergantikan.' };
+        }
+        if (loadedPerms?.is_suspended === true) {
+          await supabase.auth.signOut();
+          clearSessionState(SUSPENDED_ACCOUNT_NOTICE);
+          return { ok: false, error: SUSPENDED_ACCOUNT_NOTICE };
         }
         setCompanySwitchNonce((n) => n + 1);
         return { ok: true };
@@ -352,11 +436,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         };
       } finally {
         if (seq === switchSeqRef.current) {
+          setPermissionsLoading(false);
           setSwitchingCompany(false);
         }
       }
     },
-    [fetchCompaniesSafe, fetchPermissionsSafe],
+    [clearSessionState, fetchCompaniesSafe, fetchPermissionsSafe],
   );
 
   const refreshContext = React.useCallback(async () => {
@@ -364,10 +449,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [loadSessionContext]);
 
   const refreshPermissions = React.useCallback(async () => {
-    await fetchPermissionsSafe();
-  }, [fetchPermissionsSafe]);
+    const loadedPerms = await fetchPermissionsSafe({ manageLoading: true });
+    if (loadedPerms?.is_suspended === true && supabase) {
+      await supabase.auth.signOut();
+      clearSessionState(SUSPENDED_ACCOUNT_NOTICE);
+    }
+  }, [clearSessionState, fetchPermissionsSafe]);
 
   const clearNotice = React.useCallback(() => setAuthNotice(null), []);
+
+  const isGlobalSuperAdmin = React.useMemo(
+    () =>
+      Boolean(
+        permissions?.roles?.some(
+          (r) => r.role_code === 'super_admin' && r.scope_type === 'global',
+        ),
+      ),
+    [permissions],
+  );
+
+  const membershipRevoked = Boolean(
+    context && companiesLoaded && companies.length === 0 && !isGlobalSuperAdmin,
+  );
 
   const value: AuthState = {
     loading,
@@ -376,6 +479,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     permissions,
     permissionsError,
     companies,
+    companiesLoaded,
+    membershipRevoked,
     activeCompanyId,
     companySwitchNonce,
     switchingCompany,

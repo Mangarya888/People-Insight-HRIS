@@ -13,6 +13,7 @@ interface UseSidebarPendingCountsOptions {
   companyId?: string | null;
   companySwitchNonce?: number;
   canQueryAdminPending: boolean;
+  canQueryApprovalMonitoring?: boolean;
   /** Internal test hook: defaults to false so legacy unit suites stay offline. */
   allowInTest?: boolean;
 }
@@ -46,12 +47,16 @@ async function countDomainPendingHr(
  */
 export async function fetchAdminSidebarPendingCounts(
   companyId: string,
+  options?: { includeApprovalMonitoring?: boolean },
 ): Promise<Record<string, number>> {
+  const includeApprovalMonitoring = options?.includeApprovalMonitoring ?? true;
   const [leaveRes, corrRes, otRes, monitorRes] = await Promise.allSettled([
     countDomainPendingHr('leave_requests', companyId),
     countDomainPendingHr('attendance_correction_requests', companyId),
     countDomainPendingHr('overtime_requests', companyId),
-    getApprovalMonitoring({ status: 'pending' }),
+    includeApprovalMonitoring
+      ? getApprovalMonitoring({ status: 'pending' })
+      : Promise.resolve([]),
   ]);
 
   const fallbackByRoute: Record<string, number> = {};
@@ -104,6 +109,7 @@ export function useSidebarPendingCounts({
   companyId,
   companySwitchNonce = 0,
   canQueryAdminPending,
+  canQueryApprovalMonitoring = true,
   allowInTest = false,
 }: UseSidebarPendingCountsOptions): Record<string, number> {
   const [counts, setCounts] = React.useState<Record<string, number>>({});
@@ -143,7 +149,9 @@ export function useSidebarPendingCounts({
             if (!cancelled) setCounts({});
             return;
           }
-          const next = await fetchAdminSidebarPendingCounts(activeCompanyId);
+          const next = await fetchAdminSidebarPendingCounts(activeCompanyId, {
+            includeApprovalMonitoring: canQueryApprovalMonitoring,
+          });
           if (!cancelled) setCounts(next);
           return;
         }
@@ -163,7 +171,15 @@ export function useSidebarPendingCounts({
     return () => {
       cancelled = true;
     };
-  }, [isDisabled, role, companyId, companySwitchNonce, canQueryAdminPending, refreshTick]);
+  }, [
+    isDisabled,
+    role,
+    companyId,
+    companySwitchNonce,
+    canQueryAdminPending,
+    canQueryApprovalMonitoring,
+    refreshTick,
+  ]);
 
   return counts;
 }

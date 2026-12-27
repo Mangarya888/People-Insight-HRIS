@@ -23,6 +23,7 @@ import {
   Wallet,
   Webhook,
 } from 'lucide-react';
+import type { PermissionScopeQuery } from '@/features/rbac/usePermission';
 
 export interface NavItem {
   label: string;
@@ -32,6 +33,7 @@ export interface NavItem {
   icon: React.ComponentType<{ className?: string }>;
   group?: string;
   requiredPermissions?: string[];
+  requiredScope?: PermissionScopeQuery;
 }
 
 export const SIDEBAR_COLLAPSE_STORAGE_KEY = 'pi_sidebar_collapsed';
@@ -71,6 +73,7 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
     icon: ChartNoAxesCombined,
     group: 'Utama',
     requiredPermissions: ['reports.view'],
+    requiredScope: 'company',
   },
   {
     label: 'Dashboard Grup',
@@ -196,6 +199,7 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
       'payroll.approve',
       'reports.view',
     ],
+    requiredScope: 'company',
   },
   {
     label: 'Hak Akses',

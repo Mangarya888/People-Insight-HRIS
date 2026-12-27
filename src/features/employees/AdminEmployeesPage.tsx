@@ -17,7 +17,7 @@ import {
   listEmployees,
   listProvisionedProfiles,
 } from '@/features/employees/employeeService';
-import { usePermission } from '@/features/rbac/usePermission';
+import { canManageCompanyAccounts, usePermission } from '@/features/rbac/usePermission';
 import { mapFriendlyError } from '@/lib/friendlyErrors';
 import {
   DEFAULT_ADMIN_PAGE_SIZE,
@@ -32,14 +32,19 @@ import {
 import type { Department, Employee, ProvisionedProfile } from '@/types/domain';
 
 export function AdminEmployeesPage() {
-  const { activeCompanyId, companies, context } = useAuth();
+  const { activeCompanyId, companies, context, permissions } = useAuth();
   const activeCompany = (companies ?? []).find((c) => c.id === activeCompanyId) ?? null;
   const activeTimezone = activeCompany?.timezone ?? 'Asia/Makassar';
   const canCreateEmployee = usePermission('employee.create', 'any').allowed;
   const canManageEmployee = usePermission('employee.manage', 'any').allowed;
   const canUpdateEmployee =
     usePermission('employee.update', 'any').allowed || canManageEmployee;
-  const canManageAccounts = canCreateEmployee || canManageEmployee;
+  const canManageAccounts = canManageCompanyAccounts(
+    permissions,
+    context?.role,
+    activeCompanyId,
+    activeCompany?.membership_role,
+  );
   const canManageOrg = usePermission('organization.manage', 'any').allowed;
 
   const [activeTab, setActiveTab] = React.useState<'employees' | 'departments'>('employees');
@@ -77,7 +82,7 @@ export function AdminEmployeesPage() {
   const [loadingMoreEmp, setLoadingMoreEmp] = React.useState(false);
 
   const loadAccountStatuses = React.useCallback(async () => {
-    if (!activeCompanyId) {
+    if (!activeCompanyId || !canManageAccounts) {
       setAccountStatuses({});
       return;
     }
@@ -88,7 +93,7 @@ export function AdminEmployeesPage() {
       // Non-blocking fail-silent so employee directory always remains usable
       setAccountStatuses({});
     }
-  }, [activeCompanyId]);
+  }, [activeCompanyId, canManageAccounts]);
 
   const loadData = React.useCallback(async () => {
     setLoading(true);
@@ -100,7 +105,7 @@ export function AdminEmployeesPage() {
       const [empData, deptData, profData] = await Promise.all([
         listEmployees(activeCompanyId),
         listDepartments(),
-        listProvisionedProfiles(),
+        canManageEmployee ? listProvisionedProfiles() : Promise.resolve([]),
       ]);
       setEmployees(empData);
       setEmpPageMeta(getPaginationMeta(empData));
@@ -111,7 +116,7 @@ export function AdminEmployeesPage() {
     } finally {
       setLoading(false);
     }
-  }, [activeCompanyId, loadAccountStatuses]);
+  }, [activeCompanyId, canManageEmployee, loadAccountStatuses]);
 
   const handleLoadMoreEmployees = React.useCallback(async () => {
     if (loadingMoreEmp || !empPageMeta.hasMore) return;

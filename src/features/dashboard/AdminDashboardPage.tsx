@@ -33,7 +33,7 @@ import {
 import { HrQuickStartGuide } from '@/features/dashboard/components/HrQuickStartGuide';
 import { TodayAttendanceExceptionPanel } from '@/features/dashboard/components/TodayAttendanceExceptionPanel';
 import { useAdminDashboardData } from '@/features/dashboard/useAdminDashboardData';
-import { usePermission } from '@/features/rbac/usePermission';
+import { useAnyPermission, usePermission } from '@/features/rbac/usePermission';
 import { formatDateID, formatPercent } from '@/lib/format';
 import { formatTimeInTimezone } from '@/lib/geo';
 
@@ -68,8 +68,11 @@ export function AdminDashboardPage() {
   const canApproveOvertimePerm = usePermission('overtime.approve', 'any').allowed;
   const canViewOvertime = canViewOvertimePerm || canApproveOvertimePerm;
   const canViewCorrections = canViewAttendance || canApproveAttendance;
-  const canViewMonitoring = canViewLeaves || canViewOvertime || canViewCorrections;
-  const canViewReports = usePermission('reports.view', 'any').allowed;
+  const canViewMonitoring = useAnyPermission(
+    ['access_control.view', 'leave.manage', 'attendance.manage', 'payroll.approve', 'reports.view'],
+    { scope: 'company' },
+  ).allowed;
+  const canViewReports = usePermission('reports.view', 'company').allowed;
 
   const {
     todayLocal,
@@ -123,9 +126,14 @@ export function AdminDashboardPage() {
   const canShowQuickGuide = canViewEmployees || canManageAttendance;
   const pendingHelperText = `Cuti: ${pendingLeaves.length} · Lembur: ${pendingOvertimeCount} · Koreksi: ${pendingCorrectionCount}`;
   const pendingDrilldownTo =
-    overdueSlaCount > 0 || pendingOvertimeCount > 0 || pendingCorrectionCount > 0
+    canViewMonitoring &&
+    (overdueSlaCount > 0 || pendingOvertimeCount > 0 || pendingCorrectionCount > 0)
       ? '/admin/approval-monitoring'
-      : '/admin/leaves?status=pending';
+      : canViewLeaves
+        ? '/admin/leaves?status=pending'
+        : canViewOvertime
+          ? '/admin/overtime'
+          : '/admin/attendance-corrections';
   const activeHeadcountCount = activeHeadcount
     ? activeHeadcount.unique_active_individuals
     : activeEmployeesList.length;

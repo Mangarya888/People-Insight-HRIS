@@ -30,6 +30,7 @@ import {
 } from '@/app/layouts/navigationConfig';
 import { BrandLogo } from '@/components/common/BrandLogo';
 import { QuickJumpPalette, type QuickJumpItem } from '@/components/common/QuickJumpPalette';
+import { MembershipRevokedGate } from '@/features/auth/ProtectedRoute';
 import { useAuth } from '@/features/auth/useAuth';
 import { NotificationBell } from '@/features/notifications/NotificationBell';
 import {
@@ -37,7 +38,7 @@ import {
   hasOperationalConsoleAccess,
 } from '@/features/rbac/usePermission';
 import { useSidebarPendingCounts } from '@/hooks/useSidebarPendingCounts';
-import { formatDisplayRoleLabel, getInitials } from '@/lib/format';
+import { getInitials, resolveActiveCompanyRoleLabel } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
 import type { UserRole } from '@/types/domain';
@@ -167,7 +168,14 @@ export function AppShell({ role, pageTitle, children }: AppShellProps) {
 
 export function PersistentAppShell({ role }: { role: UserRole }) {
   const location = useLocation();
-  const { loading, permissionsLoading, context, permissions, activeCompanyId } = useAuth();
+  const {
+    loading,
+    permissionsLoading,
+    context,
+    permissions,
+    activeCompanyId,
+    membershipRevoked,
+  } = useAuth();
 
   const pathnameRef = React.useRef(location.pathname);
   pathnameRef.current = location.pathname;
@@ -225,6 +233,10 @@ export function PersistentAppShell({ role }: { role: UserRole }) {
     return <Navigate to="/login" replace />;
   }
 
+  if (membershipRevoked) {
+    return <MembershipRevokedGate />;
+  }
+
   if (role === 'employee' && context.role !== 'employee') {
     return <Navigate to="/403" replace />;
   }
@@ -264,6 +276,7 @@ function AppShellInner({ role, pageTitle, children, isPersistent = false }: AppS
     permissionsError,
     companies,
     activeCompanyId,
+    membershipRevoked,
     companySwitchNonce,
     switchingCompany,
     refreshPermissions,
@@ -375,8 +388,7 @@ function AppShellInner({ role, pageTitle, children, isPersistent = false }: AppS
     setSwitchError(null);
   }, [activeCompanyId]);
 
-  const primaryRbacRole = permissions?.roles.find((r) => r.role_code !== 'employee_self');
-  const roleLabel = formatDisplayRoleLabel(primaryRbacRole?.role_name, effectiveRole);
+  const roleLabel = resolveActiveCompanyRoleLabel(permissions, activeCompanyId, effectiveRole);
 
   const hasOperationalNav = hasOperationalConsoleAccess(
     permissions,
@@ -393,7 +405,7 @@ function AppShellInner({ role, pageTitle, children, isPersistent = false }: AppS
         permissions,
         effectiveRole,
         item.requiredPermissions,
-        { scope: 'any', activeCompanyId },
+        { scope: item.requiredScope ?? 'any', activeCompanyId },
       );
     });
   }, [permissions, effectiveRole, activeCompanyId]);
@@ -417,12 +429,30 @@ function AppShellInner({ role, pageTitle, children, isPersistent = false }: AppS
     [permissions, effectiveRole, activeCompanyId],
   );
 
+  const canQueryApprovalMonitoring = React.useMemo(
+    () =>
+      evaluateOperationalPermissions(
+        permissions,
+        effectiveRole,
+        [
+          'access_control.view',
+          'leave.manage',
+          'attendance.manage',
+          'payroll.approve',
+          'reports.view',
+        ],
+        { scope: 'company', activeCompanyId },
+      ),
+    [permissions, effectiveRole, activeCompanyId],
+  );
+
   const pendingCounts = useSidebarPendingCounts({
     role,
     userId: context?.user_id,
     companyId: activeCompanyId,
     companySwitchNonce,
     canQueryAdminPending,
+    canQueryApprovalMonitoring,
   });
 
   React.useEffect(() => {
@@ -952,6 +982,10 @@ function AppShellInner({ role, pageTitle, children, isPersistent = false }: AppS
     );
   };
 
+  if (membershipRevoked) {
+    return <MembershipRevokedGate />;
+  }
+
   return (
     <div className="min-h-screen bg-background text-foreground">
       <a
@@ -1069,7 +1103,11 @@ function AppShellInner({ role, pageTitle, children, isPersistent = false }: AppS
                 </span>
               </div>
               <Link
-                to={role === 'admin' ? '/admin/settings' : '/employee/settings'}
+                to={
+                  role === 'admin' && canAccessAdminSettings
+                    ? '/admin/settings'
+                    : '/employee/settings'
+                }
                 className="inline-flex shrink-0 items-center rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-[var(--primary-hover)] focus-visible:outline-2 focus-visible:outline-ring"
               >
                 Ganti Kata Sandi

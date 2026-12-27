@@ -1,12 +1,20 @@
 import { useAuth } from '@/features/auth/useAuth';
-import type { MyPermissionsResponse, PermissionGrant, RbacScopeType } from '@/types/domain';
+import { resolveActiveCompanyRoleLabel } from '@/lib/format';
+import type {
+  CompanyMembershipRole,
+  MyPermissionsResponse,
+  PermissionGrant,
+  RbacScopeType,
+} from '@/types/domain';
+
+export { resolveActiveCompanyRoleLabel };
 
 export interface ScopeTarget {
   scopeType: RbacScopeType;
   scopeId?: string | null;
 }
 
-export type PermissionScopeQuery = ScopeTarget | 'any';
+export type PermissionScopeQuery = ScopeTarget | 'any' | 'company';
 
 /**
  * Default company ID seeded deterministically in migration 0016 (PI-HQ).
@@ -15,15 +23,41 @@ export type PermissionScopeQuery = ScopeTarget | 'any';
  */
 export const DEFAULT_COMPANY_ID = '00000000-0000-4000-8000-000000000010';
 
+export function isRoleMatchingActiveCompany(
+  role: MyPermissionsResponse['roles'][number],
+  activeCompanyId?: string | null,
+): boolean {
+  if (role.scope_type === 'global') return true;
+  if (activeCompanyId === null) return false;
+  if (activeCompanyId === undefined) return true;
+  if (activeCompanyId === '') return false;
+  if (role.company_id) {
+    return role.company_id === activeCompanyId;
+  }
+  if (role.scope_type === 'company') {
+    return role.scope_id === activeCompanyId;
+  }
+  return true;
+}
+
 /**
- * Returns true if the user's direct RBAC roles consist exclusively of `employee_self`.
- * Mirrors G13C.2A migration 0014 (`r.code <> 'employee_self'`) so `employee_self`
- * baseline grants never unlock operational `/admin/*` navigation or cross-employee UI.
+ * Returns true if the user's direct RBAC roles on the active company consist exclusively of
+ * `employee_self` (or if the user only holds roles on other companies).
+ * Mirrors G13C.2A migration 0014 & v2.5.2 migration 0039 so `employee_self` baseline grants
+ * never unlock operational `/admin/*` navigation or cross-employee UI.
  */
-export function isEmployeeSelfOnly(perms: MyPermissionsResponse | null | undefined): boolean {
+export function isEmployeeSelfOnly(
+  perms: MyPermissionsResponse | null | undefined,
+  activeCompanyId?: string | null,
+): boolean {
   if (!perms || perms.is_legacy_admin_fallback) return false;
-  if (perms.roles.length === 0) return false;
-  return perms.roles.every((r) => r.role_code === 'employee_self');
+  const roles = perms.roles ?? [];
+  if (roles.length === 0) return false;
+  const scopedRoles = roles.filter((r) => isRoleMatchingActiveCompany(r, activeCompanyId));
+  if (scopedRoles.length === 0) {
+    return activeCompanyId !== undefined;
+  }
+  return scopedRoles.every((r) => r.role_code === 'employee_self');
 }
 
 export function isGrantActive(grant: PermissionGrant, nowIso: string): boolean {
@@ -37,7 +71,13 @@ function isGrantMatchingActiveCompany(
   grant: PermissionGrant,
   activeCompanyId?: string | null,
 ): boolean {
-  if (!activeCompanyId) return true;
+  if (grant.scope_type === 'global') return true;
+  if (activeCompanyId === null) return false;
+  if (activeCompanyId === undefined) return true;
+  if (activeCompanyId === '') return false;
+  if (grant.company_id) {
+    return grant.company_id === activeCompanyId;
+  }
   if (grant.scope_type === 'company') {
     return grant.scope_id === activeCompanyId;
   }
@@ -52,20 +92,23 @@ export function evaluateUiPermission(
   activeCompanyId?: string | null,
 ): boolean {
   if (!legacyRole) return false;
+  if (perms?.is_suspended) return false;
 
   // Backward-compatible fallback if migration 0013 / permissions state is unavailable on a legacy admin session
   if (!perms) {
     if (legacyRole !== 'admin') return false;
+    if (activeCompanyId === null) return false;
     if (activeCompanyId && activeCompanyId !== DEFAULT_COMPANY_ID) return false;
     return true;
   }
 
   // G14.1 F01 & F14: Legacy admin fallback is strictly bound to default company PI-HQ (rank 80), never global or Company B
   if (perms.is_legacy_admin_fallback && legacyRole === 'admin') {
+    if (activeCompanyId === null) return false;
     if (activeCompanyId && activeCompanyId !== DEFAULT_COMPANY_ID) {
       return false;
     }
-    if (scope && scope !== 'any') {
+    if (scope && scope !== 'any' && scope !== 'company') {
       if (scope.scopeType === 'global') return false;
       if (scope.scopeType === 'company' && scope.scopeId !== DEFAULT_COMPANY_ID) {
         return false;
@@ -75,16 +118,19 @@ export function evaluateUiPermission(
   }
 
   const nowIso = new Date().toISOString();
-  const ignoreDirectRoleGrants = isEmployeeSelfOnly(perms);
+  const ignoreDirectRoleGrants = isEmployeeSelfOnly(perms, activeCompanyId);
 
   const matchesGrant = (g: PermissionGrant): boolean => {
     if (g.permission_code !== permissionCode) return false;
     if (!isGrantActive(g, nowIso)) return false;
 
-    // G14.1 F12: Never apply Company A's company-scoped grants when activeCompanyId is Company B
+    // G14.1 F12 & v2.5.2 AUD-P1-01/02: Never apply Company A's non-global grants when activeCompanyId is Company B or null
     if (!isGrantMatchingActiveCompany(g, activeCompanyId)) return false;
 
     if (scope === 'any') return true;
+    if (scope === 'company') {
+      return g.scope_type === 'global' || g.scope_type === 'company';
+    }
 
     const reqType = scope?.scopeType ?? 'global';
     const reqId = scope?.scopeId ?? null;
@@ -93,8 +139,8 @@ export function evaluateUiPermission(
     return g.scope_type === reqType && g.scope_id === reqId;
   };
 
-  const directMatch = ignoreDirectRoleGrants ? false : perms.grants.some(matchesGrant);
-  const delegatedMatch = perms.delegated_grants.some(matchesGrant);
+  const directMatch = ignoreDirectRoleGrants ? false : (perms.grants ?? []).some(matchesGrant);
+  const delegatedMatch = (perms.delegated_grants ?? []).some(matchesGrant);
   return directMatch || delegatedMatch;
 }
 
@@ -104,7 +150,7 @@ export function evaluateOperationalPermissions(
   permissionCodes: string[],
   options?: { scope?: PermissionScopeQuery; requireAll?: boolean; activeCompanyId?: string | null },
 ): boolean {
-  if (!legacyRole || permissionCodes.length === 0) return false;
+  if (!legacyRole || permissionCodes.length === 0 || perms?.is_suspended) return false;
   const scope = options?.scope ?? 'any';
   const requireAll = options?.requireAll ?? false;
   const activeCompanyId = options?.activeCompanyId;
@@ -122,9 +168,9 @@ export function getActiveDelegatedGrants(
   perms: MyPermissionsResponse | null | undefined,
   activeCompanyId?: string | null,
 ): PermissionGrant[] {
-  if (!perms) return [];
+  if (!perms || perms.is_suspended) return [];
   const nowIso = new Date().toISOString();
-  return perms.delegated_grants.filter(
+  return (perms.delegated_grants ?? []).filter(
     (g) => isGrantActive(g, nowIso) && isGrantMatchingActiveCompany(g, activeCompanyId),
   );
 }
@@ -134,18 +180,24 @@ export function hasOperationalConsoleAccess(
   legacyRole: 'admin' | 'employee' | undefined,
   activeCompanyId?: string | null,
 ): boolean {
-  if (!legacyRole) return false;
+  if (!legacyRole || perms?.is_suspended) return false;
   if (!perms) {
-    return legacyRole === 'admin' && (!activeCompanyId || activeCompanyId === DEFAULT_COMPANY_ID);
+    return (
+      legacyRole === 'admin' &&
+      activeCompanyId !== null &&
+      (!activeCompanyId || activeCompanyId === DEFAULT_COMPANY_ID)
+    );
   }
   if (perms.is_legacy_admin_fallback && legacyRole === 'admin') {
-    return !activeCompanyId || activeCompanyId === DEFAULT_COMPANY_ID;
+    return (
+      activeCompanyId !== null && (!activeCompanyId || activeCompanyId === DEFAULT_COMPANY_ID)
+    );
   }
-  if (isEmployeeSelfOnly(perms)) {
+  if (isEmployeeSelfOnly(perms, activeCompanyId)) {
     return getActiveDelegatedGrants(perms, activeCompanyId).length > 0;
   }
   const nowIso = new Date().toISOString();
-  const hasActiveDirect = perms.grants.some(
+  const hasActiveDirect = (perms.grants ?? []).some(
     (g) => isGrantActive(g, nowIso) && isGrantMatchingActiveCompany(g, activeCompanyId),
   );
   return hasActiveDirect || getActiveDelegatedGrants(perms, activeCompanyId).length > 0;
@@ -173,21 +225,23 @@ export function canAccessAdminPortal(
   legacyRole: 'admin' | 'employee' | undefined,
   activeCompanyId?: string | null,
 ): boolean {
-  if (!legacyRole) return false;
-  if (legacyRole === 'admin') return true;
-  if (!perms) return false;
+  if (!legacyRole || perms?.is_suspended) return false;
+  if (!perms) {
+    return (
+      legacyRole === 'admin' &&
+      activeCompanyId !== null &&
+      (!activeCompanyId || activeCompanyId === DEFAULT_COMPANY_ID)
+    );
+  }
+  if (perms.is_legacy_admin_fallback && legacyRole === 'admin') {
+    return (
+      activeCompanyId !== null && (!activeCompanyId || activeCompanyId === DEFAULT_COMPANY_ID)
+    );
+  }
 
   const hasExplicitAdminRole = (perms.roles ?? []).some((role) => {
     if (!ADMIN_PORTAL_ROLE_CODES.has(role.role_code)) return false;
-    if (
-      activeCompanyId &&
-      role.scope_type === 'company' &&
-      role.scope_id &&
-      role.scope_id !== activeCompanyId
-    ) {
-      return false;
-    }
-    return true;
+    return isRoleMatchingActiveCompany(role, activeCompanyId);
   });
   if (hasExplicitAdminRole) return true;
 
@@ -197,6 +251,44 @@ export function canAccessAdminPortal(
       scope: 'any',
       activeCompanyId,
     })
+  );
+}
+
+/**
+ * Mirrors Edge Function `admin-account-lifecycle` authorization 1:1 so non-admin operational
+ * roles (e.g., `hr_manager`, `department_manager`, `finance_approver`) do not render account
+ * provisioning controls or trigger 403 calls to `list_account_statuses`.
+ */
+export function canManageCompanyAccounts(
+  perms: MyPermissionsResponse | null | undefined,
+  legacyRole: 'admin' | 'employee' | undefined,
+  activeCompanyId?: string | null,
+  activeCompanyMembershipRole?: CompanyMembershipRole | null,
+): boolean {
+  if (!legacyRole || perms?.is_suspended) return false;
+  if (!perms) {
+    return (
+      legacyRole === 'admin' &&
+      activeCompanyId !== null &&
+      (!activeCompanyId || activeCompanyId === DEFAULT_COMPANY_ID)
+    );
+  }
+  if (perms.is_legacy_admin_fallback && legacyRole === 'admin') {
+    return (
+      activeCompanyId !== null && (!activeCompanyId || activeCompanyId === DEFAULT_COMPANY_ID)
+    );
+  }
+  if (activeCompanyId === null || activeCompanyId === '') return false;
+
+  const hasAuthorizedRole = (perms.roles ?? []).some((role) => {
+    if (!ADMIN_PORTAL_ROLE_CODES.has(role.role_code)) return false;
+    return isRoleMatchingActiveCompany(role, activeCompanyId);
+  });
+  if (hasAuthorizedRole) return true;
+
+  return (
+    activeCompanyMembershipRole === 'company_admin' ||
+    activeCompanyMembershipRole === 'group_admin'
   );
 }
 

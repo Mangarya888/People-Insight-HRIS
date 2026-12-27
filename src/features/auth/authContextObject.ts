@@ -13,6 +13,8 @@ export interface AuthState {
   permissions?: MyPermissionsResponse | null;
   permissionsError?: string | null;
   companies?: CompanySummary[];
+  companiesLoaded?: boolean;
+  membershipRevoked?: boolean;
   activeCompanyId?: string | null;
   companySwitchNonce?: number;
   switchingCompany?: boolean;

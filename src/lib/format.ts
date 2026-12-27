@@ -1,3 +1,5 @@
+import type { MyPermissionsResponse } from '@/types/domain';
+
 const MONTHS_SHORT_ID = [
   'Jan',
   'Feb',
@@ -156,6 +158,51 @@ export function formatDisplayRoleLabel(
     return ROLE_DISPLAY_LABELS[cleaned.toLowerCase()];
   }
   return cleaned || (effectiveRole === 'admin' ? 'Admin Perusahaan' : 'Karyawan');
+}
+
+/**
+ * Resolves the primary display role label scoped to the currently active company.
+ * Ensures multi-company role switches update sidebar/settings labels immediately and
+ * employee-linked company admins show "Admin Perusahaan" instead of "Karyawan".
+ */
+export function resolveActiveCompanyRoleLabel(
+  perms: MyPermissionsResponse | null | undefined,
+  activeCompanyId?: string | null,
+  legacyRole: 'admin' | 'employee' = 'employee',
+): string {
+  const roles = perms?.roles ?? [];
+  const scopedRoles = roles.filter((role) => {
+    if (role.scope_type === 'global') return true;
+    if (activeCompanyId === null) return false;
+    if (activeCompanyId === undefined) return true;
+    if (activeCompanyId === '') return false;
+    if (role.company_id) return role.company_id === activeCompanyId;
+    if (role.scope_type === 'company') return role.scope_id === activeCompanyId;
+    return true;
+  });
+  const operationalRoles = scopedRoles.filter((r) => r.role_code !== 'employee_self');
+
+  const bestRole = operationalRoles.reduce<MyPermissionsResponse['roles'][number] | null>(
+    (best, current) => {
+      if (!best) return current;
+      return current.hierarchy_rank > best.hierarchy_rank ? current : best;
+    },
+    null,
+  );
+
+  if (bestRole) {
+    const byCode = formatDisplayRoleLabel(bestRole.role_code, legacyRole);
+    if (byCode !== bestRole.role_code) {
+      return byCode;
+    }
+    return formatDisplayRoleLabel(bestRole.role_name, legacyRole);
+  }
+
+  if (roles.length > 0 && activeCompanyId !== undefined) {
+    return 'Karyawan';
+  }
+
+  return formatDisplayRoleLabel(undefined, legacyRole);
 }
 
 /**

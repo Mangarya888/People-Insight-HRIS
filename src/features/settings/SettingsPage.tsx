@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { adminSetOffice, getActiveOffice } from '@/features/attendance/attendanceService';
 import { useAuth } from '@/features/auth/useAuth';
 import { changePasswordSchema } from '@/features/employees/employeeSchemas';
+import { resolveActiveCompanyRoleLabel } from '@/lib/format';
 import { mapFriendlyError } from '@/lib/friendlyErrors';
 import { requestBrowserLocation } from '@/lib/geo';
 import { supabase } from '@/lib/supabase';
@@ -24,9 +25,14 @@ function isValidTime24h(val: string): boolean {
 }
 
 export function SettingsPage({ role }: SettingsPageProps) {
-  const { context, signOut, companies, activeCompanyId } = useAuth();
+  const { context, permissions, signOut, companies, activeCompanyId } = useAuth();
   const activeCompany = (companies ?? []).find((c) => c.id === activeCompanyId) ?? null;
   const activeTimezone = activeCompany?.timezone ?? 'Asia/Makassar';
+  const accountRoleLabel = resolveActiveCompanyRoleLabel(
+    permissions,
+    activeCompanyId,
+    context?.role ?? role,
+  );
 
   // Office settings (Admin only)
   const [officeName, setOfficeName] = React.useState('');
@@ -366,7 +372,7 @@ export function SettingsPage({ role }: SettingsPageProps) {
           <div>
             <h2 className="text-base font-semibold text-foreground">Ubah kata sandi</h2>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              Peran akun: <strong>{context?.role === 'admin' ? 'HR Admin' : 'Karyawan'}</strong>
+              Peran akun: <strong>{accountRoleLabel}</strong>
               {context?.employee_code ? ` · Kode: ${context.employee_code}` : ''}
             </p>
           </div>
