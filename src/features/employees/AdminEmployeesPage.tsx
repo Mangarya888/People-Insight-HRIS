@@ -7,6 +7,7 @@ import { Modal } from '@/components/ui/modal';
 import { useAuth } from '@/features/auth/useAuth';
 import { DepartmentFormModal } from '@/features/employees/components/DepartmentFormModal';
 import { DepartmentsDirectoryTab } from '@/features/employees/components/DepartmentsDirectoryTab';
+import { EmployeeAccountModal } from '@/features/employees/components/EmployeeAccountModal';
 import { EmployeeDetailDrawer } from '@/features/employees/components/EmployeeDetailDrawer';
 import { EmployeeFormModal } from '@/features/employees/components/EmployeeFormModal';
 import { EmployeesDirectoryTab } from '@/features/employees/components/EmployeesDirectoryTab';
@@ -24,16 +25,21 @@ import {
   mergeUniqueById,
   type PaginationMeta,
 } from '@/lib/pagination';
+import {
+  listEmployeeAccountStatuses,
+  type EmployeeAccountStatus,
+} from '@/services/accountLifecycleService';
 import type { Department, Employee, ProvisionedProfile } from '@/types/domain';
 
 export function AdminEmployeesPage() {
-  const { activeCompanyId, companies } = useAuth();
+  const { activeCompanyId, companies, context } = useAuth();
   const activeCompany = (companies ?? []).find((c) => c.id === activeCompanyId) ?? null;
   const activeTimezone = activeCompany?.timezone ?? 'Asia/Makassar';
   const canCreateEmployee = usePermission('employee.create', 'any').allowed;
   const canManageEmployee = usePermission('employee.manage', 'any').allowed;
   const canUpdateEmployee =
     usePermission('employee.update', 'any').allowed || canManageEmployee;
+  const canManageAccounts = canCreateEmployee || canManageEmployee;
   const canManageOrg = usePermission('organization.manage', 'any').allowed;
 
   const [activeTab, setActiveTab] = React.useState<'employees' | 'departments'>('employees');
@@ -43,10 +49,16 @@ export function AdminEmployeesPage() {
   const [employees, setEmployees] = React.useState<Employee[]>([]);
   const [departments, setDepartments] = React.useState<Department[]>([]);
   const [profiles, setProfiles] = React.useState<ProvisionedProfile[]>([]);
+  const [accountStatuses, setAccountStatuses] = React.useState<
+    Record<string, EmployeeAccountStatus>
+  >({});
 
   const [selectedEmployee, setSelectedEmployee] = React.useState<Employee | null>(null);
   const [editingEmployee, setEditingEmployee] = React.useState<Employee | null>(null);
   const [employeeModalOpen, setEmployeeModalOpen] = React.useState(false);
+  const [managingAccountEmployee, setManagingAccountEmployee] = React.useState<Employee | null>(
+    null,
+  );
 
   const [deactivatingEmployee, setDeactivatingEmployee] = React.useState<Employee | null>(null);
   const [deactivateError, setDeactivateError] = React.useState<string | null>(null);
@@ -64,11 +76,26 @@ export function AdminEmployeesPage() {
   });
   const [loadingMoreEmp, setLoadingMoreEmp] = React.useState(false);
 
+  const loadAccountStatuses = React.useCallback(async () => {
+    if (!activeCompanyId) {
+      setAccountStatuses({});
+      return;
+    }
+    try {
+      const statuses = await listEmployeeAccountStatuses(activeCompanyId);
+      setAccountStatuses(statuses);
+    } catch {
+      // Non-blocking fail-silent so employee directory always remains usable
+      setAccountStatuses({});
+    }
+  }, [activeCompanyId]);
+
   const loadData = React.useCallback(async () => {
     setLoading(true);
     setLoadError(null);
     setEmployees([]);
     setSelectedEmployee(null);
+    void loadAccountStatuses();
     try {
       const [empData, deptData, profData] = await Promise.all([
         listEmployees(activeCompanyId),
@@ -84,7 +111,7 @@ export function AdminEmployeesPage() {
     } finally {
       setLoading(false);
     }
-  }, [activeCompanyId]);
+  }, [activeCompanyId, loadAccountStatuses]);
 
   const handleLoadMoreEmployees = React.useCallback(async () => {
     if (loadingMoreEmp || !empPageMeta.hasMore) return;
@@ -243,12 +270,15 @@ export function AdminEmployeesPage() {
             employees={employees}
             departments={departments}
             canCreateEmployee={canCreateEmployee}
+            canManageAccounts={canManageAccounts}
+            accountStatuses={accountStatuses}
             pageMeta={empPageMeta}
             loadingMore={loadingMoreEmp}
             onLoadMore={() => void handleLoadMoreEmployees()}
             onOpenCreate={openCreateEmployee}
             onSelectDetail={setSelectedEmployee}
             onOpenEdit={openEditEmployee}
+            onManageAccount={setManagingAccountEmployee}
           />
         ) : (
           <DepartmentsDirectoryTab
@@ -272,12 +302,38 @@ export function AdminEmployeesPage() {
 
         <EmployeeFormModal
           open={employeeModalOpen}
+          companyId={activeCompanyId}
           editingEmployee={editingEmployee}
           employees={employees}
           departments={departments}
           profiles={profiles}
           onClose={() => setEmployeeModalOpen(false)}
           onSaved={async (msg) => {
+            setToastMessage(msg);
+            await loadData();
+          }}
+        />
+
+        <EmployeeAccountModal
+          open={Boolean(managingAccountEmployee)}
+          companyId={activeCompanyId}
+          employee={
+            managingAccountEmployee
+              ? (employeeById.get(managingAccountEmployee.id) ?? managingAccountEmployee)
+              : null
+          }
+          accountStatus={
+            managingAccountEmployee
+              ? (() => {
+                  const latest =
+                    employeeById.get(managingAccountEmployee.id) ?? managingAccountEmployee;
+                  return latest.profile_id ? (accountStatuses[latest.profile_id] ?? null) : null;
+                })()
+              : null
+          }
+          currentUserId={context?.user_id ?? null}
+          onClose={() => setManagingAccountEmployee(null)}
+          onChanged={async (msg) => {
             setToastMessage(msg);
             await loadData();
           }}

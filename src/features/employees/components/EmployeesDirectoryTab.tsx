@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Pencil, Plus, Search, UsersRound } from 'lucide-react';
+import { KeyRound, Pencil, Plus, Search, UserPlus, UsersRound } from 'lucide-react';
 import { AdminPaginationFooter } from '@/components/common/AdminPaginationFooter';
 import { StatusChip } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
@@ -7,30 +7,37 @@ import { Input } from '@/components/ui/input';
 import { EMPLOYMENT_LABEL } from '@/features/employees/components/employeeConstants';
 import { formatDateID, getInitials } from '@/lib/format';
 import type { PaginationMeta } from '@/lib/pagination';
+import type { EmployeeAccountStatus } from '@/services/accountLifecycleService';
 import type { Department, Employee } from '@/types/domain';
 
 interface EmployeesDirectoryTabProps {
   employees: Employee[];
   departments: Department[];
   canCreateEmployee: boolean;
+  canManageAccounts?: boolean;
+  accountStatuses?: Record<string, EmployeeAccountStatus>;
   pageMeta: PaginationMeta;
   loadingMore: boolean;
   onLoadMore: () => void;
   onOpenCreate: () => void;
   onSelectDetail: (emp: Employee) => void;
   onOpenEdit: (emp: Employee) => void;
+  onManageAccount?: (emp: Employee) => void;
 }
 
 export function EmployeesDirectoryTab({
   employees,
   departments,
   canCreateEmployee,
+  canManageAccounts = false,
+  accountStatuses = {},
   pageMeta,
   loadingMore,
   onLoadMore,
   onOpenCreate,
   onSelectDetail,
   onOpenEdit,
+  onManageAccount,
 }: EmployeesDirectoryTabProps) {
   const [search, setSearch] = React.useState('');
   const [departmentFilter, setDepartmentFilter] = React.useState('all');
@@ -122,13 +129,14 @@ export function EmployeesDirectoryTab({
                 <th className="h-11 px-4">Bergabung</th>
                 <th className="h-11 px-4">Jenis</th>
                 <th className="h-11 px-4">Status</th>
+                <th className="h-11 px-4">Status Akun</th>
                 <th className="h-11 px-4 text-right whitespace-nowrap">Aksi</th>
               </tr>
             </thead>
             <tbody className={filteredEmployees.length > 0 ? 'divide-y divide-border' : undefined}>
               {filteredEmployees.length === 0 ? (
                 <tr className="border-0">
-                  <td colSpan={8} className="px-4 py-10 text-center">
+                  <td colSpan={9} className="px-4 py-10 text-center">
                     <div className="mx-auto max-w-md space-y-2.5">
                       <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-accent text-primary">
                         <UsersRound className="h-5 w-5" aria-hidden="true" />
@@ -157,54 +165,99 @@ export function EmployeesDirectoryTab({
                   </td>
                 </tr>
               ) : (
-                filteredEmployees.map((emp) => (
-                  <tr key={emp.id} className="hover:bg-secondary/40">
-                    <td className="px-4 py-3 font-medium tabular-nums">{emp.employee_code}</td>
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-2.5">
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-semibold text-foreground">
-                          {getInitials(emp.full_name)}
-                        </span>
-                        <span className="font-medium text-foreground">{emp.full_name}</span>
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 text-muted-foreground">
-                      {emp.department?.name ?? '—'}
-                    </td>
-                    <td className="px-4 py-3">{emp.position}</td>
-                    <td className="px-4 py-3 tabular-nums text-muted-foreground">
-                      {formatDateID(emp.hire_date)}
-                    </td>
-                    <td className="px-4 py-3 text-muted-foreground">
-                      {EMPLOYMENT_LABEL[emp.employment_type]}
-                    </td>
-                    <td className="px-4 py-3">
-                      <StatusChip
-                        label={emp.status === 'active' ? 'Aktif' : 'Nonaktif'}
-                        tone={emp.status === 'active' ? 'success' : 'neutral'}
-                      />
-                    </td>
-                    <td className="px-4 py-3 text-right whitespace-nowrap">
-                      <div className="inline-flex items-center justify-end gap-1.5">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => onSelectDetail(emp)}
-                        >
-                          Detail
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          aria-label={`Edit ${emp.full_name}`}
-                          onClick={() => onOpenEdit(emp)}
-                        >
-                          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                        </Button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
+                filteredEmployees.map((emp) => {
+                  const acct = emp.profile_id ? accountStatuses[emp.profile_id] : undefined;
+                  const hasAccount = Boolean(emp.profile_id);
+                  const isSuspended = Boolean(acct?.is_suspended);
+                  const isAdminAccount =
+                    acct?.role === 'company_admin' ||
+                    acct?.role === 'group_admin' ||
+                    acct?.role === 'global_super_admin';
+
+                  return (
+                    <tr key={emp.id} className="hover:bg-secondary/40">
+                      <td className="px-4 py-3 font-medium tabular-nums">{emp.employee_code}</td>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-2.5">
+                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-semibold text-foreground">
+                            {getInitials(emp.full_name)}
+                          </span>
+                          <span className="font-medium text-foreground">{emp.full_name}</span>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 text-muted-foreground">
+                        {emp.department?.name ?? '—'}
+                      </td>
+                      <td className="px-4 py-3">{emp.position}</td>
+                      <td className="px-4 py-3 tabular-nums text-muted-foreground">
+                        {formatDateID(emp.hire_date)}
+                      </td>
+                      <td className="px-4 py-3 text-muted-foreground">
+                        {EMPLOYMENT_LABEL[emp.employment_type]}
+                      </td>
+                      <td className="px-4 py-3">
+                        <StatusChip
+                          label={emp.status === 'active' ? 'Aktif' : 'Nonaktif'}
+                          tone={emp.status === 'active' ? 'success' : 'neutral'}
+                        />
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex flex-wrap items-center gap-1">
+                          {!hasAccount ? (
+                            <StatusChip label="Belum Ada Akun" tone="neutral" />
+                          ) : isSuspended ? (
+                            <StatusChip label="Ditangguhkan" tone="danger" />
+                          ) : (
+                            <StatusChip label="Aktif" tone="success" />
+                          )}
+                          {hasAccount && isAdminAccount ? (
+                            <StatusChip label="Admin" tone="info" />
+                          ) : null}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          {canManageAccounts && onManageAccount ? (
+                            !hasAccount && emp.status === 'active' ? (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => onManageAccount(emp)}
+                              >
+                                <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                                Buat Akun
+                              </Button>
+                            ) : hasAccount ? (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => onManageAccount(emp)}
+                              >
+                                <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+                                Kelola Akun
+                              </Button>
+                            ) : null
+                          ) : null}
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => onSelectDetail(emp)}
+                          >
+                            Detail
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            aria-label={`Edit ${emp.full_name}`}
+                            onClick={() => onOpenEdit(emp)}
+                          >
+                            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
