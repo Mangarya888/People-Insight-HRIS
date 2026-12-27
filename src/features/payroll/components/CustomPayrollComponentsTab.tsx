@@ -28,6 +28,7 @@ import {
 import * as payrollService from '@/features/payroll/payrollService';
 import { formatCurrency, formatDateID } from '@/lib/format';
 import { mapFriendlyError } from '@/lib/friendlyErrors';
+import { getTodayInTimezoneISO } from '@/lib/geo';
 import type {
   BulkAssignCustomComponentResult,
   Department,
@@ -44,6 +45,7 @@ interface CustomPayrollComponentsTabProps {
   employees: Employee[];
   departments: Department[];
   activeCurrency: string;
+  activeTimezone?: string;
   onReload: () => Promise<void>;
   onError: (msg: string | null) => void;
   onToast: (msg: string | null) => void;
@@ -55,6 +57,7 @@ export function CustomPayrollComponentsTab({
   employees,
   departments,
   activeCurrency,
+  activeTimezone = 'Asia/Makassar',
   onReload,
   onError,
   onToast,
@@ -94,8 +97,12 @@ export function CustomPayrollComponentsTab({
   const [selectedEmpIds, setSelectedEmpIds] = React.useState<Set<string>>(() => new Set());
   const [empSearch, setEmpSearch] = React.useState('');
   const [bulkAmount, setBulkAmount] = React.useState('');
-  const [bulkMonth, setBulkMonth] = React.useState('2026-09');
-  const [bulkEffFrom, setBulkEffFrom] = React.useState('2026-09-01');
+  const [bulkMonth, setBulkMonth] = React.useState(() =>
+    getTodayInTimezoneISO(activeTimezone).slice(0, 7),
+  );
+  const [bulkEffFrom, setBulkEffFrom] = React.useState(
+    () => `${getTodayInTimezoneISO(activeTimezone).slice(0, 7)}-01`,
+  );
   const [bulkEffTo, setBulkEffTo] = React.useState('');
   const [bulkNote, setBulkNote] = React.useState('');
   const [submittingBulk, setSubmittingBulk] = React.useState(false);

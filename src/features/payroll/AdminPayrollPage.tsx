@@ -403,6 +403,7 @@ export function AdminPayrollPage() {
             employees={employees}
             departments={departments}
             activeCurrency={activeCurrency}
+            activeTimezone={activeTimezone}
             onReload={loadExpansionData}
             onError={setErrorMsg}
             onToast={setToastMsg}

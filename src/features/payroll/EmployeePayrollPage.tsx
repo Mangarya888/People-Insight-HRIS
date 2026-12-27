@@ -28,7 +28,11 @@ import type {
 export function EmployeePayrollPage() {
   const { context, companies, activeCompanyId } = useAuth();
   const isUnlinkedEmployee = Boolean(context && !context.employee_id);
-  const activeCompany = (companies ?? []).find((c) => c.id === activeCompanyId) ?? null;
+  const activeCompany =
+    (companies ?? []).find((c) => c.id === activeCompanyId) ??
+    (companies ?? []).find((c) => c.is_current) ??
+    (companies ?? [])[0] ??
+    null;
   const activeCurrency = activeCompany?.currency ?? 'IDR';
   const activeTimezone = activeCompany?.timezone ?? 'Asia/Makassar';
   const tzLabel = getTimezoneShortLabel(activeTimezone);

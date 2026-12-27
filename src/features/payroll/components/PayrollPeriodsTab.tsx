@@ -155,6 +155,8 @@ export function PayrollPeriodsTab({
   );
 
   const latestApprovalAction = approvalHistory[approvalHistory.length - 1]?.action ?? null;
+  const isPeriodActionBusy =
+    generating || computingStatutory || submittingApproval || finalizing;
 
   const executeGenerate = async () => {
     onError(null);
@@ -301,7 +303,7 @@ export function PayrollPeriodsTab({
           {canManagePayroll ? (
             <>
               <div className="space-y-1">
-                <label htmlFor="pay-month" className="text-xs font-medium text-foreground">
+                <label htmlFor="pay-month" className="block text-xs font-medium text-foreground">
                   Bulan kalender selesai ({activeTimezone})
                 </label>
                 <Input
@@ -309,17 +311,22 @@ export function PayrollPeriodsTab({
                   type="month"
                   value={monthInput}
                   onChange={(e) => setMonthInput(e.target.value)}
+                  disabled={isPeriodActionBusy}
                   className="w-full sm:w-44"
                 />
               </div>
-              <Button onClick={handleGenerateClick} disabled={generating}>
+              <Button
+                onClick={handleGenerateClick}
+                disabled={isPeriodActionBusy}
+                className="min-h-[44px] md:min-h-[40px]"
+              >
                 {generating ? 'Memproses…' : 'Generate draft payroll'}
               </Button>
               {selectedPeriod && selectedPeriod.status === 'draft' && records.length > 0 ? (
                 <Button
                   variant="outline"
                   onClick={() => void handleComputeStatutory()}
-                  disabled={computingStatutory}
+                  disabled={isPeriodActionBusy}
                 >
                   <Calculator className="h-3.5 w-3.5" aria-hidden="true" />
                   {computingStatutory ? 'Menghitung…' : 'Hitung Prorata & Statutory'}
@@ -333,7 +340,7 @@ export function PayrollPeriodsTab({
                 <Button
                   variant="outline"
                   onClick={() => void handleSubmitApproval()}
-                  disabled={submittingApproval}
+                  disabled={isPeriodActionBusy}
                 >
                   <Send className="h-3.5 w-3.5" aria-hidden="true" />
                   {submittingApproval ? 'Mengajukan…' : 'Ajukan persetujuan'}
@@ -345,7 +352,7 @@ export function PayrollPeriodsTab({
             <Button
               variant="outline"
               onClick={() => setShowFinalizeConfirm(true)}
-              disabled={records.length === 0}
+              disabled={records.length === 0 || isPeriodActionBusy}
             >
               Finalisasi periode
             </Button>
@@ -631,7 +638,7 @@ export function PayrollPeriodsTab({
                   Atur komponen gaji
                 </Button>
               ) : (
-                <Button size="sm" onClick={handleGenerateClick} disabled={generating}>
+                <Button size="sm" onClick={handleGenerateClick} disabled={isPeriodActionBusy}>
                   Generate draft payroll
                 </Button>
               )}

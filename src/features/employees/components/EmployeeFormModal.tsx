@@ -65,12 +65,27 @@ export function EmployeeFormModal({
   const [formError, setFormError] = React.useState<string | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
 
+  const prevOpenRef = React.useRef(false);
+  const prevEditingIdRef = React.useRef<string | null>(null);
+
   React.useEffect(() => {
     if (!open) {
+      prevOpenRef.current = false;
+      prevEditingIdRef.current = null;
       setProvisionedCredential(null);
       setPartialSaveNotice(null);
       return;
     }
+
+    const nextEditingId = editingEmployee?.id ?? null;
+    const shouldReset = !prevOpenRef.current || prevEditingIdRef.current !== nextEditingId;
+    prevOpenRef.current = true;
+    prevEditingIdRef.current = nextEditingId;
+
+    if (!shouldReset) {
+      return;
+    }
+
     setFormError(null);
     setProvisionedCredential(null);
     setPartialSaveNotice(null);
@@ -98,6 +113,13 @@ export function EmployeeFormModal({
       setEmpProfileId('');
       setEmpManagerId('');
     }
+  }, [open, editingEmployee, departments]);
+
+  React.useEffect(() => {
+    if (!open || editingEmployee) return;
+    const defaultDeptId = departments.find((d) => d.is_active)?.id ?? '';
+    if (!defaultDeptId) return;
+    setEmpDeptId((prev) => (prev ? prev : defaultDeptId));
   }, [open, editingEmployee, departments]);
 
   const handleClose = () => {

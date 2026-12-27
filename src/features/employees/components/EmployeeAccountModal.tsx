@@ -163,8 +163,13 @@ export function EmployeeAccountModal({
   // Kept strictly in local component memory while modal is open (never persisted)
   const [credential, setCredential] = React.useState<OneTimeCredentialState | null>(null);
 
+  const prevOpenRef = React.useRef(false);
+  const prevEmployeeIdRef = React.useRef<string | null>(null);
+
   React.useEffect(() => {
     if (!open || !employee) {
+      prevOpenRef.current = false;
+      prevEmployeeIdRef.current = null;
       setCredential(null);
       setErrorMsg(null);
       setFeedbackMsg(null);
@@ -172,6 +177,15 @@ export function EmployeeAccountModal({
       setBusyAction(null);
       return;
     }
+
+    const shouldReset = !prevOpenRef.current || prevEmployeeIdRef.current !== employee.id;
+    prevOpenRef.current = true;
+    prevEmployeeIdRef.current = employee.id;
+
+    if (!shouldReset) {
+      return;
+    }
+
     setCredential(null);
     setErrorMsg(null);
     setFeedbackMsg(null);
@@ -180,6 +194,11 @@ export function EmployeeAccountModal({
     setProvisionRole('employee');
     setManageRole(accountStatus?.role === 'company_admin' ? 'company_admin' : 'employee');
   }, [open, employee, accountStatus?.role]);
+
+  React.useEffect(() => {
+    if (!open || credential || busyAction === 'role' || !accountStatus?.role) return;
+    setManageRole(accountStatus.role === 'company_admin' ? 'company_admin' : 'employee');
+  }, [open, credential, busyAction, accountStatus?.role]);
 
   const handleClose = () => {
     setCredential(null);

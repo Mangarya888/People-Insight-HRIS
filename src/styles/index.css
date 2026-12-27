@@ -164,6 +164,23 @@
   }
 }
 
+select:not(.sidebar-select) {
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%234E6470' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.65rem center;
+  background-size: 1rem 1rem;
+  padding-right: 2.25rem;
+  border-color: var(--input);
+}
+
+select:not(.sidebar-select):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
@@ -209,7 +226,7 @@
   }
   100% {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
   }
 }
 
@@ -220,7 +237,7 @@
   }
   100% {
     opacity: 1;
-    transform: scale(1);
+    transform: none;
   }
 }
 
@@ -234,11 +251,11 @@
 }
 
 .pi-fade-in {
-  animation: pi-fade-in 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: pi-fade-in 200ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 
 .pi-modal-in {
-  animation: pi-modal-in 160ms ease-out both;
+  animation: pi-modal-in 160ms ease-out backwards;
 }
 
 .skeleton-shimmer,

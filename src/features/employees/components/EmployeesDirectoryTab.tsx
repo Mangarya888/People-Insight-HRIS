@@ -86,7 +86,7 @@ export function EmployeesDirectoryTab({
             aria-label="Filter departemen"
             value={departmentFilter}
             onChange={(e) => setDepartmentFilter(e.target.value)}
-            className="h-9 rounded-lg border border-input bg-card pl-3 pr-8 text-sm text-foreground"
+            className="min-h-[44px] md:min-h-[40px] rounded-lg border border-input bg-card pl-3 pr-9 text-base md:text-sm text-foreground"
           >
             <option value="all">Semua departemen</option>
             {departments.map((d) => (
@@ -102,7 +102,7 @@ export function EmployeesDirectoryTab({
             aria-label="Filter status"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="h-9 rounded-lg border border-input bg-card pl-3 pr-8 text-sm text-foreground"
+            className="min-h-[44px] md:min-h-[40px] rounded-lg border border-input bg-card pl-3 pr-9 text-base md:text-sm text-foreground"
           >
             <option value="all">Semua status</option>
             <option value="active">Aktif</option>
@@ -142,7 +142,9 @@ export function EmployeesDirectoryTab({
                         <UsersRound className="h-5 w-5" aria-hidden="true" />
                       </div>
                       <p className="text-sm font-medium text-foreground">
-                        Belum ada data karyawan yang sesuai filter.
+                        {employees.length === 0
+                          ? 'Belum ada data karyawan.'
+                          : 'Tidak ada karyawan yang sesuai filter.'}
                       </p>
                       <p className="text-xs text-muted-foreground">
                         {employees.length === 0
