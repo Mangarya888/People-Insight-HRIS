@@ -27,7 +27,6 @@ import {
 export interface NavItem {
   label: string;
   labelSuffix?: string;
-  srAlias?: string;
   keywords?: string;
   to: string;
   icon: React.ComponentType<{ className?: string }>;
@@ -186,7 +185,6 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
   },
   {
     label: 'Monitoring Persetujuan',
-    srAlias: 'Monitoring Approval',
     keywords: 'monitoring antrean persetujuan approval sla eskalasi',
     to: '/admin/approval-monitoring',
     icon: ClipboardCheck,
@@ -201,7 +199,6 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
   },
   {
     label: 'Hak Akses',
-    srAlias: 'Kontrol akses',
     keywords: 'hak akses rbac role peran izin delegasi permission',
     to: '/admin/access-control',
     icon: ShieldCheck,

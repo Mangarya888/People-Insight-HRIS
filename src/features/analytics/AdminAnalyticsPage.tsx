@@ -1180,7 +1180,7 @@ export function AdminAnalyticsPage() {
               <MetricCard
                 label={`Total potongan (${payAna.currency})`}
                 value={formatCurrency(payAna.total_deductions, payAna.currency)}
-                helper="Potongan simulasi manual"
+                helper="Statutory, komponen kustom & manual"
               />
               <MetricCard
                 label={`Net payroll final (${payAna.currency})`}

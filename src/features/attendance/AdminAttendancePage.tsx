@@ -1,12 +1,13 @@
 import * as React from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Clock, X } from 'lucide-react';
+import { Clock } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { PageHeader } from '@/components/common/PageHeader';
 import { RealtimeLiveBadge } from '@/components/common/RealtimeLiveBadge';
 import { StatusChip } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Modal } from '@/components/ui/modal';
 import {
   createAttendancePhotoSignedUrl,
   listAdminAttendances,
@@ -376,78 +377,64 @@ export function AdminAttendancePage() {
         )}
 
         {/* Evidence Drawer */}
-        {selected ? (
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Bukti absensi privat"
-            className="fixed inset-0 z-50 flex justify-end bg-black/40"
-          >
-            <div className="h-full w-full max-w-lg overflow-y-auto bg-card p-6 shadow-lg space-y-4">
-              <div className="flex items-start justify-between border-b border-border pb-4">
-                <div>
-                  <h2 className="text-lg font-semibold text-foreground">
-                    {selected.employee?.full_name ?? 'Karyawan'}
-                  </h2>
-                  <p className="text-xs text-muted-foreground">
-                    {formatDateID(selected.work_date)} · Jadwal {selected.scheduled_start.slice(0, 5)}–
-                    {selected.scheduled_end.slice(0, 5)} ({activeTimezone})
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setSelected(null)}
-                  className="rounded-lg p-2 text-muted-foreground hover:bg-secondary"
-                  aria-label="Tutup bukti absensi"
-                >
-                  <X className="h-4 w-4" />
-                </button>
+        <Modal
+          open={Boolean(selected)}
+          onClose={() => setSelected(null)}
+          variant="drawer"
+          size="lg"
+          title={selected?.employee?.full_name ?? 'Karyawan'}
+          subtitle={
+            selected
+              ? `${formatDateID(selected.work_date)} · Jadwal ${selected.scheduled_start.slice(0, 5)}–${selected.scheduled_end.slice(0, 5)} (${activeTimezone})`
+              : undefined
+          }
+          ariaLabel="Bukti absensi privat"
+          closeButtonLabel="Tutup bukti absensi"
+        >
+          {selected ? (
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <p className="text-xs font-semibold text-foreground">
+                  Foto Masuk ({formatTimeInTimezone(selected.check_in_at, activeTimezone)})
+                </p>
+                <p className="text-xs text-muted-foreground tabular-nums">
+                  Jarak: {Math.round(selected.in_distance_m)} m · Akurasi:{' '}
+                  {Math.round(selected.in_accuracy_m)} m
+                </p>
+                {inPhotoUrl ? (
+                  <img
+                    src={inPhotoUrl}
+                    alt="Foto check-in"
+                    className="max-h-60 w-full rounded-lg border border-border object-contain bg-secondary"
+                  />
+                ) : (
+                  <p className="text-xs text-muted-foreground">Memuat tautan privat…</p>
+                )}
               </div>
 
-              <div className="space-y-4">
-                <div className="space-y-2">
+              {selected.check_out_at ? (
+                <div className="space-y-2 border-t border-border pt-4">
                   <p className="text-xs font-semibold text-foreground">
-                    Foto Masuk ({formatTimeInTimezone(selected.check_in_at, activeTimezone)})
+                    Foto Pulang ({formatTimeInTimezone(selected.check_out_at, activeTimezone)})
                   </p>
                   <p className="text-xs text-muted-foreground tabular-nums">
-                    Jarak: {Math.round(selected.in_distance_m)} m · Akurasi:{' '}
-                    {Math.round(selected.in_accuracy_m)} m
+                    Jarak: {selected.out_distance_m !== null ? `${Math.round(selected.out_distance_m)} m` : '—'} · Akurasi:{' '}
+                    {selected.out_accuracy_m !== null ? `${Math.round(selected.out_accuracy_m)} m` : '—'}
                   </p>
-                  {inPhotoUrl ? (
+                  {outPhotoUrl ? (
                     <img
-                      src={inPhotoUrl}
-                      alt="Foto check-in"
+                      src={outPhotoUrl}
+                      alt="Foto check-out"
                       className="max-h-60 w-full rounded-lg border border-border object-contain bg-secondary"
                     />
                   ) : (
                     <p className="text-xs text-muted-foreground">Memuat tautan privat…</p>
                   )}
                 </div>
-
-                {selected.check_out_at ? (
-                  <div className="space-y-2 border-t border-border pt-4">
-                    <p className="text-xs font-semibold text-foreground">
-                      Foto Pulang ({formatTimeInTimezone(selected.check_out_at, activeTimezone)})
-                    </p>
-                    <p className="text-xs text-muted-foreground tabular-nums">
-                      Jarak: {selected.out_distance_m !== null ? `${Math.round(selected.out_distance_m)} m` : '—'} · Akurasi:{' '}
-                      {selected.out_accuracy_m !== null ? `${Math.round(selected.out_accuracy_m)} m` : '—'}
-                    </p>
-                    {outPhotoUrl ? (
-                      <img
-                        src={outPhotoUrl}
-                        alt="Foto check-out"
-                        className="max-h-60 w-full rounded-lg border border-border object-contain bg-secondary"
-                      />
-                    ) : (
-                      <p className="text-xs text-muted-foreground">Memuat tautan privat…</p>
-                    )}
-                  </div>
-                ) : null}
-              </div>
+              ) : null}
             </div>
-          </div>
-        ) : null}
+          ) : null}
+        </Modal>
       </div>
     </AppShell>
   );

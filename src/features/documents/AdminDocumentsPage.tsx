@@ -6,6 +6,7 @@ import { AdminPaginationFooter } from '@/components/common/AdminPaginationFooter
 import { PageHeader } from '@/components/common/PageHeader';
 import { StatusChip, type StatusTone } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
+import { Modal } from '@/components/ui/modal';
 import {
   createDocumentSignedUrl,
   listAllDocuments,
@@ -330,34 +331,30 @@ export function AdminDocumentsPage() {
         )}
 
         {/* Review Drawer */}
-        {selectedDoc ? (
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Tinjau dokumen karyawan"
-            className="fixed inset-0 z-50 flex justify-end bg-black/40"
-          >
-            <div className="h-full w-full max-w-lg overflow-y-auto bg-card p-6 shadow-lg space-y-4">
-              <div className="flex items-start justify-between border-b border-border pb-4">
-                <div>
-                  <h2 className="text-lg font-semibold text-foreground">
-                    {DOC_TYPE_LABEL[selectedDoc.document_type]} · v{selectedDoc.version}
-                  </h2>
-                  <p className="text-xs text-muted-foreground">
-                    {selectedDoc.employee?.full_name ?? '—'} ·{' '}
-                    {Math.round(selectedDoc.size_bytes / 1024)} KB · SAMPLE
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={closeDrawer}
-                  className="rounded-lg p-2 text-muted-foreground hover:bg-secondary"
-                  aria-label="Tutup panel dokumen"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-
+        <Modal
+          open={Boolean(selectedDoc)}
+          onClose={() => {
+            if (!submitting) closeDrawer();
+          }}
+          variant="drawer"
+          size="lg"
+          title={
+            selectedDoc ? `${DOC_TYPE_LABEL[selectedDoc.document_type]} · v${selectedDoc.version}` : ''
+          }
+          subtitle={
+            selectedDoc
+              ? `${selectedDoc.employee?.full_name ?? '—'} · ${Math.round(selectedDoc.size_bytes / 1024)} KB · SAMPLE`
+              : undefined
+          }
+          ariaLabel="Tinjau dokumen karyawan"
+          closeButtonLabel="Tutup panel dokumen"
+          closeOnBackdrop={!submitting}
+          closeOnEscape={!submitting}
+          closeDisabled={submitting}
+          bodyClassName="space-y-4"
+        >
+          {selectedDoc ? (
+            <>
               {previewError ? (
                 <div className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] p-3 text-xs text-[var(--danger-text)]">
                   {previewError}
@@ -442,9 +439,9 @@ export function AdminDocumentsPage() {
                   {selectedDoc.review_note ? <p>Catatan: {selectedDoc.review_note}</p> : null}
                 </div>
               )}
-            </div>
-          </div>
-        ) : null}
+            </>
+          ) : null}
+        </Modal>
       </div>
     </AppShell>
   );

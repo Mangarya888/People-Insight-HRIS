@@ -128,6 +128,9 @@ export async function callOptional<T>(invoke: () => Promise<T>, fallback: T): Pr
   }
 }
 
+export const SALARY_INTEGER_VALIDATION_MSG =
+  'Nominal gaji harus berupa bilangan bulat positif tanpa desimal.';
+
 export function formatThousandInput(raw: string | number): string {
   const str = typeof raw === 'number' ? String(Math.trunc(raw)) : raw;
   const digits = str.replace(/\D/g, '');
@@ -136,18 +139,63 @@ export function formatThousandInput(raw: string | number): string {
   return normalized.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 }
 
+/**
+ * Validates and formats integer salary inputs without silently stripping decimal points
+ * (e.g. 8000000.55 -> 800.000.055) or flipping negative signs (e.g. -5000000 -> 5.000.000).
+ */
+export function sanitizeSalaryAmountInput(
+  raw: string,
+  prevFormatted = '',
+): { display: string; error: string | null } {
+  const trimmed = raw.trim();
+  if (trimmed === '') {
+    return { display: '', error: null };
+  }
+
+  // Reject negative sign, comma decimals, or letters/symbols other than digits & dots
+  if (trimmed.includes('-') || trimmed.includes(',') || /[^\d.]/.test(trimmed)) {
+    return { display: raw, error: SALARY_INTEGER_VALIDATION_MSG };
+  }
+
+  if (trimmed.includes('.')) {
+    const isExactThousandGroups = /^\d{1,3}(\.\d{3})+$/.test(trimmed);
+    const prevHadDot = prevFormatted.includes('.');
+    // Allow natural deletion/typing within an already thousand-formatted string (e.g. "8.000.000" -> "8.000.00" or "8.000.0000")
+    const isNaturalFormattedEdit =
+      prevHadDot &&
+      /^\d{1,4}(\.\d{2,4})+$/.test(trimmed) &&
+      Math.abs(trimmed.length - prevFormatted.length) <= 1;
+
+    if (!isExactThousandGroups && !isNaturalFormattedEdit) {
+      return { display: raw, error: SALARY_INTEGER_VALIDATION_MSG };
+    }
+  }
+
+  return { display: formatThousandInput(trimmed), error: null };
+}
+
 export function parseNonNegativeInt(
   raw: string,
   label: string,
 ): { value: number; error: string | null } {
-  const trimmed = raw.trim().replace(/\./g, '');
+  const trimmed = raw.trim();
   if (trimmed === '') return { value: 0, error: null };
-  if (!/^-?\d+$/.test(trimmed)) {
-    return { value: 0, error: `${label} harus berupa bilangan bulat tanpa desimal.` };
+
+  if (trimmed.includes('-') || trimmed.includes(',')) {
+    return { value: 0, error: `${label} harus berupa bilangan bulat positif tanpa desimal.` };
   }
-  const num = Number(trimmed);
+
+  if (trimmed.includes('.') && !/^\d{1,3}(\.\d{3})+$/.test(trimmed)) {
+    return { value: 0, error: `${label} harus berupa bilangan bulat positif tanpa desimal.` };
+  }
+
+  const normalized = trimmed.replace(/\./g, '');
+  if (!/^\d+$/.test(normalized)) {
+    return { value: 0, error: `${label} harus berupa bilangan bulat positif tanpa desimal.` };
+  }
+  const num = Number(normalized);
   if (!Number.isFinite(num) || !Number.isInteger(num)) {
-    return { value: 0, error: `${label} harus berupa bilangan bulat tanpa desimal.` };
+    return { value: 0, error: `${label} harus berupa bilangan bulat positif tanpa desimal.` };
   }
   if (num < 0 || num > MAX_COMPONENT_AMOUNT) {
     return { value: 0, error: `${label} harus bernilai 0 s.d. 1.000.000.000.` };

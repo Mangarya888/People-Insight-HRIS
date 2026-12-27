@@ -11,6 +11,7 @@ import {
 } from '@/features/analytics/analyticsService';
 import {
   buildReportCatalog,
+  normalizeReportRows,
   type ReportCategory,
   type ReportDefinition,
 } from '@/features/data-management/components/reportCatalog';
@@ -174,11 +175,14 @@ export function ReportsExportTab({
                 companyId: activeCompanyId,
                 todayIso,
               })
-            : await getHrReport(
+            : normalizeReportRows(
                 def.type,
-                repStart || null,
-                repEnd || null,
-                repDeptId || null,
+                await getHrReport(
+                  def.type,
+                  repStart || null,
+                  repEnd || null,
+                  repDeptId || null,
+                ),
               );
       if (rows.length === 0) {
         onError(`Tidak ada data untuk "${def.title}" pada rentang/filter yang dipilih.`);

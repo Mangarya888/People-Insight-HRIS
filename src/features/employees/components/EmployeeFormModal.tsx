@@ -64,6 +64,7 @@ export function EmployeeFormModal({
 
   const [formError, setFormError] = React.useState<string | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
+  const submittingRef = React.useRef(false);
 
   const prevOpenRef = React.useRef(false);
   const prevEditingIdRef = React.useRef<string | null>(null);
@@ -145,6 +146,7 @@ export function EmployeeFormModal({
 
   const handleSaveEmployee = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submittingRef.current) return;
     setFormError(null);
 
     const shouldProvision = !editingEmployee && createAccountNow;
@@ -176,6 +178,7 @@ export function EmployeeFormModal({
       }
     }
 
+    submittingRef.current = true;
     setSubmitting(true);
     try {
       const savedEmployee = await upsertEmployee({
@@ -233,6 +236,7 @@ export function EmployeeFormModal({
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Gagal menyimpan karyawan.');
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   };

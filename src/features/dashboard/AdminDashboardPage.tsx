@@ -234,7 +234,7 @@ export function AdminDashboardPage() {
             value={String(todayAttendances.length)}
             helper="Check-in tercatat hari ini"
             sparklineData={weeklyAttendanceSparkline}
-            to={`/admin/attendance?date=${todayLocal}&status=present`}
+            to={`/admin/attendance?date=${todayLocal}`}
             loading={loading}
           />
           <MetricCard

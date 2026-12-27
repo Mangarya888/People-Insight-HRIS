@@ -281,7 +281,7 @@ export function AdminPayrollPage() {
       <MetricCard
         label="Total potongan"
         value={formatCurrency(totalDeductions, activeCurrency)}
-        helper="Potongan simulasi manual"
+        helper="Statutory, komponen kustom & manual"
       />
       <MetricCard
         label="Total net"
@@ -390,6 +390,7 @@ export function AdminPayrollPage() {
             components={components}
             taxProfiles={taxProfiles}
             activeCurrency={activeCurrency}
+            activeTimezone={activeTimezone}
             onSaved={async () => {
               await loadAll();
             }}

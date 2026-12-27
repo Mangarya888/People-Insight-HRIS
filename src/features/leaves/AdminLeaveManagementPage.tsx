@@ -39,10 +39,10 @@ const TAB_LABELS: Array<{ id: LeaveAdminTab; label: string }> = [
   { id: 'leave_types', label: 'Jenis Cuti' },
   { id: 'policies', label: 'Kebijakan Cuti' },
   { id: 'assignments', label: 'Penugasan Karyawan' },
-  { id: 'accrual', label: 'Accrual' },
-  { id: 'carry_forward', label: 'Carry-Forward & Expiry' },
-  { id: 'adjustments', label: 'Penyesuaian & Reversal' },
-  { id: 'legacy', label: 'Resolusi Legacy' },
+  { id: 'accrual', label: 'Alokasi & Akrual' },
+  { id: 'carry_forward', label: 'Sisa Cuti & Kedaluwarsa' },
+  { id: 'adjustments', label: 'Penyesuaian & Pembatalan' },
+  { id: 'legacy', label: 'Resolusi Data Lama' },
 ];
 
 export function AdminLeaveManagementPage() {

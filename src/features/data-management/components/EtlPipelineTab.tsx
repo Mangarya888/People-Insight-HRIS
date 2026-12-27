@@ -1,9 +1,10 @@
 import * as React from 'react';
-import { AlertTriangle, Play, RotateCcw, X } from 'lucide-react';
+import { AlertTriangle, Play, RotateCcw } from 'lucide-react';
 import { MetricCard } from '@/components/common/MetricCard';
 import { StatusChip } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Modal } from '@/components/ui/modal';
 import {
   type EtlRun,
   refreshAttendanceFactsV2,
@@ -289,67 +290,53 @@ export function EtlPipelineTab({
         </div>
       </div>
 
-      {showFullRefreshConfirm ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Konfirmasi Full Refresh ETL"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-        >
-          <div className="w-full max-w-md rounded-xl border border-border bg-card p-6 shadow-lg space-y-4">
-            <div className="flex items-start gap-3">
-              <AlertTriangle
-                className="h-5 w-5 text-[var(--warning-text)] shrink-0 mt-0.5"
-                aria-hidden="true"
-              />
-              <div>
-                <h2 className="text-base font-semibold text-foreground">
-                  Konfirmasi Full Refresh ETL
-                </h2>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Operasi ini akan membangun ulang seluruh fakta absensi harian pada rentang{' '}
-                  <strong>{etlStart}</strong> s.d. <strong>{etlEnd}</strong> untuk perusahaan aktif
-                  secara atomik dan idempoten. Lanjutkan?
-                </p>
-              </div>
-            </div>
-            <div className="flex justify-end gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setShowFullRefreshConfirm(false)}
-              >
-                Batal
-              </Button>
-              <Button type="button" onClick={() => void executeEtl('full')}>
-                Ya, Jalankan Full Refresh
-              </Button>
-            </div>
-          </div>
+      <Modal
+        open={showFullRefreshConfirm}
+        onClose={() => setShowFullRefreshConfirm(false)}
+        title={
+          <span className="inline-flex items-center gap-2">
+            <AlertTriangle
+              className="h-4 w-4 text-[var(--warning-text)] shrink-0"
+              aria-hidden="true"
+            />
+            <span>Konfirmasi Full Refresh ETL</span>
+          </span>
+        }
+        ariaLabel="Konfirmasi Full Refresh ETL"
+        size="md"
+        closeButtonLabel="Tutup konfirmasi Full Refresh ETL"
+        bodyClassName="space-y-4"
+      >
+        <p className="text-xs text-muted-foreground">
+          Operasi ini akan membangun ulang seluruh fakta absensi harian pada rentang{' '}
+          <strong>{etlStart}</strong> s.d. <strong>{etlEnd}</strong> untuk perusahaan aktif secara
+          atomik dan idempoten. Lanjutkan?
+        </p>
+        <div className="flex justify-end gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setShowFullRefreshConfirm(false)}
+          >
+            Batal
+          </Button>
+          <Button type="button" onClick={() => void executeEtl('full')}>
+            Ya, Jalankan Full Refresh
+          </Button>
         </div>
-      ) : null}
+      </Modal>
 
-      {selectedFailedRun ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Detail kegagalan job ETL"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-        >
-          <div className="w-full max-w-lg rounded-xl border border-border bg-card p-6 shadow-lg space-y-4">
-            <div className="flex items-center justify-between border-b border-border pb-2">
-              <h2 className="text-base font-semibold text-foreground">
-                Detail Kegagalan ETL ({selectedFailedRun.run_type})
-              </h2>
-              <button
-                type="button"
-                onClick={() => setSelectedFailedRun(null)}
-                className="rounded-lg p-1 text-muted-foreground hover:bg-secondary"
-                aria-label="Tutup detail error"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
+      <Modal
+        open={Boolean(selectedFailedRun)}
+        onClose={() => setSelectedFailedRun(null)}
+        title={selectedFailedRun ? `Detail Kegagalan ETL (${selectedFailedRun.run_type})` : ''}
+        ariaLabel="Detail kegagalan job ETL"
+        size="lg"
+        closeButtonLabel="Tutup detail error"
+        bodyClassName="space-y-4"
+      >
+        {selectedFailedRun ? (
+          <>
             <div className="space-y-2 text-xs">
               <p>
                 <span className="text-muted-foreground">Waktu:</span>{' '}
@@ -391,9 +378,9 @@ export function EtlPipelineTab({
                 </Button>
               ) : null}
             </div>
-          </div>
-        </div>
-      ) : null}
+          </>
+        ) : null}
+      </Modal>
     </div>
   );
 }

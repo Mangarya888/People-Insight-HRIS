@@ -121,6 +121,28 @@ const KNOWN_FRIENDLY_VALUES = new Set(Object.values(FRIENDLY_ERROR_MESSAGES));
 const TECHNICAL_LEAK_PATTERN =
   /\b(PGRST\d+|SQLSTATE|syntax error|violates (foreign key|unique|check) constraint|relation ".+" does not exist|null value in column|stack trace)\b/i;
 
+const RAW_DB_ENUM_LABELS: ReadonlyArray<[RegExp, string]> = [
+  [/\bmissing_checkin\b/g, 'Lupa Check-in'],
+  [/\bmissing_checkout\b/g, 'Lupa Check-out'],
+  [/\bwrong_checkin\b/g, 'Ubah Jam Masuk'],
+  [/\bwrong_checkout\b/g, 'Ubah Jam Pulang'],
+  [/\bboth_times\b/g, 'Koreksi Jam Masuk & Pulang'],
+  [/\bupfront_annual\b/g, 'Kuota Penuh Awal Tahun'],
+  [/\bmonthly_pro_rata\b/g, 'Akrual Prorata Bulanan'],
+  [/\bmonthly_accrual\b/g, 'Akrual Bulanan'],
+  [/\bhalf_up_2dp\b/g, 'Pembulatan Standar (2 Desimal)'],
+  [/\bhalf_day_floor\b/g, 'Pembulatan Bawah Setengah Hari'],
+  [/\bhalf_day_nearest\b/g, 'Pembulatan Terdekat Setengah Hari'],
+];
+
+export function sanitizeEnumTokensInMessage(message: string): string {
+  let out = message;
+  for (const [pattern, replacement] of RAW_DB_ENUM_LABELS) {
+    out = out.replace(pattern, replacement);
+  }
+  return out;
+}
+
 function extractRawErrorText(error: unknown): string {
   if (error instanceof Error) return error.message;
   if (typeof error === 'object' && error !== null && 'message' in error) {
@@ -161,9 +183,17 @@ export function mapFriendlyError(
   if (raw.includes('VALIDATION_FAILED:')) {
     const detail = raw.split('VALIDATION_FAILED:')[1]?.trim();
     if (detail && !TECHNICAL_LEAK_PATTERN.test(detail)) {
-      return detail;
+      return sanitizeEnumTokensInMessage(detail);
     }
     return FRIENDLY_ERROR_MESSAGES.VALIDATION_FAILED;
+  }
+
+  if (raw.includes('MISSING_SALARY:')) {
+    const detail = raw.split('MISSING_SALARY:')[1]?.trim();
+    if (detail && !TECHNICAL_LEAK_PATTERN.test(detail)) {
+      return `Komponen gaji belum lengkap untuk karyawan yang aktif pada periode tersebut: ${detail}. Lengkapi di tab Komponen Gaji terlebih dahulu.`;
+    }
+    return FRIENDLY_ERROR_MESSAGES.MISSING_SALARY;
   }
 
   // Match longer/more specific codes first (e.g. CROSS_COMPANY_FORBIDDEN & SELF_APPROVAL_FORBIDDEN before FORBIDDEN)
@@ -187,7 +217,7 @@ export function mapFriendlyError(
       raw,
     )
   ) {
-    return raw;
+    return sanitizeEnumTokensInMessage(raw);
   }
 
   return fallback;

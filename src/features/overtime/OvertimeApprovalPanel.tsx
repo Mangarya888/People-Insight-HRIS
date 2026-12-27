@@ -1,10 +1,11 @@
 import * as React from 'react';
-import { History, Hourglass, Search, X } from 'lucide-react';
+import { History, Hourglass, Search } from 'lucide-react';
 import { BulkApprovalBar } from '@/components/common/BulkApprovalBar';
 import { EmptyState } from '@/components/common/EmptyState';
 import { StatusChip } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Modal } from '@/components/ui/modal';
 import { processApprovalAction } from '@/features/approvals/approvalEngineService';
 import { useActiveTimezone } from '@/features/auth/useActiveTimezone';
 import { getLeaveDisplayStatus } from '@/features/leaves/leaveService';
@@ -287,6 +288,7 @@ export function OvertimeApprovalPanel({
           itemLabel="pengajuan lembur"
           onClearSelection={() => setSelectedIds(new Set())}
           onConfirmBulk={async ({ decision, note: bulkNote, onProgress }) => {
+            setToastMsg(null);
             const targetRows = pendingHr.filter((item) => selectedIds.has(item.id));
             const batchNonce =
               typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
@@ -322,13 +324,8 @@ export function OvertimeApprovalPanel({
               4,
             );
           }}
-          onDone={async (res, decision) => {
+          onDone={async (res) => {
             if (res.succeeded > 0) {
-              setToastMsg(
-                decision === 'approved'
-                  ? `${res.succeeded} dari ${res.total} pengajuan lembur berhasil disetujui.`
-                  : `${res.succeeded} dari ${res.total} pengajuan lembur berhasil ditolak.`,
-              );
               await onRefresh();
             }
           }}
@@ -435,35 +432,28 @@ export function OvertimeApprovalPanel({
         </table>
       </div>
 
-      {selected ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Detail persetujuan lembur"
-          className="fixed inset-0 z-50 flex justify-end bg-black/40"
-        >
-          <div className="h-full w-full max-w-md overflow-y-auto bg-card p-6 shadow-lg space-y-4">
-            <div className="flex items-start justify-between border-b border-border pb-3">
-              <div>
-                <h3 className="text-base font-semibold text-foreground">
-                  {selected.employee?.full_name ?? 'Karyawan'}
-                </h3>
-                <p className="text-xs text-muted-foreground">
-                  {formatDateID(selected.work_date)} ·{' '}
-                  {formatTimeInTimezone(selected.requested_start_at, activeTimezone)} –{' '}
-                  {formatTimeInTimezone(selected.requested_end_at, activeTimezone)}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelected(null)}
-                className="rounded-lg p-1.5 text-muted-foreground hover:bg-secondary"
-                aria-label="Tutup detail lembur"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
+      <Modal
+        open={Boolean(selected)}
+        onClose={() => {
+          if (!submitting) setSelected(null);
+        }}
+        variant="drawer"
+        size="md"
+        title={selected?.employee?.full_name ?? 'Karyawan'}
+        subtitle={
+          selected
+            ? `${formatDateID(selected.work_date)} · ${formatTimeInTimezone(selected.requested_start_at, activeTimezone)} – ${formatTimeInTimezone(selected.requested_end_at, activeTimezone)}`
+            : undefined
+        }
+        ariaLabel="Detail persetujuan lembur"
+        closeButtonLabel="Tutup detail lembur"
+        closeOnBackdrop={!submitting}
+        closeOnEscape={!submitting}
+        closeDisabled={submitting}
+        bodyClassName="space-y-4"
+      >
+        {selected ? (
+          <>
             <div className="rounded-lg border border-border bg-secondary/30 p-3 text-xs space-y-1">
               <p className="text-muted-foreground">Alasan:</p>
               <p className="text-foreground">{selected.reason}</p>
@@ -565,9 +555,9 @@ export function OvertimeApprovalPanel({
                 </div>
               </div>
             ) : null}
-          </div>
-        </div>
-      ) : null}
+          </>
+        ) : null}
+      </Modal>
     </div>
   );
 }

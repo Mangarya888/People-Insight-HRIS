@@ -1,8 +1,9 @@
 import * as React from 'react';
-import { Plus, Search, X } from 'lucide-react';
+import { Plus, Search } from 'lucide-react';
 import { StatusChip } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Modal } from '@/components/ui/modal';
 import { assignEmployeeLeavePolicy } from '@/features/leaves/employeeLeavePolicyService';
 import { employeePolicyAssignmentSchema } from '@/features/leaves/leavePolicySchemas';
 import { formatDateID } from '@/lib/format';
@@ -214,29 +215,21 @@ export function EmployeeAssignmentsPanel({
         </table>
       </div>
 
-      {modalOpen ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Tugaskan kebijakan cuti karyawan"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-        >
-          <div className="w-full max-w-lg rounded-xl border border-border bg-card p-6 shadow-lg space-y-4">
-            <div className="flex items-center justify-between border-b border-border pb-3">
-              <h2 className="text-base font-semibold text-foreground">
-                Tugaskan Kebijakan Cuti Karyawan
-              </h2>
-              <button
-                type="button"
-                onClick={() => setModalOpen(false)}
-                className="rounded-lg p-1.5 text-muted-foreground hover:bg-secondary"
-                aria-label="Tutup modal penugasan"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            {formError ? (
+      <Modal
+        open={modalOpen}
+        onClose={() => {
+          if (!submitting) setModalOpen(false);
+        }}
+        title="Tugaskan Kebijakan Cuti Karyawan"
+        ariaLabel="Tugaskan kebijakan cuti karyawan"
+        size="lg"
+        closeButtonLabel="Tutup modal penugasan"
+        closeOnBackdrop={!submitting}
+        closeOnEscape={!submitting}
+        closeDisabled={submitting}
+        bodyClassName="space-y-4"
+      >
+        {formError ? (
               <div
                 role="alert"
                 className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3 py-2 text-xs text-[var(--danger-text)]"
@@ -323,9 +316,7 @@ export function EmployeeAssignmentsPanel({
                 </Button>
               </div>
             </form>
-          </div>
-        </div>
-      ) : null}
+      </Modal>
     </div>
   );
 }

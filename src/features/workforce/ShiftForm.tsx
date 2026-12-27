@@ -1,8 +1,8 @@
 import * as React from 'react';
-import { X } from 'lucide-react';
 import { TimePicker24h } from '@/components/common/TimePicker24h';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Modal } from '@/components/ui/modal';
 import { useAuth } from '@/features/auth/useAuth';
 import { shiftSchema } from '@/features/workforce/workforceSchemas';
 import { upsertShift } from '@/features/workforce/workforceService';
@@ -76,28 +76,21 @@ export function ShiftForm({ initialShift, onClose, onSaved }: ShiftFormProps) {
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={initialShift ? 'Ubah shift' : 'Tambah shift baru'}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+    <Modal
+      open={true}
+      onClose={() => {
+        if (!submitting) onClose();
+      }}
+      title={initialShift ? `Ubah Shift (${initialShift.code})` : 'Tambah Shift Baru'}
+      ariaLabel={initialShift ? 'Ubah shift' : 'Tambah shift baru'}
+      size="lg"
+      closeButtonLabel="Tutup form shift"
+      closeOnBackdrop={!submitting}
+      closeOnEscape={!submitting}
+      closeDisabled={submitting}
+      bodyClassName="space-y-4"
     >
-      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl border border-border bg-card p-6 shadow-lg space-y-4">
-        <div className="flex items-center justify-between border-b border-border pb-3">
-          <h2 className="text-base font-semibold text-foreground">
-            {initialShift ? `Ubah Shift (${initialShift.code})` : 'Tambah Shift Baru'}
-          </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg p-1.5 text-muted-foreground hover:bg-secondary"
-            aria-label="Tutup form shift"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
-        {errorMsg ? (
+      {errorMsg ? (
           <div
             role="alert"
             className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3 py-2 text-xs text-[var(--danger-text)]"
@@ -234,7 +227,6 @@ export function ShiftForm({ initialShift, onClose, onSaved }: ShiftFormProps) {
             </Button>
           </div>
         </form>
-      </div>
-    </div>
+    </Modal>
   );
 }

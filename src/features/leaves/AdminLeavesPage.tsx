@@ -9,6 +9,7 @@ import { RealtimeLiveBadge } from '@/components/common/RealtimeLiveBadge';
 import { StatusChip } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Modal } from '@/components/ui/modal';
 import { processApprovalAction } from '@/features/approvals/approvalEngineService';
 import { useAuth } from '@/features/auth/useAuth';
 import { ApprovalTimeline } from '@/features/leaves/ApprovalTimeline';
@@ -543,6 +544,7 @@ export function AdminLeavesPage() {
             itemLabel="pengajuan izin & cuti"
             onClearSelection={() => setSelectedIds(new Set())}
             onConfirmBulk={async ({ decision, note, onProgress }) => {
+              setToastMsg(null);
               const targetRows = pendingHrList.filter((item) => selectedIds.has(item.id));
               const batchNonce =
                 typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
@@ -578,13 +580,8 @@ export function AdminLeavesPage() {
                 4,
               );
             }}
-            onDone={async (res, decision) => {
+            onDone={async (res) => {
               if (res.succeeded > 0) {
-                setToastMsg(
-                  decision === 'approved'
-                    ? `${res.succeeded} dari ${res.total} pengajuan izin berhasil disetujui.`
-                    : `${res.succeeded} dari ${res.total} pengajuan izin berhasil ditolak.`,
-                );
                 await loadLeaves(true);
               }
             }}
@@ -723,34 +720,28 @@ export function AdminLeavesPage() {
         )}
 
         {/* Leave Review Drawer */}
-        {selected ? (
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Detail pengajuan izin"
-            className="fixed inset-0 z-50 flex justify-end bg-black/40"
-          >
-            <div className="h-full w-full max-w-md overflow-y-auto bg-card p-6 shadow-lg space-y-4">
-              <div className="flex items-start justify-between border-b border-border pb-4">
-                <div>
-                  <h2 className="text-lg font-semibold text-foreground">
-                    {selected.employee?.full_name ?? 'Karyawan'}
-                  </h2>
-                  <p className="text-xs text-muted-foreground">
-                    {LEAVE_TYPE_LABEL[selected.leave_type]} · {formatDateID(selected.start_date)} –{' '}
-                    {formatDateID(selected.end_date)}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setSelected(null)}
-                  className="rounded-lg p-2 text-muted-foreground hover:bg-secondary"
-                  aria-label="Tutup detail izin"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-
+        <Modal
+          open={Boolean(selected)}
+          onClose={() => {
+            if (!submitting) setSelected(null);
+          }}
+          variant="drawer"
+          size="md"
+          title={selected?.employee?.full_name ?? 'Karyawan'}
+          subtitle={
+            selected
+              ? `${LEAVE_TYPE_LABEL[selected.leave_type]} · ${formatDateID(selected.start_date)} – ${formatDateID(selected.end_date)}`
+              : undefined
+          }
+          ariaLabel="Detail pengajuan izin"
+          closeButtonLabel="Tutup detail izin"
+          closeOnBackdrop={!submitting}
+          closeOnEscape={!submitting}
+          closeDisabled={submitting}
+          bodyClassName="space-y-4"
+        >
+          {selected ? (
+            <>
               <div className="flex items-center justify-between text-xs">
                 <span className="text-muted-foreground">Tahap saat ini:</span>
                 <StatusChip
@@ -959,9 +950,9 @@ export function AdminLeavesPage() {
                   {selected.review_note ? <p>Catatan HR: {selected.review_note}</p> : null}
                 </div>
               )}
-            </div>
-          </div>
-        ) : null}
+            </>
+          ) : null}
+        </Modal>
       </div>
     </AppShell>
   );

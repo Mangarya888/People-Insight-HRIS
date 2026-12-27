@@ -522,7 +522,7 @@ function AppShellInner({ role, pageTitle, children, isPersistent = false }: AppS
         label: getFullNavItemLabel(item),
         to: item.to,
         group: item.group ?? 'Menu',
-        keywords: [item.srAlias, item.keywords].filter(Boolean).join(' '),
+        keywords: item.keywords ?? '',
         icon: item.icon,
       }));
       if (effectiveRole === 'employee') {
@@ -548,7 +548,7 @@ function AppShellInner({ role, pageTitle, children, isPersistent = false }: AppS
       label: getFullNavItemLabel(item),
       to: item.to,
       group: item.group ?? 'Layanan Mandiri',
-      keywords: [item.srAlias, item.keywords].filter(Boolean).join(' '),
+      keywords: item.keywords ?? '',
       icon: item.icon,
     }));
     if (hasOperationalNav) {
@@ -557,7 +557,7 @@ function AppShellInner({ role, pageTitle, children, isPersistent = false }: AppS
           label: getFullNavItemLabel(item),
           to: item.to,
           group: 'Modul Operasional',
-          keywords: [item.srAlias, item.keywords].filter(Boolean).join(' '),
+          keywords: item.keywords ?? '',
           icon: item.icon,
         });
       }
@@ -604,7 +604,6 @@ function AppShellInner({ role, pageTitle, children, isPersistent = false }: AppS
               <span className="truncate">
                 <span>{item.label}</span>
                 {item.labelSuffix ? <span>{item.labelSuffix}</span> : null}
-                {item.srAlias ? <span className="sr-only">{item.srAlias}</span> : null}
               </span>
             )}
           </span>

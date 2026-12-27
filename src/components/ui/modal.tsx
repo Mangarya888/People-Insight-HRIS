@@ -13,11 +13,12 @@ const FOCUSABLE_SELECTOR = [
   '[tabindex]:not([tabindex="-1"])',
 ].join(', ');
 
-const SIZE_CLASS: Record<'sm' | 'md' | 'lg' | 'xl' | '3xl', string> = {
+const SIZE_CLASS: Record<'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl', string> = {
   sm: 'max-w-sm',
   md: 'max-w-md',
   lg: 'max-w-lg',
   xl: 'max-w-xl',
+  '2xl': 'max-w-2xl',
   '3xl': 'max-w-3xl',
 };
 
@@ -26,11 +27,15 @@ export interface ModalProps {
   onClose: () => void;
   title: React.ReactNode;
   subtitle?: React.ReactNode;
+  ariaLabel?: string;
   variant?: 'dialog' | 'drawer';
-  size?: 'sm' | 'md' | 'lg' | 'xl' | '3xl';
+  size?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl';
   headerActions?: React.ReactNode;
   showCloseButton?: boolean;
   closeButtonLabel?: string;
+  closeOnBackdrop?: boolean;
+  closeOnEscape?: boolean;
+  closeDisabled?: boolean;
   panelClassName?: string;
   headerClassName?: string;
   bodyClassName?: string;
@@ -42,11 +47,15 @@ export function Modal({
   onClose,
   title,
   subtitle,
+  ariaLabel,
   variant = 'dialog',
   size = 'md',
   headerActions,
   showCloseButton = true,
   closeButtonLabel = 'Tutup dialog',
+  closeOnBackdrop = true,
+  closeOnEscape = true,
+  closeDisabled = false,
   panelClassName,
   headerClassName,
   bodyClassName,
@@ -56,10 +65,15 @@ export function Modal({
   const panelRef = React.useRef<HTMLDivElement | null>(null);
   const previousFocusRef = React.useRef<HTMLElement | null>(null);
   const onCloseRef = React.useRef(onClose);
+  const closeOnEscapeRef = React.useRef(closeOnEscape);
 
   React.useEffect(() => {
     onCloseRef.current = onClose;
   }, [onClose]);
+
+  React.useEffect(() => {
+    closeOnEscapeRef.current = closeOnEscape;
+  }, [closeOnEscape]);
 
   React.useEffect(() => {
     if (!open) return;
@@ -81,6 +95,7 @@ export function Modal({
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        if (!closeOnEscapeRef.current) return;
         event.preventDefault();
         onCloseRef.current();
         return;
@@ -135,9 +150,10 @@ export function Modal({
     <div
       role="dialog"
       aria-modal="true"
-      aria-labelledby={titleId}
+      aria-label={ariaLabel}
+      aria-labelledby={ariaLabel ? undefined : titleId}
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) {
+        if (closeOnBackdrop && e.target === e.currentTarget) {
           onClose();
         }
       }}
@@ -152,7 +168,10 @@ export function Modal({
         className={cn(
           'w-full border border-border bg-card text-card-foreground shadow-lg focus:outline-none',
           isDrawer
-            ? 'pi-fade-in h-full max-w-md overflow-y-auto border-y-0 border-r-0 p-5 sm:p-6'
+            ? cn(
+                'pi-fade-in h-full overflow-y-auto border-y-0 border-r-0 p-5 sm:p-6',
+                SIZE_CLASS[size],
+              )
             : cn('pi-modal-in max-h-[90vh] overflow-y-auto rounded-xl p-5 sm:p-6', SIZE_CLASS[size]),
           panelClassName,
         )}
@@ -177,8 +196,9 @@ export function Modal({
               <button
                 type="button"
                 onClick={onClose}
+                disabled={closeDisabled}
                 aria-label={closeButtonLabel}
-                className="rounded-lg p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+                className="rounded-lg p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
