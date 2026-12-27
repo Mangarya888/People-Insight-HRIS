@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Download, ExternalLink, FileCheck2, Loader2, Paperclip, ShieldAlert, X } from 'lucide-react';
+import { Download, ExternalLink, FileCheck2, Loader2, Paperclip, ShieldAlert } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { AdminPaginationFooter } from '@/components/common/AdminPaginationFooter';
 import { BulkApprovalBar } from '@/components/common/BulkApprovalBar';
@@ -8,6 +8,7 @@ import { PageHeader } from '@/components/common/PageHeader';
 import { RealtimeLiveBadge } from '@/components/common/RealtimeLiveBadge';
 import { StatusChip } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
+import { Modal } from '@/components/ui/modal';
 import { processApprovalAction } from '@/features/approvals/approvalEngineService';
 import { AttendanceCorrectionTimeline } from '@/features/attendance/AttendanceCorrectionTimeline';
 import {
@@ -572,33 +573,28 @@ export function AdminAttendanceCorrectionsPage() {
           />
         ) : null}
 
-        {selected ? (
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Detail koreksi absensi"
-            className="fixed inset-0 z-50 flex justify-end bg-black/40"
-          >
-            <div className="h-full w-full max-w-md overflow-y-auto bg-card p-6 shadow-lg space-y-4">
-              <div className="flex items-start justify-between border-b border-border pb-3">
-                <div>
-                  <h3 className="text-base font-semibold text-foreground">
-                    {selected.employee?.full_name ?? 'Karyawan'}
-                  </h3>
-                  <p className="text-xs text-muted-foreground">
-                    {TYPE_LABEL[selected.correction_type]} · {formatDateID(selected.work_date)}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setSelected(null)}
-                  className="rounded-lg p-1.5 text-muted-foreground hover:bg-secondary"
-                  aria-label="Tutup detail koreksi"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-
+        <Modal
+          open={Boolean(selected)}
+          onClose={() => {
+            if (!submitting) setSelected(null);
+          }}
+          variant="drawer"
+          size="md"
+          title={selected?.employee?.full_name ?? 'Karyawan'}
+          subtitle={
+            selected
+              ? `${TYPE_LABEL[selected.correction_type]} · ${formatDateID(selected.work_date)}`
+              : undefined
+          }
+          ariaLabel="Detail koreksi absensi"
+          closeButtonLabel="Tutup detail koreksi"
+          closeOnBackdrop={!submitting}
+          closeOnEscape={!submitting}
+          closeDisabled={submitting}
+          bodyClassName="space-y-4"
+        >
+          {selected ? (
+            <>
               <dl className="grid grid-cols-2 gap-2 rounded-lg border border-border bg-secondary/30 p-3 text-xs tabular-nums">
                 <div>
                   <dt className="text-muted-foreground">Jam Asal</dt>
@@ -728,9 +724,9 @@ export function AdminAttendanceCorrectionsPage() {
                   )}
                 </div>
               ) : null}
-            </div>
-          </div>
-        ) : null}
+            </>
+          ) : null}
+        </Modal>
       </div>
     </AppShell>
   );

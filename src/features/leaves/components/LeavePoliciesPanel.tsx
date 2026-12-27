@@ -1,8 +1,9 @@
 import * as React from 'react';
-import { Eye, GitBranchPlus, Plus, X } from 'lucide-react';
+import { Eye, GitBranchPlus, Plus } from 'lucide-react';
 import { StatusChip, type StatusTone } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Modal } from '@/components/ui/modal';
 import { useAuth } from '@/features/auth/useAuth';
 import { leavePolicySchema } from '@/features/leaves/leavePolicySchemas';
 import { upsertLeavePolicy } from '@/features/leaves/leavePolicyService';
@@ -267,30 +268,25 @@ export function LeavePoliciesPanel({
         </table>
       </div>
 
-      {selectedDetail ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Detail kebijakan cuti"
-          className="fixed inset-0 z-50 flex justify-end bg-black/40"
-        >
-          <div className="h-full w-full max-w-md overflow-y-auto bg-card p-6 shadow-lg space-y-4">
-            <div className="flex items-start justify-between border-b border-border pb-3">
-              <div>
-                <h3 className="text-base font-semibold text-foreground">{selectedDetail.name}</h3>
-                <p className="font-mono text-xs text-muted-foreground">
-                  {selectedDetail.policy_code} · v{selectedDetail.version}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedDetail(null)}
-                className="rounded-lg p-1.5 text-muted-foreground hover:bg-secondary"
-                aria-label="Tutup detail kebijakan"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
+      <Modal
+        open={Boolean(selectedDetail)}
+        onClose={() => setSelectedDetail(null)}
+        variant="drawer"
+        size="md"
+        title={selectedDetail?.name ?? ''}
+        subtitle={
+          selectedDetail ? (
+            <span className="font-mono">
+              {selectedDetail.policy_code} · v{selectedDetail.version}
+            </span>
+          ) : undefined
+        }
+        ariaLabel="Detail kebijakan cuti"
+        closeButtonLabel="Tutup detail kebijakan"
+        bodyClassName="space-y-4"
+      >
+        {selectedDetail ? (
+          <>
             <dl className="grid grid-cols-2 gap-3 text-xs">
               <div>
                 <dt className="text-muted-foreground">Kuota Tahunan</dt>
@@ -325,35 +321,29 @@ export function LeavePoliciesPanel({
                 </div>
               ))}
             </div>
-          </div>
-        </div>
-      ) : null}
+          </>
+        ) : null}
+      </Modal>
 
-      {modalOpen ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={sourcePolicy ? 'Buat versi kebijakan baru' : 'Buat kebijakan cuti baru'}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-        >
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-border bg-card p-6 shadow-lg space-y-4">
-            <div className="flex items-center justify-between border-b border-border pb-3">
-              <h2 className="text-base font-semibold text-foreground">
-                {sourcePolicy
-                  ? `Perbarui / Buat Versi Baru (${sourcePolicy.policy_code})`
-                  : 'Buat Kebijakan Cuti Baru'}
-              </h2>
-              <button
-                type="button"
-                onClick={() => setModalOpen(false)}
-                className="rounded-lg p-1.5 text-muted-foreground hover:bg-secondary"
-                aria-label="Tutup modal kebijakan"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            {formError ? (
+      <Modal
+        open={modalOpen}
+        onClose={() => {
+          if (!submitting) setModalOpen(false);
+        }}
+        title={
+          sourcePolicy
+            ? `Perbarui / Buat Versi Baru (${sourcePolicy.policy_code})`
+            : 'Buat Kebijakan Cuti Baru'
+        }
+        ariaLabel={sourcePolicy ? 'Buat versi kebijakan baru' : 'Buat kebijakan cuti baru'}
+        size="2xl"
+        closeButtonLabel="Tutup modal kebijakan"
+        closeOnBackdrop={!submitting}
+        closeOnEscape={!submitting}
+        closeDisabled={submitting}
+        bodyClassName="space-y-4"
+      >
+        {formError ? (
               <div
                 role="alert"
                 className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3 py-2 text-xs text-[var(--danger-text)]"
@@ -609,9 +599,7 @@ export function LeavePoliciesPanel({
                 </Button>
               </div>
             </form>
-          </div>
-        </div>
-      ) : null}
+      </Modal>
     </div>
   );
 }

@@ -12,7 +12,6 @@ import {
   ShieldAlert,
   ShieldCheck,
   Webhook,
-  X,
 } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { EmptyState } from '@/components/common/EmptyState';
@@ -21,6 +20,7 @@ import { PageHeader } from '@/components/common/PageHeader';
 import { StatusChip } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Modal } from '@/components/ui/modal';
 import { useAuth } from '@/features/auth/useAuth';
 import * as integrationService from '@/features/integrations/integrationService';
 import { mapFriendlyError } from '@/lib/friendlyErrors';
@@ -969,35 +969,25 @@ export function AdminIntegrationsPage() {
         )}
 
         {/* Slide-Over Detail Drawer for Outbox Event Payload, Delivery Attempts & DLQ Replay */}
-        {selectedEvent ? (
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Detail Outbox Event"
-            className="fixed inset-0 z-50 flex justify-end bg-black/40"
-          >
-            <div className="flex h-full w-full max-w-lg flex-col bg-card border-l border-border shadow-xl">
-              <div className="flex items-center justify-between border-b border-border px-5 py-4">
-                <div className="min-w-0">
-                  <h2 className="truncate text-base font-semibold text-foreground">
-                    {selectedEvent.event_type}
-                  </h2>
-                  <p className="truncate text-xs text-muted-foreground">
-                    Key: {selectedEvent.idempotency_key}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  aria-label="Tutup detail event"
-                  onClick={() => setSelectedEvent(null)}
-                  className="rounded-md p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground"
-                >
-                  <X className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </div>
-
-              <div className="flex-1 overflow-y-auto p-5 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
+        <Modal
+          open={Boolean(selectedEvent)}
+          onClose={() => {
+            if (!replaying) setSelectedEvent(null);
+          }}
+          variant="drawer"
+          size="lg"
+          title={selectedEvent?.event_type ?? ''}
+          subtitle={selectedEvent ? `Key: ${selectedEvent.idempotency_key}` : undefined}
+          ariaLabel="Detail Outbox Event"
+          closeButtonLabel="Tutup detail event"
+          closeOnBackdrop={!replaying}
+          closeOnEscape={!replaying}
+          closeDisabled={replaying}
+          bodyClassName="space-y-4"
+        >
+          {selectedEvent ? (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-2">
                   <StatusChip
                     label={selectedEvent.status}
                     tone={outboxTone(selectedEvent.status)}
@@ -1086,10 +1076,9 @@ export function AdminIntegrationsPage() {
                     </ul>
                   )}
                 </div>
-              </div>
-            </div>
-          </div>
-        ) : null}
+            </>
+          ) : null}
+        </Modal>
       </div>
     </AppShell>
   );

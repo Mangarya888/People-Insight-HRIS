@@ -1,8 +1,9 @@
 import * as React from 'react';
-import { Pencil, Plus, Search, ShieldAlert, X } from 'lucide-react';
+import { Pencil, Plus, Search, ShieldAlert } from 'lucide-react';
 import { StatusChip } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Modal } from '@/components/ui/modal';
 import { leaveTypeSchema } from '@/features/leaves/leavePolicySchemas';
 import { upsertLeaveType } from '@/features/leaves/leaveTypeService';
 import type { LeaveTypeConfig } from '@/types/domain';
@@ -240,29 +241,21 @@ export function LeaveTypesPanel({ leaveTypes, loading, onRefresh }: LeaveTypesPa
         </table>
       </div>
 
-      {modalOpen ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={editing ? 'Ubah jenis izin' : 'Tambah jenis izin'}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-        >
-          <div className="w-full max-w-lg rounded-xl border border-border bg-card p-6 shadow-lg space-y-4">
-            <div className="flex items-center justify-between border-b border-border pb-3">
-              <h2 className="text-base font-semibold text-foreground">
-                {editing ? `Ubah Jenis Izin (${editing.code})` : 'Tambah Jenis Izin Baru'}
-              </h2>
-              <button
-                type="button"
-                onClick={() => setModalOpen(false)}
-                className="rounded-lg p-1.5 text-muted-foreground hover:bg-secondary"
-                aria-label="Tutup modal jenis izin"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            {editing?.is_system ? (
+      <Modal
+        open={modalOpen}
+        onClose={() => {
+          if (!submitting) setModalOpen(false);
+        }}
+        title={editing ? `Ubah Jenis Izin (${editing.code})` : 'Tambah Jenis Izin Baru'}
+        ariaLabel={editing ? 'Ubah jenis izin' : 'Tambah jenis izin'}
+        size="lg"
+        closeButtonLabel="Tutup modal jenis izin"
+        closeOnBackdrop={!submitting}
+        closeOnEscape={!submitting}
+        closeDisabled={submitting}
+        bodyClassName="space-y-4"
+      >
+        {editing?.is_system ? (
               <div className="flex items-start gap-2 rounded-lg border border-[var(--warning-border)] bg-[var(--warning-bg)] p-3 text-xs text-[var(--warning-text)]">
                 <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>
@@ -398,9 +391,7 @@ export function LeaveTypesPanel({ leaveTypes, loading, onRefresh }: LeaveTypesPa
                 </Button>
               </div>
             </form>
-          </div>
-        </div>
-      ) : null}
+      </Modal>
     </div>
   );
 }

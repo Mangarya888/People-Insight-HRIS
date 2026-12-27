@@ -1,11 +1,12 @@
 import * as React from 'react';
-import { AlertTriangle, ClipboardCheck, Download, FileSpreadsheet, RefreshCw, X } from 'lucide-react';
+import { AlertTriangle, ClipboardCheck, Download, FileSpreadsheet, RefreshCw } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { EmptyState } from '@/components/common/EmptyState';
 import { MetricCard } from '@/components/common/MetricCard';
 import { PageHeader } from '@/components/common/PageHeader';
 import { StatusChip } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
+import { Modal } from '@/components/ui/modal';
 import {
   APPROVAL_MODULE_LABELS,
   escalateOverdueApprovals,
@@ -674,34 +675,27 @@ export function AdminApprovalMonitoringPage() {
         </>
         )}
 
-        {decisionModal ? (
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Konfirmasi keputusan persetujuan"
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-          >
-            <form
-              onSubmit={handleConfirmDecision}
-              className="w-full max-w-md rounded-xl border border-border bg-card p-6 shadow-lg space-y-4"
-            >
-              <div className="flex items-center justify-between border-b border-border pb-2">
-                <h2 className="text-base font-semibold text-foreground">
-                  {decisionModal.action === 'approved'
-                    ? 'Setujui Pengajuan'
-                    : decisionModal.action === 'returned'
-                      ? 'Kembalikan untuk Revisi'
-                      : 'Tolak Pengajuan'}
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => setDecisionModal(null)}
-                  className="rounded-lg p-1 text-muted-foreground hover:bg-secondary"
-                  aria-label="Tutup dialog keputusan"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
+        <Modal
+          open={Boolean(decisionModal)}
+          onClose={() => {
+            if (!processingDecision) setDecisionModal(null);
+          }}
+          title={
+            decisionModal?.action === 'approved'
+              ? 'Setujui Pengajuan'
+              : decisionModal?.action === 'returned'
+                ? 'Kembalikan untuk Revisi'
+                : 'Tolak Pengajuan'
+          }
+          ariaLabel="Konfirmasi keputusan persetujuan"
+          size="md"
+          closeButtonLabel="Tutup dialog keputusan"
+          closeOnBackdrop={!processingDecision}
+          closeOnEscape={!processingDecision}
+          closeDisabled={processingDecision}
+        >
+          {decisionModal ? (
+            <form onSubmit={handleConfirmDecision} className="space-y-4">
               <p className="text-xs text-muted-foreground">
                 Pemohon: <strong className="text-foreground">{decisionModal.requesterName}</strong>
               </p>
@@ -731,6 +725,7 @@ export function AdminApprovalMonitoringPage() {
                   type="button"
                   variant="outline"
                   size="sm"
+                  disabled={processingDecision}
                   onClick={() => setDecisionModal(null)}
                 >
                   Batal
@@ -740,66 +735,51 @@ export function AdminApprovalMonitoringPage() {
                 </Button>
               </div>
             </form>
-          </div>
-        ) : null}
+          ) : null}
+        </Modal>
 
-        {historyId ? (
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Riwayat keputusan dan eskalasi"
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-          >
-            <div className="w-full max-w-lg rounded-xl border border-border bg-card p-6 shadow-lg space-y-4">
-              <div className="flex items-center justify-between border-b border-border pb-2">
-                <h2 className="text-base font-semibold text-foreground">
-                  Linimasa Keputusan &amp; Eskalasi
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => setHistoryId(null)}
-                  className="rounded-lg p-1 text-muted-foreground hover:bg-secondary"
-                  aria-label="Tutup linimasa"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-              {historyLoading ? (
-                <p className="text-xs text-muted-foreground">Memuat riwayat…</p>
-              ) : historyRows.length === 0 ? (
-                <p className="text-xs text-muted-foreground">Belum ada catatan keputusan.</p>
-              ) : (
-                <ul className="space-y-2 text-xs max-h-80 overflow-y-auto">
-                  {historyRows.map((h) => (
-                    <li key={h.id} className="rounded-lg border border-border p-3 space-y-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-foreground">
-                          Tahap {h.step_order} · {h.step_name} ({h.action})
-                        </span>
-                        <span className="text-muted-foreground tabular-nums">
-                          {formatDateID(h.created_at)} {formatTimeInTimezone(h.created_at, activeTimezone)}
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-muted-foreground">
-                        Aktor: <span className="font-medium text-foreground">{h.actor_name ?? h.actor_profile_id.slice(0, 8)}</span>
-                        {h.previous_status || h.new_status
-                          ? ` · Transisi: ${h.previous_status ?? '—'} → ${h.new_status ?? '—'}`
-                          : ''}
-                      </p>
-                      {h.acted_via_delegation_id ? (
-                        <p className="text-[11px] text-primary">
-                          Diproses melalui delegasi aktif
-                          {h.on_behalf_of_name ? ` (atas nama ${h.on_behalf_of_name})` : ''}
-                        </p>
-                      ) : null}
-                      {h.note ? <p className="text-muted-foreground">{h.note}</p> : null}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </div>
-        ) : null}
+        <Modal
+          open={Boolean(historyId)}
+          onClose={() => setHistoryId(null)}
+          title="Linimasa Keputusan & Eskalasi"
+          ariaLabel="Riwayat keputusan dan eskalasi"
+          size="lg"
+          closeButtonLabel="Tutup linimasa"
+        >
+          {historyLoading ? (
+            <p className="text-xs text-muted-foreground">Memuat riwayat…</p>
+          ) : historyRows.length === 0 ? (
+            <p className="text-xs text-muted-foreground">Belum ada catatan keputusan.</p>
+          ) : (
+            <ul className="space-y-2 text-xs max-h-80 overflow-y-auto">
+              {historyRows.map((h) => (
+                <li key={h.id} className="rounded-lg border border-border p-3 space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-foreground">
+                      Tahap {h.step_order} · {h.step_name} ({h.action})
+                    </span>
+                    <span className="text-muted-foreground tabular-nums">
+                      {formatDateID(h.created_at)} {formatTimeInTimezone(h.created_at, activeTimezone)}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">
+                    Aktor: <span className="font-medium text-foreground">{h.actor_name ?? h.actor_profile_id.slice(0, 8)}</span>
+                    {h.previous_status || h.new_status
+                      ? ` · Transisi: ${h.previous_status ?? '—'} → ${h.new_status ?? '—'}`
+                      : ''}
+                  </p>
+                  {h.acted_via_delegation_id ? (
+                    <p className="text-[11px] text-primary">
+                      Diproses melalui delegasi aktif
+                      {h.on_behalf_of_name ? ` (atas nama ${h.on_behalf_of_name})` : ''}
+                    </p>
+                  ) : null}
+                  {h.note ? <p className="text-muted-foreground">{h.note}</p> : null}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Modal>
       </div>
     </AppShell>
   );

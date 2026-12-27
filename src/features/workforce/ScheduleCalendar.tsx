@@ -1,8 +1,9 @@
 import * as React from 'react';
-import { CalendarDays, Plus, X } from 'lucide-react';
+import { CalendarDays, Plus } from 'lucide-react';
 import { StatusChip } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Modal } from '@/components/ui/modal';
 import { assignScheduleSchema } from '@/features/workforce/workforceSchemas';
 import { assignEmployeeSchedule } from '@/features/workforce/workforceService';
 import { formatDateID } from '@/lib/format';
@@ -266,27 +267,21 @@ export function ScheduleCalendar({
         </table>
       </div>
 
-      {modalOpen ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Atur jadwal karyawan"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-        >
-          <div className="w-full max-w-md rounded-xl border border-border bg-card p-6 shadow-lg space-y-4">
-            <div className="flex items-center justify-between border-b border-border pb-3">
-              <h2 className="text-base font-semibold text-foreground">Atur Jadwal Karyawan</h2>
-              <button
-                type="button"
-                onClick={() => setModalOpen(false)}
-                className="rounded-lg p-1.5 text-muted-foreground hover:bg-secondary"
-                aria-label="Tutup modal jadwal"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            {formError ? (
+      <Modal
+        open={modalOpen}
+        onClose={() => {
+          if (!submitting) setModalOpen(false);
+        }}
+        title="Atur Jadwal Karyawan"
+        ariaLabel="Atur jadwal karyawan"
+        size="md"
+        closeButtonLabel="Tutup modal jadwal"
+        closeOnBackdrop={!submitting}
+        closeOnEscape={!submitting}
+        closeDisabled={submitting}
+        bodyClassName="space-y-4"
+      >
+        {formError ? (
               <div
                 role="alert"
                 className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3 py-2 text-xs text-[var(--danger-text)]"
@@ -379,7 +374,12 @@ export function ScheduleCalendar({
               </label>
 
               <div className="flex justify-end gap-2 border-t border-border pt-3">
-                <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setModalOpen(false)}
+                  disabled={submitting}
+                >
                   Batal
                 </Button>
                 <Button type="submit" disabled={submitting}>
@@ -387,9 +387,7 @@ export function ScheduleCalendar({
                 </Button>
               </div>
             </form>
-          </div>
-        </div>
-      ) : null}
+      </Modal>
     </div>
   );
 }

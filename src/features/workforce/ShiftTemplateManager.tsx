@@ -1,8 +1,9 @@
 import * as React from 'react';
-import { CalendarPlus, Plus, X } from 'lucide-react';
+import { CalendarPlus, Plus } from 'lucide-react';
 import { StatusChip } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Modal } from '@/components/ui/modal';
 import { useAuth } from '@/features/auth/useAuth';
 import { generateScheduleSchema, shiftTemplateSchema } from '@/features/workforce/workforceSchemas';
 import {
@@ -294,29 +295,21 @@ export function ShiftTemplateManager({
         )}
       </div>
 
-      {modalOpen ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Form template shift"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-        >
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-border bg-card p-6 shadow-lg space-y-4">
-            <div className="flex items-center justify-between border-b border-border pb-3">
-              <h2 className="text-base font-semibold text-foreground">
-                {editing ? `Ubah Template (${editing.code})` : 'Buat Template Rotasi Baru'}
-              </h2>
-              <button
-                type="button"
-                onClick={() => setModalOpen(false)}
-                className="rounded-lg p-1.5 text-muted-foreground hover:bg-secondary"
-                aria-label="Tutup modal template"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveTemplate} className="space-y-3">
+      <Modal
+        open={modalOpen}
+        onClose={() => {
+          if (!submitting) setModalOpen(false);
+        }}
+        title={editing ? `Ubah Template (${editing.code})` : 'Buat Template Rotasi Baru'}
+        ariaLabel="Form template shift"
+        size="2xl"
+        closeButtonLabel="Tutup modal template"
+        closeOnBackdrop={!submitting}
+        closeOnEscape={!submitting}
+        closeDisabled={submitting}
+        bodyClassName="space-y-4"
+      >
+        <form onSubmit={handleSaveTemplate} className="space-y-3">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div className="space-y-1">
                   <label htmlFor="tpl-code" className="text-xs font-medium text-foreground">
@@ -389,7 +382,12 @@ export function ShiftTemplateManager({
               </div>
 
               <div className="flex justify-end gap-2 border-t border-border pt-3">
-                <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setModalOpen(false)}
+                  disabled={submitting}
+                >
                   Batal
                 </Button>
                 <Button type="submit" disabled={submitting}>
@@ -397,33 +395,23 @@ export function ShiftTemplateManager({
                 </Button>
               </div>
             </form>
-          </div>
-        </div>
-      ) : null}
+      </Modal>
 
-      {genTemplate ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Terapkan template jadwal"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-        >
-          <div className="w-full max-w-lg rounded-xl border border-border bg-card p-6 shadow-lg space-y-4">
-            <div className="flex items-center justify-between border-b border-border pb-3">
-              <h2 className="text-base font-semibold text-foreground">
-                Terapkan Jadwal: {genTemplate.name}
-              </h2>
-              <button
-                type="button"
-                onClick={() => setGenTemplate(null)}
-                className="rounded-lg p-1.5 text-muted-foreground hover:bg-secondary"
-                aria-label="Tutup modal terapkan jadwal"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleGenerate} className="space-y-3">
+      <Modal
+        open={Boolean(genTemplate)}
+        onClose={() => {
+          if (!submitting) setGenTemplate(null);
+        }}
+        title={genTemplate ? `Terapkan Jadwal: ${genTemplate.name}` : ''}
+        ariaLabel="Terapkan template jadwal"
+        size="lg"
+        closeButtonLabel="Tutup modal terapkan jadwal"
+        closeOnBackdrop={!submitting}
+        closeOnEscape={!submitting}
+        closeDisabled={submitting}
+        bodyClassName="space-y-4"
+      >
+        <form onSubmit={handleGenerate} className="space-y-3">
               <div className="flex gap-4 text-xs">
                 <label className="flex items-center gap-1.5">
                   <input
@@ -518,7 +506,12 @@ export function ShiftTemplateManager({
               </label>
 
               <div className="flex justify-end gap-2 border-t border-border pt-3">
-                <Button type="button" variant="outline" onClick={() => setGenTemplate(null)}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setGenTemplate(null)}
+                  disabled={submitting}
+                >
                   Batal
                 </Button>
                 <Button type="submit" disabled={submitting}>
@@ -526,9 +519,7 @@ export function ShiftTemplateManager({
                 </Button>
               </div>
             </form>
-          </div>
-        </div>
-      ) : null}
+      </Modal>
     </div>
   );
 }
