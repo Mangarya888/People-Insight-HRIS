@@ -1,3 +1,5 @@
+import * as React from 'react';
+import { createPortal } from 'react-dom';
 import { Download, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toPayslipView } from '@/features/payroll/components/payrollHelpers';
@@ -51,13 +53,57 @@ export function PayrollConfirmationModals({
   selectedLineItems = [],
   onClosePreview,
 }: PayrollConfirmationModalsProps) {
-  return (
+  const isPreviewOpen = Boolean(previewUrl && selectedRecord && selectedPeriod);
+  const isFinalizeOpen = Boolean(showFinalizeConfirm && selectedPeriod);
+  const anyModalOpen = showRegenerateConfirm || isFinalizeOpen || isPreviewOpen;
+
+  const onClosePreviewRef = React.useRef(onClosePreview);
+  const onCancelFinalizeRef = React.useRef(onCancelFinalize);
+  const onCancelRegenerateRef = React.useRef(onCancelRegenerate);
+
+  React.useEffect(() => {
+    onClosePreviewRef.current = onClosePreview;
+    onCancelFinalizeRef.current = onCancelFinalize;
+    onCancelRegenerateRef.current = onCancelRegenerate;
+  }, [onClosePreview, onCancelFinalize, onCancelRegenerate]);
+
+  React.useEffect(() => {
+    if (!anyModalOpen) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      if (isPreviewOpen) {
+        event.preventDefault();
+        onClosePreviewRef.current();
+      } else if (isFinalizeOpen && !finalizing) {
+        event.preventDefault();
+        onCancelFinalizeRef.current();
+      } else if (showRegenerateConfirm && !generating) {
+        event.preventDefault();
+        onCancelRegenerateRef.current();
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [anyModalOpen, isPreviewOpen, isFinalizeOpen, finalizing, showRegenerateConfirm, generating]);
+
+  if (!anyModalOpen) return null;
+
+  const content = (
     <>
       {showRegenerateConfirm ? (
         <div
           role="dialog"
           aria-modal="true"
           aria-label="Konfirmasi generate ulang draft payroll"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget && !generating) {
+              onCancelRegenerate();
+            }
+          }}
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
         >
           <div className="w-full max-w-md rounded-xl border border-border bg-card p-6 shadow-lg">
@@ -82,11 +128,16 @@ export function PayrollConfirmationModals({
         </div>
       ) : null}
 
-      {showFinalizeConfirm && selectedPeriod ? (
+      {isFinalizeOpen && selectedPeriod ? (
         <div
           role="dialog"
           aria-modal="true"
           aria-label="Konfirmasi finalisasi payroll"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget && !finalizing) {
+              onCancelFinalize();
+            }
+          }}
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
         >
           <div className="w-full max-w-md rounded-xl border border-border bg-card p-6 shadow-lg">
@@ -112,11 +163,16 @@ export function PayrollConfirmationModals({
         </div>
       ) : null}
 
-      {previewUrl && selectedRecord && selectedPeriod ? (
+      {isPreviewOpen && previewUrl && selectedRecord && selectedPeriod ? (
         <div
           role="dialog"
           aria-modal="true"
           aria-label="Pratinjau slip gaji PDF"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) {
+              onClosePreview();
+            }
+          }}
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
         >
           <div className="flex h-[85vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-border bg-card shadow-lg">
@@ -155,11 +211,13 @@ export function PayrollConfirmationModals({
             <iframe
               title="Pratinjau Slip Gaji PDF"
               src={previewUrl}
-              className="h-full w-full flex-1 bg-white"
+              className="h-full w-full flex-1 bg-card"
             />
           </div>
         </div>
       ) : null}
     </>
   );
+
+  return typeof document !== 'undefined' ? createPortal(content, document.body) : content;
 }
