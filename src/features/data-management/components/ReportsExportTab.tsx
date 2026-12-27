@@ -14,6 +14,10 @@ import {
   type ReportCategory,
   type ReportDefinition,
 } from '@/features/data-management/components/reportCatalog';
+import {
+  runContractExpiryReport,
+  runDailyAttendanceExceptionsReport,
+} from '@/features/data-management/customReportService';
 import { buildSafeCsv, triggerCsvDownload } from '@/lib/csv';
 import { formatDateID } from '@/lib/format';
 import { addDaysISO, formatTimeInTimezone } from '@/lib/geo';
@@ -64,6 +68,7 @@ function computeReportDatePreset(
 interface ReportsExportTabProps {
   departments: Department[];
   exportLogs: ReportExportLog[];
+  activeCompanyId?: string | null;
   activeCompanyName: string | undefined;
   activeCurrency: string;
   activeTimezone: string;
@@ -83,6 +88,7 @@ interface ReportsExportTabProps {
 export function ReportsExportTab({
   departments,
   exportLogs,
+  activeCompanyId,
   activeCompanyName,
   activeCurrency,
   activeTimezone,
@@ -150,12 +156,30 @@ export function ReportsExportTab({
     const key = `${def.type}:${action}`;
     setExportingKey(key);
     try {
-      const rows = await getHrReport(
-        def.type,
-        repStart || null,
-        repEnd || null,
-        repDeptId || null,
-      );
+      const rows =
+        def.type === 'daily_attendance_exceptions'
+          ? await runDailyAttendanceExceptionsReport({
+              startDate: repStart || null,
+              endDate: repEnd || null,
+              departmentId: repDeptId || null,
+              companyId: activeCompanyId,
+              timezone: activeTimezone,
+              todayIso,
+            })
+          : def.type === 'contract_expiry'
+            ? await runContractExpiryReport({
+                startDate: repStart || null,
+                endDate: repEnd || null,
+                departmentId: repDeptId || null,
+                companyId: activeCompanyId,
+                todayIso,
+              })
+            : await getHrReport(
+                def.type,
+                repStart || null,
+                repEnd || null,
+                repDeptId || null,
+              );
       if (rows.length === 0) {
         onError(`Tidak ada data untuk "${def.title}" pada rentang/filter yang dipilih.`);
         return;

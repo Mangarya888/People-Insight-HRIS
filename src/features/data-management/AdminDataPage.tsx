@@ -147,6 +147,7 @@ export function AdminDataPage() {
           <ReportsExportTab
             departments={departments}
             exportLogs={exportLogs}
+            activeCompanyId={activeCompanyId}
             activeCompanyName={activeCompany?.display_name}
             activeCurrency={activeCurrency}
             activeTimezone={activeTimezone}

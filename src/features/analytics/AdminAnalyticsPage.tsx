@@ -23,7 +23,7 @@ import { MetricCard } from '@/components/common/MetricCard';
 import { PageHeader } from '@/components/common/PageHeader';
 import { PageTabs } from '@/components/common/PageTabs';
 import { Input } from '@/components/ui/input';
-import { WorkforceAnalyticsContent } from '@/features/analytics/AdminWorkforceAnalyticsPage';
+import { WorkforceAnalyticsContent } from '@/features/analytics/components/WorkforceAnalyticsTab';
 import {
   computeCountDelta,
   computeMonthlyGrossPayrollDelta,

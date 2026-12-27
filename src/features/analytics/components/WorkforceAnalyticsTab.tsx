@@ -1,6 +1,5 @@
 import * as React from 'react';
 import { Download, RefreshCw } from 'lucide-react';
-import { AppShell } from '@/app/layouts/AppShell';
 import { PageHeader } from '@/components/common/PageHeader';
 import { PageTabs } from '@/components/common/PageTabs';
 import { Button } from '@/components/ui/button';
@@ -81,9 +80,7 @@ export function WorkforceAnalyticsContent({
       const res = await getWorkforceAnalytics(startDate, endDate, departmentId || null);
       setData(res);
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'Gagal memuat analitik tenaga kerja.',
-      );
+      setError(err instanceof Error ? err.message : 'Gagal memuat analitik tenaga kerja.');
     } finally {
       setLoading(false);
     }
@@ -126,7 +123,7 @@ export function WorkforceAnalyticsContent({
     triggerCsvDownload(`workforce-analytics-${startDate}-${endDate}.csv`, csv);
   };
 
-  const body = (
+  return (
     <div className="space-y-6">
       {!embedded ? (
         <PageHeader
@@ -141,7 +138,7 @@ export function WorkforceAnalyticsContent({
                 onClick={() => void loadAnalytics()}
                 disabled={loading}
               >
-                <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+                <RefreshCw className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
                 Muat ulang
               </Button>
               {canExportReports ? (
@@ -152,7 +149,7 @@ export function WorkforceAnalyticsContent({
                   onClick={handleExportCsv}
                   disabled={!data || data.department_metrics.length === 0}
                 >
-                  <Download className="mr-1.5 h-3.5 w-3.5" />
+                  <Download className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
                   Ekspor CSV
                 </Button>
               ) : null}
@@ -162,7 +159,8 @@ export function WorkforceAnalyticsContent({
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-xs text-muted-foreground">
-            Konsolidasi kehadiran, cakupan shift, lembur disetujui, dan koreksi absensi ({formatDateID(startDate)} – {formatDateID(endDate)}).
+            Konsolidasi kehadiran, cakupan shift, lembur disetujui, dan koreksi absensi (
+            {formatDateID(startDate)} – {formatDateID(endDate)}).
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <Button
@@ -172,7 +170,7 @@ export function WorkforceAnalyticsContent({
               onClick={() => void loadAnalytics()}
               disabled={loading}
             >
-              <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+              <RefreshCw className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
               Muat ulang
             </Button>
             {canExportReports ? (
@@ -183,7 +181,7 @@ export function WorkforceAnalyticsContent({
                 onClick={handleExportCsv}
                 disabled={!data || data.department_metrics.length === 0}
               >
-                <Download className="mr-1.5 h-3.5 w-3.5" />
+                <Download className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
                 Ekspor CSV
               </Button>
             ) : null}
@@ -192,12 +190,12 @@ export function WorkforceAnalyticsContent({
       )}
 
       {!embedded ? (
-        <div className="rounded-[12px] border border-border bg-white p-4">
+        <div className="rounded-[12px] border border-border bg-card p-4">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div>
               <label
                 htmlFor="wf-start-date"
-                className="mb-1 block text-xs font-medium text-[var(--muted-foreground)]"
+                className="mb-1 block text-xs font-medium text-muted-foreground"
               >
                 Tanggal mulai ({tzLabel})
               </label>
@@ -211,7 +209,7 @@ export function WorkforceAnalyticsContent({
             <div>
               <label
                 htmlFor="wf-end-date"
-                className="mb-1 block text-xs font-medium text-[var(--muted-foreground)]"
+                className="mb-1 block text-xs font-medium text-muted-foreground"
               >
                 Tanggal akhir ({tzLabel})
               </label>
@@ -225,7 +223,7 @@ export function WorkforceAnalyticsContent({
             <div>
               <label
                 htmlFor="wf-department"
-                className="mb-1 block text-xs font-medium text-[var(--muted-foreground)]"
+                className="mb-1 block text-xs font-medium text-muted-foreground"
               >
                 Filter departemen
               </label>
@@ -234,7 +232,7 @@ export function WorkforceAnalyticsContent({
                 name="wf_department"
                 value={localDepartmentId}
                 onChange={(e) => setLocalDepartmentId(e.target.value)}
-                className="h-10 w-full rounded-[8px] border border-border bg-white px-3 text-sm text-foreground"
+                className="h-10 w-full rounded-[8px] border border-border bg-card px-3 text-sm text-foreground"
               >
                 <option value="">Semua departemen</option>
                 {departments.map((dept) => (
@@ -248,101 +246,91 @@ export function WorkforceAnalyticsContent({
         </div>
       ) : null}
 
-        {error && (
-          <div
-            role="alert"
-            className="rounded-[12px] border border-[var(--danger-border)] bg-[var(--danger-bg)] px-4 py-3 text-sm text-[var(--danger-text)]"
-          >
-            {error}
-          </div>
-        )}
+      {error && (
+        <div
+          role="alert"
+          className="rounded-[12px] border border-[var(--danger-border)] bg-[var(--danger-bg)] px-4 py-3 text-sm text-[var(--danger-text)]"
+        >
+          {error}
+        </div>
+      )}
 
-        {loading && !data ? (
-          <div className="rounded-[12px] border border-border bg-white p-8 text-center text-sm text-[var(--muted-foreground)]">
-            Memuat data analitik tenaga kerja...
-          </div>
-        ) : data ? (
-          <div className="space-y-6">
-            <WorkforceKpiCards summary={data.summary} currency={data.currency ?? activeCurrency} />
+      {loading && !data ? (
+        <div className="rounded-[12px] border border-border bg-card p-8 text-center text-sm text-muted-foreground">
+          Memuat data analitik tenaga kerja...
+        </div>
+      ) : data ? (
+        <div className="space-y-6">
+          <WorkforceKpiCards summary={data.summary} currency={data.currency ?? activeCurrency} />
 
-            <PageTabs
-              value={activeTab}
-              onChange={setActiveTab}
-              ariaLabel="Tab analitik tenaga kerja"
-              items={[
-                { id: 'all', label: 'Semua ringkasan' },
-                { id: 'attendance', label: 'Kehadiran' },
-                { id: 'overtime', label: 'Lembur' },
-                { id: 'coverage', label: 'Cakupan shift & jam' },
-                { id: 'corrections', label: 'Koreksi absensi' },
-              ]}
-            />
+          <PageTabs
+            value={activeTab}
+            onChange={setActiveTab}
+            ariaLabel="Tab analitik tenaga kerja"
+            items={[
+              { id: 'all', label: 'Semua ringkasan' },
+              { id: 'attendance', label: 'Kehadiran' },
+              { id: 'overtime', label: 'Lembur' },
+              { id: 'coverage', label: 'Cakupan shift & jam' },
+              { id: 'corrections', label: 'Koreksi absensi' },
+            ]}
+          />
 
-            {(activeTab === 'all' || activeTab === 'attendance') && (
-              <section aria-label="Analitik Kehadiran" className="space-y-3">
-                <h2 className="text-base font-semibold text-foreground">Analitik Kehadiran</h2>
-                <AttendanceAnalytics
-                  summary={data.summary}
-                  trends={data.attendance_trends}
-                  departments={data.department_metrics}
-                />
-              </section>
-            )}
+          {(activeTab === 'all' || activeTab === 'attendance') && (
+            <section aria-label="Analitik Kehadiran" className="space-y-3">
+              <h2 className="text-base font-semibold text-foreground">Analitik Kehadiran</h2>
+              <AttendanceAnalytics
+                summary={data.summary}
+                trends={data.attendance_trends}
+                departments={data.department_metrics}
+              />
+            </section>
+          )}
 
-            {(activeTab === 'all' || activeTab === 'overtime') && (
-              <section aria-label="Analitik Lembur" className="space-y-3">
-                <h2 className="text-base font-semibold text-foreground">Analitik Lembur</h2>
-                <OvertimeAnalytics
-                  summary={data.summary}
-                  trends={data.overtime_trends}
-                  departments={data.department_metrics}
-                  byEmployee={data.overtime_by_employee}
-                  currency={data.currency ?? activeCurrency}
-                />
-              </section>
-            )}
+          {(activeTab === 'all' || activeTab === 'overtime') && (
+            <section aria-label="Analitik Lembur" className="space-y-3">
+              <h2 className="text-base font-semibold text-foreground">Analitik Lembur</h2>
+              <OvertimeAnalytics
+                summary={data.summary}
+                trends={data.overtime_trends}
+                departments={data.department_metrics}
+                byEmployee={data.overtime_by_employee}
+                currency={data.currency ?? activeCurrency}
+              />
+            </section>
+          )}
 
-            {(activeTab === 'all' || activeTab === 'coverage') && (
-              <section aria-label="Cakupan Shift dan Produktivitas" className="space-y-3">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <h2 className="text-base font-semibold text-foreground">
-                    Cakupan Shift & Jam Kerja Operasional
-                  </h2>
-                  <span className="text-xs text-[var(--muted-foreground)]">
-                    Total terjadwal: {formatOptionalHours(data.summary.scheduled_hours)} · Aktual:{' '}
-                    {formatOptionalHours(data.summary.actual_hours)}
-                  </span>
-                </div>
-                <ShiftCoverageAnalytics
-                  summary={data.summary}
-                  departments={data.department_metrics}
-                />
-              </section>
-            )}
-
-            {(activeTab === 'all' || activeTab === 'corrections') && (
-              <section aria-label="Analitik Koreksi Absensi" className="space-y-3">
+          {(activeTab === 'all' || activeTab === 'coverage') && (
+            <section aria-label="Cakupan Shift dan Produktivitas" className="space-y-3">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h2 className="text-base font-semibold text-foreground">
-                  Analitik Koreksi Absensi
+                  Cakupan Shift &amp; Jam Kerja Operasional
                 </h2>
-                <CorrectionAnalytics
-                  summary={data.summary}
-                  patterns={data.correction_patterns}
-                />
-              </section>
-            )}
-          </div>
-        ) : null}
+                <span className="text-xs text-muted-foreground">
+                  Total terjadwal: {formatOptionalHours(data.summary.scheduled_hours)} · Aktual:{' '}
+                  {formatOptionalHours(data.summary.actual_hours)}
+                </span>
+              </div>
+              <ShiftCoverageAnalytics
+                summary={data.summary}
+                departments={data.department_metrics}
+              />
+            </section>
+          )}
+
+          {(activeTab === 'all' || activeTab === 'corrections') && (
+            <section aria-label="Analitik Koreksi Absensi" className="space-y-3">
+              <h2 className="text-base font-semibold text-foreground">
+                Analitik Koreksi Absensi
+              </h2>
+              <CorrectionAnalytics
+                summary={data.summary}
+                patterns={data.correction_patterns}
+              />
+            </section>
+          )}
+        </div>
+      ) : null}
     </div>
-  );
-
-  return body;
-}
-
-export function AdminWorkforceAnalyticsPage() {
-  return (
-    <AppShell role="admin" pageTitle="Analitik Tenaga Kerja">
-      <WorkforceAnalyticsContent />
-    </AppShell>
   );
 }

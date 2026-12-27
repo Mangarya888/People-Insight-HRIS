@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { AdminWorkforceAnalyticsPage } from '@/features/analytics/AdminWorkforceAnalyticsPage';
+import { AdminAnalyticsPage } from '@/features/analytics/AdminAnalyticsPage';
 import {
   formatOptionalCoverage,
   formatOptionalHours,
@@ -222,14 +222,38 @@ describe('G8 Workforce Analytics', () => {
     expect(formatOptionalCoverage(15, 18)).toBe('83,3%');
   });
 
-  it('renders Executive Workforce Analytics dashboard with operational disclaimer, repeated correction badge, and safe CSV export', async () => {
-    mockRpc.mockResolvedValue({ data: SAMPLE_ANALYTICS, error: null });
+  it('renders Executive Workforce Analytics tab via /admin/workforce-analytics redirect with operational disclaimer, repeated correction badge, and safe CSV export', async () => {
+    mockRpc.mockImplementation((fn: string) => {
+      if (fn === 'get_workforce_analytics') {
+        return Promise.resolve({ data: SAMPLE_ANALYTICS, error: null });
+      }
+      if (fn === 'get_hr_report') {
+        return Promise.resolve({ data: [], error: null });
+      }
+      return Promise.resolve({
+        data: {
+          currency: 'IDR',
+          freshness: { last_refreshed_at: null, is_stale: false, stale_reason: null, has_facts: true },
+          kpis: { active_headcount: 2, expected_workdays: 20, present_days: 17, late_days: 2, absent_days: 1, leave_days: 2, pending_days: 0, incomplete_days: 0 },
+          headcount_by_department: [],
+          status_distribution: [],
+          weekly_trend: [],
+          late_by_department: [],
+          monthly_payroll: [],
+        },
+        error: null,
+      });
+    });
 
     render(
       <MemoryRouter initialEntries={['/admin/workforce-analytics']}>
         <Routes>
           <Route element={<ProtectedRoute allowedRole="admin" />}>
-            <Route path="/admin/workforce-analytics" element={<AdminWorkforceAnalyticsPage />} />
+            <Route
+              path="/admin/workforce-analytics"
+              element={<Navigate to="/admin/analytics?tab=workforce" replace />}
+            />
+            <Route path="/admin/analytics" element={<AdminAnalyticsPage />} />
           </Route>
         </Routes>
       </MemoryRouter>,
@@ -237,8 +261,9 @@ describe('G8 Workforce Analytics', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByRole('heading', { level: 1, name: 'Analitik Tenaga Kerja' }),
+        screen.getByRole('heading', { level: 1, name: 'Analitik & Laporan' }),
       ).toBeInTheDocument();
+      expect(screen.getByText('Budi Santoso')).toBeInTheDocument();
     });
 
     expect(screen.getAllByText('85,0%').length).toBeGreaterThanOrEqual(1);
@@ -247,7 +272,6 @@ describe('G8 Workforce Analytics', () => {
     expect(
       screen.getByText(/bukan penilaian kinerja formal karyawan/i),
     ).toBeInTheDocument();
-    expect(screen.getByText('Budi Santoso')).toBeInTheDocument();
     expect(screen.getByText('Citra Dewi')).toBeInTheDocument();
     expect(screen.getByText('Berulang')).toBeInTheDocument();
 
@@ -274,11 +298,31 @@ describe('G8 Workforce Analytics', () => {
         actual_hours: null,
       },
     };
-    mockRpc.mockResolvedValue({ data: noScheduleData, error: null });
+    mockRpc.mockImplementation((fn: string) => {
+      if (fn === 'get_workforce_analytics') {
+        return Promise.resolve({ data: noScheduleData, error: null });
+      }
+      if (fn === 'get_hr_report') {
+        return Promise.resolve({ data: [], error: null });
+      }
+      return Promise.resolve({
+        data: {
+          currency: 'IDR',
+          freshness: { last_refreshed_at: null, is_stale: false, stale_reason: null, has_facts: true },
+          kpis: { active_headcount: 2, expected_workdays: 20, present_days: 17, late_days: 2, absent_days: 1, leave_days: 2, pending_days: 0, incomplete_days: 0 },
+          headcount_by_department: [],
+          status_distribution: [],
+          weekly_trend: [],
+          late_by_department: [],
+          monthly_payroll: [],
+        },
+        error: null,
+      });
+    });
 
     render(
-      <MemoryRouter initialEntries={['/admin/workforce-analytics']}>
-        <AdminWorkforceAnalyticsPage />
+      <MemoryRouter initialEntries={['/admin/analytics?tab=workforce']}>
+        <AdminAnalyticsPage />
       </MemoryRouter>,
     );
 
@@ -289,11 +333,31 @@ describe('G8 Workforce Analytics', () => {
   });
 
   it('re-queries RPC with department filter and blocks non-admin access via ProtectedRoute', async () => {
-    mockRpc.mockResolvedValue({ data: SAMPLE_ANALYTICS, error: null });
+    mockRpc.mockImplementation((fn: string) => {
+      if (fn === 'get_workforce_analytics') {
+        return Promise.resolve({ data: SAMPLE_ANALYTICS, error: null });
+      }
+      if (fn === 'get_hr_report') {
+        return Promise.resolve({ data: [], error: null });
+      }
+      return Promise.resolve({
+        data: {
+          currency: 'IDR',
+          freshness: { last_refreshed_at: null, is_stale: false, stale_reason: null, has_facts: true },
+          kpis: { active_headcount: 2, expected_workdays: 20, present_days: 17, late_days: 2, absent_days: 1, leave_days: 2, pending_days: 0, incomplete_days: 0 },
+          headcount_by_department: [],
+          status_distribution: [],
+          weekly_trend: [],
+          late_by_department: [],
+          monthly_payroll: [],
+        },
+        error: null,
+      });
+    });
 
     render(
-      <MemoryRouter initialEntries={['/admin/workforce-analytics']}>
-        <AdminWorkforceAnalyticsPage />
+      <MemoryRouter initialEntries={['/admin/analytics?tab=workforce']}>
+        <AdminAnalyticsPage />
       </MemoryRouter>,
     );
 
@@ -305,11 +369,11 @@ describe('G8 Workforce Analytics', () => {
       );
     });
 
-    const deptSelect = screen.getByLabelText('Filter departemen');
+    const deptSelect = screen.getByLabelText('Departemen');
     fireEvent.change(deptSelect, { target: { value: 'dept-1' } });
 
     await waitFor(() => {
-      expect(mockRpc).toHaveBeenLastCalledWith(
+      expect(mockRpc).toHaveBeenCalledWith(
         'get_workforce_analytics',
         expect.objectContaining({ p_department_id: 'dept-1' }),
       );
@@ -321,7 +385,11 @@ describe('G8 Workforce Analytics', () => {
         <Routes>
           <Route path="/403" element={<div>Akses Ditolak 403</div>} />
           <Route element={<ProtectedRoute allowedRole="admin" />}>
-            <Route path="/admin/workforce-analytics" element={<AdminWorkforceAnalyticsPage />} />
+            <Route
+              path="/admin/workforce-analytics"
+              element={<Navigate to="/admin/analytics?tab=workforce" replace />}
+            />
+            <Route path="/admin/analytics" element={<AdminAnalyticsPage />} />
           </Route>
         </Routes>
       </MemoryRouter>,

@@ -32,7 +32,7 @@ const TARGET_TOKEN_FILES = [
   'src/features/analytics/AttendanceAnalytics.tsx',
   'src/features/analytics/OvertimeAnalytics.tsx',
   'src/features/analytics/ShiftCoverageAnalytics.tsx',
-  'src/features/analytics/AdminWorkforceAnalyticsPage.tsx',
+  'src/features/analytics/components/WorkforceAnalyticsTab.tsx',
   'src/features/companies/AdminGroupDashboardPage.tsx',
   'src/features/dashboard/AdminDashboardPage.tsx',
   'src/features/attendance/EmployeeAttendanceCorrectionsPage.tsx',
