@@ -166,6 +166,14 @@ export function mapFriendlyError(
     return FRIENDLY_ERROR_MESSAGES.VALIDATION_FAILED;
   }
 
+  if (raw.includes('MISSING_SALARY:')) {
+    const detail = raw.split('MISSING_SALARY:')[1]?.trim();
+    if (detail && !TECHNICAL_LEAK_PATTERN.test(detail)) {
+      return `Komponen gaji belum lengkap untuk karyawan yang aktif pada periode tersebut: ${detail}. Lengkapi di tab Komponen Gaji terlebih dahulu.`;
+    }
+    return FRIENDLY_ERROR_MESSAGES.MISSING_SALARY;
+  }
+
   // Match longer/more specific codes first (e.g. CROSS_COMPANY_FORBIDDEN & SELF_APPROVAL_FORBIDDEN before FORBIDDEN)
   const orderedCodes = Object.keys(FRIENDLY_ERROR_MESSAGES).sort((a, b) => b.length - a.length);
   for (const code of orderedCodes) {

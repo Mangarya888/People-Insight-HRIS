@@ -19,6 +19,7 @@ import {
 import { BrandLogo } from '@/components/common/BrandLogo';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/features/auth/useAuth';
+import { canAccessAdminPortal } from '@/features/rbac/usePermission';
 import { isSupabaseConfigured } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
 
@@ -168,7 +169,16 @@ function formatHeroDateID(date: Date): string {
 
 export function LoginPage() {
   const navigate = useNavigate();
-  const { loading, context, authNotice, signIn, clearNotice } = useAuth();
+  const {
+    loading,
+    permissionsLoading,
+    context,
+    permissions,
+    activeCompanyId,
+    authNotice,
+    signIn,
+    clearNotice,
+  } = useAuth();
 
   const initialRemembered = React.useMemo(() => readRememberedEmail(), []);
   const [mood, setMood] = React.useState<LoginMood>(() => detectInitialMood());
@@ -188,10 +198,14 @@ export function LoginPage() {
     return () => window.clearInterval(intervalId);
   }, []);
 
-  if (!loading && context) {
+  if (!loading && !permissionsLoading && context) {
     return (
       <Navigate
-        to={context.role === 'admin' ? '/admin/dashboard' : '/employee/dashboard'}
+        to={
+          canAccessAdminPortal(permissions, context.role, activeCompanyId)
+            ? '/admin/dashboard'
+            : '/employee/dashboard'
+        }
         replace
       />
     );
@@ -227,7 +241,11 @@ export function LoginPage() {
 
     persistRememberedEmail(email, rememberDevice);
 
-    navigate(result.role === 'admin' ? '/admin/dashboard' : '/employee/dashboard', {
+    const goAdmin =
+      Boolean(result.hasAdminPortalAccess) ||
+      canAccessAdminPortal(permissions, result.role, activeCompanyId);
+
+    navigate(goAdmin ? '/admin/dashboard' : '/employee/dashboard', {
       replace: true,
     });
   };

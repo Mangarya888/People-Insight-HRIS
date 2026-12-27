@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Info } from 'lucide-react';
+import { AlertTriangle, Info } from 'lucide-react';
 import { StatusChip } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -112,6 +112,11 @@ export function SalaryComponentsTab({
     }
   };
 
+  const missingSalaryEmployees = React.useMemo(() => {
+    const coveredIds = new Set(components.map((c) => c.employee_id));
+    return employees.filter((emp) => !coveredIds.has(emp.id));
+  }, [components, employees]);
+
   return (
     <div className="space-y-6">
       <div className="flex items-start gap-2.5 rounded-lg border border-[var(--info-border)] bg-[var(--info-bg)]/55 px-4 py-2.5 text-xs text-[var(--info-text)]">
@@ -122,6 +127,36 @@ export function SalaryComponentsTab({
           profil pajak masing-masing karyawan.
         </p>
       </div>
+      {missingSalaryEmployees.length > 0 ? (
+        <div
+          role="status"
+          className="flex items-start gap-2.5 rounded-lg border border-[var(--warning-border)] bg-[var(--warning-bg)] px-4 py-3 text-xs text-[var(--warning-text)]"
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <div className="space-y-1.5">
+            <p className="font-semibold">
+              Belum memiliki komponen gaji ({missingSalaryEmployees.length} karyawan)
+            </p>
+            <p className="opacity-90">
+              Pilih karyawan di bawah ini untuk langsung melengkapi gaji pokok sebelum generate
+              payroll (termasuk karyawan nonaktif yang masih aktif selama periode payroll terkait):
+            </p>
+            <div className="flex flex-wrap gap-1.5 pt-0.5">
+              {missingSalaryEmployees.map((emp) => (
+                <button
+                  key={emp.id}
+                  type="button"
+                  onClick={() => handleSelectComponentEmployee(emp.id)}
+                  className="rounded-md border border-[var(--warning-border)] bg-card px-2 py-1 text-xs font-medium text-foreground transition-colors hover:bg-secondary"
+                >
+                  {emp.employee_code} · {emp.full_name}
+                  {emp.status === 'inactive' ? ' (Nonaktif)' : ''}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      ) : null}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <form
           onSubmit={handleSaveSalaryComponent}
@@ -147,6 +182,7 @@ export function SalaryComponentsTab({
               {employees.map((emp) => (
                 <option key={emp.id} value={emp.id}>
                   {emp.employee_code} · {emp.full_name}
+                  {emp.status === 'inactive' ? ' (Nonaktif)' : ''}
                 </option>
               ))}
             </select>

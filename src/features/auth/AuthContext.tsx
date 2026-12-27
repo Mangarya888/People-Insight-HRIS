@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { AuthContext, type AuthState } from '@/features/auth/useAuth';
+import { canAccessAdminPortal } from '@/features/rbac/usePermission';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import type {
   CompanySummary,
@@ -42,6 +43,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [switchingCompany, setSwitchingCompany] = React.useState(false);
   const switchSeqRef = React.useRef(0);
   const contextRef = React.useRef<SessionContext | null>(null);
+  const permissionsRef = React.useRef<MyPermissionsResponse | null>(null);
+  const activeCompanyIdRef = React.useRef<string | null>(null);
   const inFlightContextRef = React.useRef<Promise<SessionContext | null> | null>(null);
   const signInCycleRef = React.useRef<{
     resolved: boolean;
@@ -51,6 +54,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const fetchCompaniesSafe = React.useCallback(async () => {
     if (!supabase || !isSupabaseConfigured) {
+      activeCompanyIdRef.current = null;
       setCompanies([]);
       setActiveCompanyId(null);
       return;
@@ -58,14 +62,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const { data, error } = await supabase.rpc('get_my_companies');
       if (error || !data) {
+        activeCompanyIdRef.current = null;
         setCompanies([]);
         setActiveCompanyId(null);
         return;
       }
       const parsed = data as MyCompaniesResponse;
+      const nextActiveCompanyId = parsed.active_company_id ?? null;
+      activeCompanyIdRef.current = nextActiveCompanyId;
       setCompanies(parsed.companies ?? []);
-      setActiveCompanyId(parsed.active_company_id ?? null);
+      setActiveCompanyId(nextActiveCompanyId);
     } catch {
+      activeCompanyIdRef.current = null;
       setCompanies([]);
       setActiveCompanyId(null);
     }
@@ -73,6 +81,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const fetchPermissionsSafe = React.useCallback(async () => {
     if (!supabase || !isSupabaseConfigured) {
+      permissionsRef.current = null;
       setPermissions(null);
       setPermissionsError(null);
       setPermissionsLoading(false);
@@ -83,13 +92,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const { data, error } = await supabase.rpc('get_my_permissions');
       if (error || !data) {
         // Additive & backward-compatible if migration 0013 is not applied yet
+        permissionsRef.current = null;
         setPermissions(null);
         setPermissionsError(error ? error.message : null);
         return;
       }
-      setPermissions(data as MyPermissionsResponse);
+      const parsedPerms = data as MyPermissionsResponse;
+      permissionsRef.current = parsedPerms;
+      setPermissions(parsedPerms);
       setPermissionsError(null);
     } catch (err) {
+      permissionsRef.current = null;
       setPermissions(null);
       setPermissionsError(
         err instanceof Error ? err.message : 'Gagal memuat hak akses pengguna.',
@@ -221,6 +234,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!mounted) return;
       if (event === 'SIGNED_OUT') {
         contextRef.current = null;
+        permissionsRef.current = null;
+        activeCompanyIdRef.current = null;
         setContext(null);
         setPermissions(null);
         setPermissionsError(null);
@@ -275,7 +290,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           };
         }
 
-        return { ok: true, role: loaded.role };
+        const hasAdminPortalAccess = canAccessAdminPortal(
+          permissionsRef.current,
+          loaded.role,
+          activeCompanyIdRef.current,
+        );
+
+        return { ok: true, role: loaded.role, hasAdminPortalAccess };
       } finally {
         signInCycleRef.current = null;
       }
@@ -288,6 +309,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await supabase.auth.signOut();
     }
     contextRef.current = null;
+    permissionsRef.current = null;
+    activeCompanyIdRef.current = null;
     setContext(null);
     setPermissions(null);
     setPermissionsError(null);

@@ -20,7 +20,12 @@ export interface AuthState {
   signIn: (
     email: string,
     password: string,
-  ) => Promise<{ ok: boolean; error?: string; role?: UserRole }>;
+  ) => Promise<{
+    ok: boolean;
+    error?: string;
+    role?: UserRole;
+    hasAdminPortalAccess?: boolean;
+  }>;
   signOut: () => Promise<void>;
   refreshContext: () => Promise<void>;
   refreshPermissions?: () => Promise<void>;

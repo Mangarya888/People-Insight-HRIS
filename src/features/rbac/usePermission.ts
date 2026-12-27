@@ -151,6 +151,55 @@ export function hasOperationalConsoleAccess(
   return hasActiveDirect || getActiveDelegatedGrants(perms, activeCompanyId).length > 0;
 }
 
+export const ADMIN_PORTAL_ROLE_CODES = new Set([
+  'super_admin',
+  'group_admin',
+  'company_admin',
+]);
+
+export const ADMIN_DASHBOARD_PERMISSIONS = [
+  'reports.view',
+  'employee.view',
+  'attendance.view',
+  'leave.view',
+  'overtime.view',
+  'payroll.view',
+  'organization.view',
+  'access_control.view',
+] as const;
+
+export function canAccessAdminPortal(
+  perms: MyPermissionsResponse | null | undefined,
+  legacyRole: 'admin' | 'employee' | undefined,
+  activeCompanyId?: string | null,
+): boolean {
+  if (!legacyRole) return false;
+  if (legacyRole === 'admin') return true;
+  if (!perms) return false;
+
+  const hasExplicitAdminRole = (perms.roles ?? []).some((role) => {
+    if (!ADMIN_PORTAL_ROLE_CODES.has(role.role_code)) return false;
+    if (
+      activeCompanyId &&
+      role.scope_type === 'company' &&
+      role.scope_id &&
+      role.scope_id !== activeCompanyId
+    ) {
+      return false;
+    }
+    return true;
+  });
+  if (hasExplicitAdminRole) return true;
+
+  return (
+    hasOperationalConsoleAccess(perms, legacyRole, activeCompanyId) &&
+    evaluateOperationalPermissions(perms, legacyRole, [...ADMIN_DASHBOARD_PERMISSIONS], {
+      scope: 'any',
+      activeCompanyId,
+    })
+  );
+}
+
 /**
  * Informational UI permission helper. Backend PostgreSQL RPCs & RLS remain authoritative.
  */
