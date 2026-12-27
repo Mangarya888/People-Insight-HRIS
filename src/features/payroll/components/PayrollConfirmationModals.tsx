@@ -6,6 +6,7 @@ import { formatCurrency } from '@/lib/format';
 import type {
   PayrollPeriod,
   PayrollRecord,
+  PayrollRecordLineItem,
   PayrollStatutoryBreakdown,
 } from '@/types/domain';
 
@@ -26,6 +27,7 @@ interface PayrollConfirmationModalsProps {
   previewUrl: string | null;
   selectedRecord: PayrollRecord | null;
   selectedBreakdown: PayrollStatutoryBreakdown | null;
+  selectedLineItems?: PayrollRecordLineItem[];
   onClosePreview: () => void;
 }
 
@@ -46,6 +48,7 @@ export function PayrollConfirmationModals({
   previewUrl,
   selectedRecord,
   selectedBreakdown,
+  selectedLineItems = [],
   onClosePreview,
 }: PayrollConfirmationModalsProps) {
   return (
@@ -127,7 +130,9 @@ export function PayrollConfirmationModals({
                   size="sm"
                   onClick={() => {
                     const slip = toPayslipView(selectedRecord, selectedPeriod);
-                    if (selectedBreakdown) {
+                    if (selectedLineItems.length > 0) {
+                      downloadPayslipPdf(slip, activeCurrency, selectedBreakdown, selectedLineItems);
+                    } else if (selectedBreakdown) {
                       downloadPayslipPdf(slip, activeCurrency, selectedBreakdown);
                     } else {
                       downloadPayslipPdf(slip, activeCurrency);

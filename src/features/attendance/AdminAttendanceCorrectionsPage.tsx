@@ -2,11 +2,13 @@ import * as React from 'react';
 import { Download, ExternalLink, FileCheck2, Loader2, Paperclip, ShieldAlert, X } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { AdminPaginationFooter } from '@/components/common/AdminPaginationFooter';
+import { BulkApprovalBar } from '@/components/common/BulkApprovalBar';
 import { EmptyState } from '@/components/common/EmptyState';
 import { PageHeader } from '@/components/common/PageHeader';
 import { RealtimeLiveBadge } from '@/components/common/RealtimeLiveBadge';
 import { StatusChip } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
+import { processApprovalAction } from '@/features/approvals/approvalEngineService';
 import { AttendanceCorrectionTimeline } from '@/features/attendance/AttendanceCorrectionTimeline';
 import {
   createCorrectionEvidenceSignedUrl,
@@ -18,6 +20,10 @@ import { useAuth } from '@/features/auth/useAuth';
 import { getLeaveDisplayStatus } from '@/features/leaves/leaveService';
 import { usePermission } from '@/features/rbac/usePermission';
 import { useCompanyRealtimeSync } from '@/hooks/useCompanyRealtimeSync';
+import {
+  makeBulkApprovalIdempotencyKey,
+  runBulkApprovalByEmployee,
+} from '@/lib/bulkApproval';
 import { buildSafeCsv, triggerCsvDownload } from '@/lib/csv';
 import { formatDateID } from '@/lib/format';
 import { formatTimeInTimezone, getTodayInTimezoneISO } from '@/lib/geo';
@@ -69,30 +75,42 @@ export function AdminAttendanceCorrectionsPage() {
   const [note, setNote] = React.useState('');
   const [reviewError, setReviewError] = React.useState<string | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
+  const [selectedIds, setSelectedIds] = React.useState<Set<string>>(() => new Set());
 
-  const loadAll = React.useCallback(async (silent = false) => {
-    if (!silent) {
-      setLoading(true);
-      setErrorMsg(null);
-    }
-    try {
-      const data = await listAdminAttendanceCorrections();
-      setItems(data);
-      setPageMeta(getPaginationMeta(data));
-    } catch (err) {
+  const queryMode: 'pending' | 'history' = tab === 'history' ? 'history' : 'pending';
+
+  const loadAll = React.useCallback(
+    async (silent = false) => {
       if (!silent) {
-        setErrorMsg(err instanceof Error ? err.message : 'Gagal memuat daftar koreksi absensi.');
+        setLoading(true);
+        setErrorMsg(null);
       }
-    } finally {
-      if (!silent) {
-        setLoading(false);
+      try {
+        const data = await listAdminAttendanceCorrections(
+          queryMode === 'pending' ? { status: 'pending' } : undefined,
+        );
+        setItems(data);
+        setPageMeta(getPaginationMeta(data));
+      } catch (err) {
+        if (!silent) {
+          setErrorMsg(err instanceof Error ? err.message : 'Gagal memuat daftar koreksi absensi.');
+        }
+      } finally {
+        if (!silent) {
+          setLoading(false);
+        }
       }
-    }
-  }, []);
+    },
+    [queryMode],
+  );
 
   React.useEffect(() => {
     void loadAll();
-  }, [loadAll]);
+  }, [loadAll, activeCompanyId]);
+
+  React.useEffect(() => {
+    setSelectedIds(new Set());
+  }, [tab, activeCompanyId]);
 
   const handleLoadMore = React.useCallback(async () => {
     if (loadingMore || !pageMeta.hasMore) return;
@@ -101,6 +119,7 @@ export function AdminAttendanceCorrectionsPage() {
       const nextRows = await listAdminAttendanceCorrections({
         page: pageMeta.page + 1,
         pageSize: pageMeta.pageSize,
+        ...(queryMode === 'pending' ? { status: 'pending' } : {}),
       });
       setItems((prev) => mergeUniqueById(prev, nextRows));
       setPageMeta(getPaginationMeta(nextRows));
@@ -111,7 +130,7 @@ export function AdminAttendanceCorrectionsPage() {
     } finally {
       setLoadingMore(false);
     }
-  }, [loadingMore, pageMeta]);
+  }, [loadingMore, pageMeta, queryMode]);
 
   const realtimeTables = React.useMemo(
     () => ['attendance_correction_requests'] as const,
@@ -156,6 +175,55 @@ export function AdminAttendanceCorrectionsPage() {
 
   const visible =
     tab === 'pending_hr' ? pendingHr : tab === 'pending_manager' ? pendingMgr : historyList;
+
+  const showBulkSelection = tab === 'pending_hr' && canManageAttendance;
+
+  React.useEffect(() => {
+    if (!showBulkSelection) return;
+    const validIds = new Set(pendingHr.map((r) => r.id));
+    setSelectedIds((prev) => {
+      if (prev.size === 0) return prev;
+      let changed = false;
+      const next = new Set<string>();
+      for (const id of prev) {
+        if (validIds.has(id)) {
+          next.add(id);
+        } else {
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [pendingHr, showBulkSelection]);
+
+  const allVisibleSelected =
+    showBulkSelection &&
+    visible.length > 0 &&
+    visible.every((r) => selectedIds.has(r.id));
+
+  const toggleSelectAllVisible = () => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (allVisibleSelected) {
+        for (const r of visible) next.delete(r.id);
+      } else {
+        for (const r of visible) next.add(r.id);
+      }
+      return next;
+    });
+  };
+
+  const toggleSelectOne = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  };
 
   const openDetail = async (req: AttendanceCorrectionRequest) => {
     setSelected(req);
@@ -206,11 +274,19 @@ export function AdminAttendanceCorrectionsPage() {
 
     setSubmitting(true);
     try {
-      await reviewAttendanceCorrection({
-        correctionId: selected.id,
-        decision,
-        note: note.trim() || undefined,
-      });
+      if (selected.approval_instance_id) {
+        await processApprovalAction({
+          instanceId: selected.approval_instance_id,
+          action: decision,
+          note: note.trim() || undefined,
+        });
+      } else {
+        await reviewAttendanceCorrection({
+          correctionId: selected.id,
+          decision,
+          note: note.trim() || undefined,
+        });
+      }
       setToastMsg(
         decision === 'approved'
           ? 'Koreksi absensi disetujui dan langsung diperbarui ke catatan absensi.'
@@ -324,10 +400,76 @@ export function AdminAttendanceCorrectionsPage() {
           </button>
         </div>
 
+        {showBulkSelection ? (
+          <BulkApprovalBar
+            selectedCount={selectedIds.size}
+            itemLabel="koreksi absensi"
+            onClearSelection={() => setSelectedIds(new Set())}
+            onConfirmBulk={async ({ decision, note: bulkNote, onProgress }) => {
+              const targetRows = pendingHr.filter((item) => selectedIds.has(item.id));
+              const batchNonce =
+                typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+                  ? crypto.randomUUID()
+                  : String(Date.now());
+              return runBulkApprovalByEmployee(
+                targetRows,
+                (row) => row.employee_id,
+                (row) =>
+                  `${row.employee?.employee_code ?? ''} · ${row.employee?.full_name ?? row.employee_id} (${formatDateID(row.work_date)})`,
+                async (row) => {
+                  if (row.approval_instance_id) {
+                    await processApprovalAction({
+                      instanceId: row.approval_instance_id,
+                      action: decision,
+                      note: bulkNote,
+                      idempotencyKey: makeBulkApprovalIdempotencyKey(
+                        'correction',
+                        decision,
+                        row.id,
+                        batchNonce,
+                      ),
+                    });
+                  } else {
+                    await reviewAttendanceCorrection({
+                      correctionId: row.id,
+                      decision,
+                      note: bulkNote,
+                    });
+                  }
+                },
+                onProgress,
+                4,
+              );
+            }}
+            onDone={async (res, decision) => {
+              if (res.succeeded > 0) {
+                setToastMsg(
+                  decision === 'approved'
+                    ? `${res.succeeded} dari ${res.total} koreksi absensi berhasil disetujui.`
+                    : `${res.succeeded} dari ${res.total} koreksi absensi berhasil ditolak.`,
+                );
+                await loadAll(true);
+              }
+            }}
+          />
+        ) : null}
+
         <div className="overflow-x-auto rounded-xl border border-border bg-card">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-border bg-secondary/40 text-xs font-medium text-muted-foreground">
               <tr>
+                {showBulkSelection ? (
+                  <th className="w-10 px-3 py-3">
+                    <input
+                      type="checkbox"
+                      checked={allVisibleSelected}
+                      onChange={toggleSelectAllVisible}
+                      disabled={visible.length === 0}
+                      aria-label="Pilih semua pengajuan koreksi menunggu HR"
+                      className="h-4 w-4 rounded border-input accent-primary"
+                    />
+                  </th>
+                ) : null}
                 <th className="px-4 py-3">Karyawan</th>
                 <th className="px-4 py-3">Tanggal &amp; Jenis</th>
                 <th className="px-4 py-3">Asal vs Usulan</th>
@@ -338,13 +480,13 @@ export function AdminAttendanceCorrectionsPage() {
             <tbody className="divide-y divide-border">
               {loading ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-8 text-center text-muted-foreground">
+                  <td colSpan={showBulkSelection ? 6 : 5} className="px-4 py-8 text-center text-muted-foreground">
                     Memuat pengajuan koreksi absensi…
                   </td>
                 </tr>
               ) : visible.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-4">
+                  <td colSpan={showBulkSelection ? 6 : 5} className="px-4 py-4">
                     <EmptyState
                       compact
                       icon={FileCheck2}
@@ -359,6 +501,17 @@ export function AdminAttendanceCorrectionsPage() {
                   const repeated = (countByEmployee.get(req.employee_id) ?? 0) >= 3;
                   return (
                     <tr key={req.id} className="hover:bg-secondary/20">
+                      {showBulkSelection ? (
+                        <td className="w-10 px-3 py-3">
+                          <input
+                            type="checkbox"
+                            checked={selectedIds.has(req.id)}
+                            onChange={() => toggleSelectOne(req.id)}
+                            aria-label={`Pilih koreksi ${req.employee?.full_name ?? req.id}`}
+                            className="h-4 w-4 rounded border-input accent-primary"
+                          />
+                        </td>
+                      ) : null}
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-1.5 font-medium text-foreground">
                           <span>{req.employee?.full_name ?? req.employee_id}</span>

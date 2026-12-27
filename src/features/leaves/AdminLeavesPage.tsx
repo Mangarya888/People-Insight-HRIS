@@ -1,8 +1,9 @@
 import * as React from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarDays, ExternalLink, X } from 'lucide-react';
+import { CalendarDays, ExternalLink, Loader2, Paperclip, X } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { AdminPaginationFooter } from '@/components/common/AdminPaginationFooter';
+import { BulkApprovalBar } from '@/components/common/BulkApprovalBar';
 import { PageHeader } from '@/components/common/PageHeader';
 import { RealtimeLiveBadge } from '@/components/common/RealtimeLiveBadge';
 import { StatusChip } from '@/components/common/StatusChip';
@@ -21,6 +22,10 @@ import {
 } from '@/features/leaves/leaveService';
 import { usePermission } from '@/features/rbac/usePermission';
 import { useCompanyRealtimeSync } from '@/hooks/useCompanyRealtimeSync';
+import {
+  makeBulkApprovalIdempotencyKey,
+  runBulkApprovalByEmployee,
+} from '@/lib/bulkApproval';
 import { mapFriendlyError } from '@/lib/friendlyErrors';
 import { formatDateID } from '@/lib/format';
 import {
@@ -54,8 +59,11 @@ export function AdminLeavesPage() {
 
   const [selected, setSelected] = React.useState<LeaveRequest | null>(null);
   const [evidenceUrl, setEvidenceUrl] = React.useState<string | null>(null);
+  const [evidenceLoading, setEvidenceLoading] = React.useState(false);
+  const [evidenceError, setEvidenceError] = React.useState<string | null>(null);
   const [logs, setLogs] = React.useState<LeaveApprovalLog[]>([]);
   const [logsLoading, setLogsLoading] = React.useState(false);
+  const [selectedIds, setSelectedIds] = React.useState<Set<string>>(() => new Set());
 
   const [rejectNote, setRejectNote] = React.useState('');
   const [reviewError, setReviewError] = React.useState<string | null>(null);
@@ -70,25 +78,32 @@ export function AdminLeavesPage() {
   });
   const [loadingMore, setLoadingMore] = React.useState(false);
 
-  const loadLeaves = React.useCallback(async (silent = false) => {
-    if (!silent) {
-      setLoading(true);
-      setErrorMsg(null);
-    }
-    try {
-      const data = await listAdminLeaves();
-      setLeaves(data);
-      setPageMeta(getPaginationMeta(data));
-    } catch (err) {
+  const queryMode: 'pending' | 'history' = tab === 'history' ? 'history' : 'pending';
+
+  const loadLeaves = React.useCallback(
+    async (silent = false) => {
       if (!silent) {
-        setErrorMsg(mapFriendlyError(err, 'Gagal memuat pengajuan izin.'));
+        setLoading(true);
+        setErrorMsg(null);
       }
-    } finally {
-      if (!silent) {
-        setLoading(false);
+      try {
+        const data = await listAdminLeaves(
+          queryMode === 'pending' ? { status: 'pending' } : undefined,
+        );
+        setLeaves(data);
+        setPageMeta(getPaginationMeta(data));
+      } catch (err) {
+        if (!silent) {
+          setErrorMsg(mapFriendlyError(err, 'Gagal memuat pengajuan izin.'));
+        }
+      } finally {
+        if (!silent) {
+          setLoading(false);
+        }
       }
-    }
-  }, []);
+    },
+    [queryMode],
+  );
 
   const handleLoadMore = React.useCallback(async () => {
     if (loadingMore || !pageMeta.hasMore) return;
@@ -97,6 +112,7 @@ export function AdminLeavesPage() {
       const nextRows = await listAdminLeaves({
         page: pageMeta.page + 1,
         pageSize: pageMeta.pageSize,
+        ...(queryMode === 'pending' ? { status: 'pending' as const } : {}),
       });
       setLeaves((prev) => mergeUniqueById(prev, nextRows));
       setPageMeta(getPaginationMeta(nextRows));
@@ -105,11 +121,15 @@ export function AdminLeavesPage() {
     } finally {
       setLoadingMore(false);
     }
-  }, [loadingMore, pageMeta]);
+  }, [loadingMore, pageMeta, queryMode]);
 
   React.useEffect(() => {
     void loadLeaves();
   }, [loadLeaves, activeCompanyId, companySwitchNonce]);
+
+  React.useEffect(() => {
+    setSelectedIds(new Set());
+  }, [tab, activeCompanyId, companySwitchNonce]);
 
   const realtimeTables = React.useMemo(() => ['leave_requests'] as const, []);
   const handleRealtimeRefresh = React.useCallback(() => {
@@ -170,27 +190,97 @@ export function AdminLeavesPage() {
     searchQuery.trim() || leaveTypeFilter !== 'all' || statusFilter !== 'all',
   );
 
+  const showBulkSelection = tab === 'pending_hr' && canFinalApproveLeave;
+
+  React.useEffect(() => {
+    if (!showBulkSelection) return;
+    const validIds = new Set(pendingHrList.map((l) => l.id));
+    setSelectedIds((prev) => {
+      if (prev.size === 0) return prev;
+      let changed = false;
+      const next = new Set<string>();
+      for (const id of prev) {
+        if (validIds.has(id)) {
+          next.add(id);
+        } else {
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [pendingHrList, showBulkSelection]);
+
+  const visibleSelectableIds = React.useMemo(
+    () => (showBulkSelection ? visibleLeaves.map((l) => l.id) : []),
+    [showBulkSelection, visibleLeaves],
+  );
+
+  const allVisibleSelected =
+    visibleSelectableIds.length > 0 &&
+    visibleSelectableIds.every((id) => selectedIds.has(id));
+
+  const toggleSelectAllVisible = () => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (allVisibleSelected) {
+        for (const id of visibleSelectableIds) next.delete(id);
+      } else {
+        for (const id of visibleSelectableIds) next.add(id);
+      }
+      return next;
+    });
+  };
+
+  const toggleSelectOne = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  };
+
   const openDetail = async (lv: LeaveRequest) => {
     setSelected(lv);
     setEvidenceUrl(null);
+    setEvidenceLoading(false);
+    setEvidenceError(null);
     setRejectNote('');
     setReviewError(null);
     setConfirmEscalate(false);
     setLogs([]);
     setLogsLoading(true);
 
-    const logPromise = getLeaveApprovalLogs(lv.id)
-      .then((res) => setLogs(res))
-      .catch(() => setLogs([]))
-      .finally(() => setLogsLoading(false));
+    try {
+      const res = await getLeaveApprovalLogs(lv.id);
+      setLogs(res);
+    } catch {
+      setLogs([]);
+    } finally {
+      setLogsLoading(false);
+    }
+  };
 
-    const urlPromise = lv.evidence_path
-      ? createLeaveEvidenceSignedUrl(lv.evidence_path)
-          .then((url) => setEvidenceUrl(url))
-          .catch(() => setEvidenceUrl(null))
-      : Promise.resolve();
-
-    await Promise.all([logPromise, urlPromise]);
+  const handleViewEvidence = async () => {
+    if (!selected?.evidence_path || evidenceLoading) return;
+    setEvidenceLoading(true);
+    setEvidenceError(null);
+    try {
+      const signedUrl = await createLeaveEvidenceSignedUrl(selected.evidence_path);
+      setEvidenceUrl(signedUrl);
+      window.open(signedUrl, '_blank', 'noopener,noreferrer');
+    } catch (err) {
+      setEvidenceError(
+        err instanceof Error
+          ? err.message
+          : 'Gagal memuat bukti lampiran. Silakan coba beberapa saat lagi.',
+      );
+    } finally {
+      setEvidenceLoading(false);
+    }
   };
 
   const handleDecision = async (decision: 'approved' | 'rejected') => {
@@ -412,6 +502,60 @@ export function AdminLeavesPage() {
           ) : null}
         </div>
 
+        {showBulkSelection ? (
+          <BulkApprovalBar
+            selectedCount={selectedIds.size}
+            itemLabel="pengajuan izin & cuti"
+            onClearSelection={() => setSelectedIds(new Set())}
+            onConfirmBulk={async ({ decision, note, onProgress }) => {
+              const targetRows = pendingHrList.filter((item) => selectedIds.has(item.id));
+              const batchNonce =
+                typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+                  ? crypto.randomUUID()
+                  : String(Date.now());
+              return runBulkApprovalByEmployee(
+                targetRows,
+                (row) => row.employee_id,
+                (row) =>
+                  `${row.employee?.employee_code ?? ''} · ${row.employee?.full_name ?? row.employee_id} (${formatDateID(row.start_date)})`,
+                async (row) => {
+                  if (row.approval_instance_id) {
+                    await processApprovalAction({
+                      instanceId: row.approval_instance_id,
+                      action: decision,
+                      note,
+                      idempotencyKey: makeBulkApprovalIdempotencyKey(
+                        'leave',
+                        decision,
+                        row.id,
+                        batchNonce,
+                      ),
+                    });
+                  } else {
+                    await reviewLeaveRequest({
+                      leaveId: row.id,
+                      decision,
+                      note,
+                    });
+                  }
+                },
+                onProgress,
+                4,
+              );
+            }}
+            onDone={async (res, decision) => {
+              if (res.succeeded > 0) {
+                setToastMsg(
+                  decision === 'approved'
+                    ? `${res.succeeded} dari ${res.total} pengajuan izin berhasil disetujui.`
+                    : `${res.succeeded} dari ${res.total} pengajuan izin berhasil ditolak.`,
+                );
+                await loadLeaves(true);
+              }
+            }}
+          />
+        ) : null}
+
         {loading ? (
           <div className="rounded-[10px] border border-border bg-card p-8 text-center text-sm text-muted-foreground" aria-busy="true">
             Memuat pengajuan izin…
@@ -422,6 +566,18 @@ export function AdminLeavesPage() {
               <table className="w-full min-w-[740px] text-left text-sm">
                 <thead>
                   <tr className="border-b border-border bg-secondary/50 text-xs font-medium text-muted-foreground">
+                    {showBulkSelection ? (
+                      <th className="h-11 w-10 px-3">
+                        <input
+                          type="checkbox"
+                          checked={allVisibleSelected}
+                          onChange={toggleSelectAllVisible}
+                          disabled={visibleSelectableIds.length === 0}
+                          aria-label="Pilih semua pengajuan izin menunggu HR"
+                          className="h-4 w-4 rounded border-input accent-primary"
+                        />
+                      </th>
+                    ) : null}
                     <th className="h-11 px-4">Karyawan</th>
                     <th className="h-11 px-4">Jenis</th>
                     <th className="h-11 px-4">Rentang tanggal</th>
@@ -433,7 +589,7 @@ export function AdminLeavesPage() {
                 <tbody className="divide-y divide-border">
                   {visibleLeaves.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="px-4 py-10 text-center">
+                      <td colSpan={showBulkSelection ? 7 : 6} className="px-4 py-10 text-center">
                         <div className="mx-auto max-w-md space-y-2.5">
                           <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-accent text-primary">
                             <CalendarDays className="h-5 w-5" aria-hidden="true" />
@@ -462,13 +618,32 @@ export function AdminLeavesPage() {
                       const st = getLeaveDisplayStatus(lv.status, lv.approval_stage);
                       return (
                         <tr key={lv.id} className="hover:bg-secondary/40">
+                          {showBulkSelection ? (
+                            <td className="w-10 px-3 py-3">
+                              <input
+                                type="checkbox"
+                                checked={selectedIds.has(lv.id)}
+                                onChange={() => toggleSelectOne(lv.id)}
+                                aria-label={`Pilih pengajuan ${lv.employee?.full_name ?? lv.id}`}
+                                className="h-4 w-4 rounded border-input accent-primary"
+                              />
+                            </td>
+                          ) : null}
                           <td className="px-4 py-3 font-medium">
                             {lv.employee?.full_name ?? '—'}{' '}
                             <span className="text-xs text-muted-foreground">
                               ({lv.employee?.employee_code ?? '—'})
                             </span>
                           </td>
-                          <td className="px-4 py-3">{LEAVE_TYPE_LABEL[lv.leave_type]}</td>
+                          <td className="px-4 py-3">
+                            <div>{LEAVE_TYPE_LABEL[lv.leave_type]}</div>
+                            {lv.evidence_path ? (
+                              <span className="mt-1 inline-flex items-center gap-1 rounded-md border border-border bg-secondary/50 px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+                                <Paperclip className="h-3 w-3 shrink-0" aria-hidden="true" />
+                                Ada lampiran
+                              </span>
+                            ) : null}
+                          </td>
                           <td className="px-4 py-3 tabular-nums">
                             {formatDateID(lv.start_date)} – {formatDateID(lv.end_date)}
                           </td>
@@ -572,17 +747,52 @@ export function AdminLeavesPage() {
                 </div>
               ) : null}
 
-              {selected.evidence_path && evidenceUrl ? (
-                <div>
-                  <a
-                    href={evidenceUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline"
-                  >
-                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                    Lihat bukti lampiran (60 detik)
-                  </a>
+              {selected.evidence_path ? (
+                <div className="space-y-2 rounded-lg border border-border bg-secondary/30 p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground">
+                      <Paperclip className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                      Bukti Lampiran
+                    </span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => void handleViewEvidence()}
+                      disabled={evidenceLoading}
+                    >
+                      {evidenceLoading ? (
+                        <>
+                          <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                          Memuat bukti…
+                        </>
+                      ) : (
+                        <>
+                          <ExternalLink className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                          Lihat Bukti Lampiran
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                  {evidenceUrl ? (
+                    <a
+                      href={evidenceUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                    >
+                      <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                      Buka tautan bukti (berlaku 60 detik)
+                    </a>
+                  ) : null}
+                  {evidenceError ? (
+                    <div
+                      role="alert"
+                      className="rounded-md border border-[var(--danger-border)] bg-[var(--danger-bg)] px-2.5 py-1.5 text-xs text-[var(--danger-text)]"
+                    >
+                      {evidenceError}
+                    </div>
+                  ) : null}
                 </div>
               ) : null}
 

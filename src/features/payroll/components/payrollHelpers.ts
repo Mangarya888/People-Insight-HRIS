@@ -1,7 +1,124 @@
-import type { EmployeePayslip, PayrollPeriod, PayrollRecord } from '@/types/domain';
+import { getPaginationMeta, MAX_ADMIN_PAGE_SIZE, mergeUniqueById } from '@/lib/pagination';
+import type {
+  Employee,
+  EmployeePayslip,
+  PayrollComponentCalcMode,
+  PayrollComponentCategory,
+  PayrollPeriod,
+  PayrollRecord,
+} from '@/types/domain';
 
 export const MAX_COMPONENT_AMOUNT = 1_000_000_000;
 export const PAYROLL_PAGE_SIZE = 10;
+
+export interface CustomPayrollComponentPreset {
+  key: string;
+  label: string;
+  code: string;
+  name: string;
+  category: PayrollComponentCategory;
+  calcMode: PayrollComponentCalcMode;
+  isTaxable: boolean;
+  isBpjsBasis: boolean;
+  description: string;
+}
+
+export const CUSTOM_PAYROLL_PRESETS: ReadonlyArray<CustomPayrollComponentPreset> = [
+  {
+    key: 'tunjangan_jabatan',
+    label: 'Tunjangan Jabatan',
+    code: 'TUNJ_JABATAN',
+    name: 'Tunjangan Jabatan',
+    category: 'earning',
+    calcMode: 'fixed',
+    isTaxable: true,
+    isBpjsBasis: true,
+    description: 'Tunjangan rutin bulanan, objek PPh 21 & basis BPJS',
+  },
+  {
+    key: 'komisi_penjualan',
+    label: 'Komisi Penjualan',
+    code: 'KOMISI_SALES',
+    name: 'Komisi Penjualan',
+    category: 'earning',
+    calcMode: 'one_time',
+    isTaxable: true,
+    isBpjsBasis: false,
+    description: 'Pendapatan insidental 1 bulan, objek PPh 21',
+  },
+  {
+    key: 'subsidi_non_pajak',
+    label: 'Subsidi Non-Pajak',
+    code: 'SUBSIDI_NONPAJAK',
+    name: 'Subsidi Non-Pajak',
+    category: 'earning',
+    calcMode: 'fixed',
+    isTaxable: false,
+    isBpjsBasis: false,
+    description: 'Tunjangan tetap di luar objek PPh 21 & basis BPJS',
+  },
+  {
+    key: 'potongan_kasbon',
+    label: 'Potongan Kasbon',
+    code: 'POT_KASBON',
+    name: 'Potongan Kasbon',
+    category: 'deduction',
+    calcMode: 'one_time',
+    isTaxable: false,
+    isBpjsBasis: false,
+    description: 'Potongan cicilan 1 bulan (terpisah dari PPh 21/BPJS)',
+  },
+  {
+    key: 'potongan_koperasi',
+    label: 'Potongan Koperasi',
+    code: 'POT_KOPERASI',
+    name: 'Potongan Koperasi',
+    category: 'deduction',
+    calcMode: 'fixed',
+    isTaxable: false,
+    isBpjsBasis: false,
+    description: 'Potongan iuran rutin bulanan karyawan',
+  },
+];
+
+export function monthInputToPeriodStart(monthInput: string): string | null {
+  const trimmed = monthInput.trim();
+  if (!/^\d{4}-\d{2}$/.test(trimmed)) return null;
+  return `${trimmed}-01`;
+}
+
+export function formatCategoryLabel(category: PayrollComponentCategory): string {
+  return category === 'earning' ? 'Pendapatan' : 'Potongan';
+}
+
+export function formatCalcModeLabel(calcMode: PayrollComponentCalcMode): string {
+  switch (calcMode) {
+    case 'fixed':
+      return 'Tetap';
+    case 'per_attendance':
+      return 'Per Kehadiran';
+    case 'one_time':
+      return '1 Bulan';
+  }
+}
+
+export async function fetchAllEmployeesPaginated(
+  fetchPage: (page: number, pageSize: number) => Promise<Employee[]>,
+): Promise<Employee[]> {
+  const MAX_PAGES = 20;
+  let all: Employee[] = [];
+
+  for (let page = 1; page <= MAX_PAGES; page += 1) {
+    const batch = await fetchPage(page, MAX_ADMIN_PAGE_SIZE);
+    all = mergeUniqueById(all, batch);
+    const meta = getPaginationMeta(batch);
+    if (!meta.hasMore || batch.length === 0) {
+      break;
+    }
+  }
+
+  return all;
+}
 
 export async function callOptional<T>(invoke: () => Promise<T>, fallback: T): Promise<T> {
   try {
@@ -56,6 +173,12 @@ export function toPayslipView(rec: PayrollRecord, period: PayrollPeriod): Employ
     overtime_auto: rec.overtime_auto,
     overtime_manual_adjustment: rec.overtime_manual_adjustment,
     overtime: rec.overtime,
+    custom_earning_total: rec.custom_earning_total,
+    custom_deduction_total: rec.custom_deduction_total,
+    statutory_deduction_total: rec.statutory_deduction_total,
+    tax_allowance_total: rec.tax_allowance_total,
+    manual_bonus: rec.manual_bonus,
+    manual_deduction: rec.manual_deduction,
     bonus: rec.bonus,
     deduction: rec.deduction,
     gross: rec.gross,

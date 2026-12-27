@@ -1,12 +1,17 @@
 import * as React from 'react';
+import { CalendarPlus, Copy } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { PageHeader } from '@/components/common/PageHeader';
+import { Button } from '@/components/ui/button';
 import { useAuth } from '@/features/auth/useAuth';
-import { listDepartments, listEmployees } from '@/features/employees/employeeService';
+import { listDepartments } from '@/features/employees/employeeService';
 import { AdminShiftsPage } from '@/features/workforce/AdminShiftsPage';
+import { BulkShiftAssignModal } from '@/features/workforce/components/BulkShiftAssignModal';
+import { CopyScheduleModal } from '@/features/workforce/components/CopyScheduleModal';
 import { ScheduleCalendar } from '@/features/workforce/ScheduleCalendar';
 import { ShiftTemplateManager } from '@/features/workforce/ShiftTemplateManager';
 import {
+  listAllActiveEmployeesForScheduling,
   listEmployeeSchedules,
   listScheduleChangeLogs,
   listShiftTemplates,
@@ -14,7 +19,7 @@ import {
   listWorkforcePolicies,
 } from '@/features/workforce/workforceService';
 import { formatDateID } from '@/lib/format';
-import { getTodayWitaISO } from '@/lib/geo';
+import { getTodayInTimezoneISO } from '@/lib/geo';
 import type {
   Department,
   Employee,
@@ -42,10 +47,17 @@ function getDateWindow(anchor: string, mode: 'week' | 'month'): { startDate: str
 }
 
 export function AdminSchedulingPage() {
-  const { activeCompanyId } = useAuth();
+  const { activeCompanyId, companies } = useAuth();
+  const activeCompany = (companies ?? []).find((c) => c.id === activeCompanyId) ?? null;
+  const activeTimezone = activeCompany?.timezone ?? 'Asia/Makassar';
+  const todayLocalISO = getTodayInTimezoneISO(activeTimezone);
+
   const [tab, setTab] = React.useState<SchedulingTab>('calendar');
   const [viewMode, setViewMode] = React.useState<'week' | 'month'>('week');
-  const [anchorDate, setAnchorDate] = React.useState(getTodayWitaISO());
+  const [anchorDate, setAnchorDate] = React.useState(todayLocalISO);
+  const [deptFilter, setDeptFilter] = React.useState('');
+  const [bulkModalOpen, setBulkModalOpen] = React.useState(false);
+  const [copyModalOpen, setCopyModalOpen] = React.useState(false);
   const [loading, setLoading] = React.useState(true);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
 
@@ -57,6 +69,11 @@ export function AdminSchedulingPage() {
   const [employees, setEmployees] = React.useState<Employee[]>([]);
   const [departments, setDepartments] = React.useState<Department[]>([]);
 
+  React.useEffect(() => {
+    setAnchorDate(getTodayInTimezoneISO(activeTimezone));
+    setDeptFilter('');
+  }, [activeCompanyId, activeTimezone]);
+
   const loadAll = React.useCallback(async () => {
     setLoading(true);
     setErrorMsg(null);
@@ -66,9 +83,13 @@ export function AdminSchedulingPage() {
         listWorkforcePolicies(),
         listShifts(),
         listShiftTemplates(),
-        listEmployeeSchedules({ startDate, endDate }),
+        listEmployeeSchedules({
+          startDate,
+          endDate,
+          departmentId: deptFilter || null,
+        }),
         listScheduleChangeLogs(),
-        listEmployees(activeCompanyId),
+        listAllActiveEmployeesForScheduling(activeCompanyId),
         listDepartments(),
       ]);
       setPolicies(pols);
@@ -83,7 +104,7 @@ export function AdminSchedulingPage() {
     } finally {
       setLoading(false);
     }
-  }, [activeCompanyId, anchorDate, viewMode]);
+  }, [activeCompanyId, anchorDate, viewMode, deptFilter]);
 
   React.useEffect(() => {
     void loadAll();
@@ -95,6 +116,18 @@ export function AdminSchedulingPage() {
         <PageHeader
           title="Shift & Jadwal"
           description="Atur kebijakan jam kerja, shift reguler/malam/fleksibel, template rotasi, dan kalender jadwal karyawan."
+          action={
+            <div className="flex flex-wrap items-center gap-2">
+              <Button type="button" variant="outline" size="sm" onClick={() => setCopyModalOpen(true)}>
+                <Copy className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                Salin Jadwal
+              </Button>
+              <Button type="button" size="sm" onClick={() => setBulkModalOpen(true)}>
+                <CalendarPlus className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                Atur Shift Massal
+              </Button>
+            </div>
+          }
         />
 
         {errorMsg ? (
@@ -136,6 +169,9 @@ export function AdminSchedulingPage() {
           <ScheduleCalendar
             schedules={schedules}
             employees={employees}
+            departments={departments}
+            departmentFilter={deptFilter}
+            onDepartmentFilterChange={setDeptFilter}
             shifts={shifts}
             viewMode={viewMode}
             anchorDate={anchorDate}
@@ -148,6 +184,7 @@ export function AdminSchedulingPage() {
           <AdminShiftsPage
             shifts={shifts}
             policies={policies}
+            timeZone={activeTimezone}
             loading={loading}
             onRefresh={loadAll}
           />
@@ -205,6 +242,27 @@ export function AdminSchedulingPage() {
             </table>
           </div>
         )}
+
+        <BulkShiftAssignModal
+          open={bulkModalOpen}
+          onClose={() => setBulkModalOpen(false)}
+          companyId={activeCompanyId}
+          defaultStartDate={anchorDate}
+          employees={employees}
+          departments={departments}
+          shifts={shifts}
+          onApplied={loadAll}
+        />
+
+        <CopyScheduleModal
+          open={copyModalOpen}
+          onClose={() => setCopyModalOpen(false)}
+          companyId={activeCompanyId}
+          todayIso={todayLocalISO}
+          employees={employees}
+          departments={departments}
+          onApplied={loadAll}
+        />
       </div>
     </AppShell>
   );

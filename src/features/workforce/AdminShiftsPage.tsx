@@ -3,14 +3,17 @@ import { Pencil, Plus } from 'lucide-react';
 import { StatusChip } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useActiveTimezone } from '@/features/auth/useActiveTimezone';
 import { ShiftForm } from '@/features/workforce/ShiftForm';
 import { workforcePolicySchema } from '@/features/workforce/workforceSchemas';
 import { upsertWorkforcePolicy } from '@/features/workforce/workforceService';
+import { getTimezoneShortLabel } from '@/lib/geo';
 import type { Shift, WorkforcePolicy } from '@/types/domain';
 
 interface AdminShiftsPageProps {
   shifts: Shift[];
   policies: WorkforcePolicy[];
+  timeZone?: string;
   loading: boolean;
   onRefresh: () => Promise<void>;
 }
@@ -18,9 +21,12 @@ interface AdminShiftsPageProps {
 export function AdminShiftsPage({
   shifts,
   policies,
+  timeZone,
   loading,
   onRefresh,
 }: AdminShiftsPageProps) {
+  const activeTimezone = useActiveTimezone(timeZone);
+  const timezoneShortLabel = getTimezoneShortLabel(activeTimezone);
   const activePolicy = policies[0] ?? null;
 
   const [graceMins, setGraceMins] = React.useState(
@@ -272,7 +278,7 @@ export function AdminShiftsPage({
             <thead className="border-b border-border bg-secondary/40 text-xs font-medium text-muted-foreground">
               <tr>
                 <th className="px-4 py-3">Kode &amp; Nama</th>
-                <th className="px-4 py-3">Jam (WITA)</th>
+                <th className="px-4 py-3">Jam ({timezoneShortLabel})</th>
                 <th className="px-4 py-3">Karakteristik</th>
                 <th className="px-4 py-3">Istirahat / Grace</th>
                 <th className="px-4 py-3">Target Kerja</th>

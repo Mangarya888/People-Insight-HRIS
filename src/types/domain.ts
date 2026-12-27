@@ -72,12 +72,82 @@ export interface PayrollRecord {
   overtime_auto?: number;
   overtime_manual_adjustment?: number;
   overtime: number;
+  custom_earning_total?: number;
+  custom_deduction_total?: number;
+  statutory_deduction_total?: number;
+  tax_allowance_total?: number;
+  manual_bonus?: number;
+  manual_deduction?: number;
   bonus: number;
   deduction: number;
   gross: number;
   net: number;
   payment_status: PaymentStatus;
   paid_at: string | null;
+}
+
+export type PayrollComponentCategory = 'earning' | 'deduction';
+export type PayrollComponentCalcMode = 'fixed' | 'per_attendance' | 'one_time';
+
+export interface PayrollComponentDefinition {
+  id: string;
+  company_id: string;
+  code: string;
+  name: string;
+  category: PayrollComponentCategory;
+  calc_mode: PayrollComponentCalcMode;
+  is_taxable: boolean;
+  is_bpjs_basis: boolean;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface EmployeeCustomPayrollComponent {
+  id: string;
+  company_id: string;
+  employee_id: string;
+  component_definition_id: string;
+  amount: number;
+  effective_from: string | null;
+  effective_to: string | null;
+  target_period_start: string | null;
+  note: string | null;
+  created_at: string;
+  updated_at: string;
+  employee?: {
+    id: string;
+    employee_code: string;
+    full_name: string;
+    department_id?: string;
+  } | null;
+  component_definition?: Pick<
+    PayrollComponentDefinition,
+    'id' | 'code' | 'name' | 'category' | 'calc_mode' | 'is_taxable' | 'is_bpjs_basis' | 'is_active'
+  > | null;
+}
+
+export interface PayrollRecordLineItem {
+  id: string;
+  company_id: string;
+  payroll_record_id: string;
+  component_definition_id: string | null;
+  code: string;
+  name: string;
+  category: PayrollComponentCategory;
+  calc_mode: PayrollComponentCalcMode;
+  is_taxable: boolean;
+  is_bpjs_basis: boolean;
+  quantity: number;
+  unit_amount: number;
+  total_amount: number;
+  created_at: string;
+}
+
+export interface BulkAssignCustomComponentResult {
+  assigned: number;
+  updated: number;
+  skipped: number;
 }
 
 export interface EmployeePayslip extends Omit<PayrollRecord, 'employee_id' | 'department_id'> {
@@ -420,6 +490,7 @@ export interface OvertimePolicy {
 export interface OvertimeRequest {
   id: string;
   employee_id: string;
+  approval_instance_id?: string | null;
   work_date: string;
   requested_start_at: string;
   requested_end_at: string;
@@ -483,6 +554,7 @@ export interface AttendanceCorrectionRequest {
   id: string;
   employee_id: string;
   attendance_id: string | null;
+  approval_instance_id?: string | null;
   work_date: string;
   correction_type: CorrectionType;
   proposed_check_in_at: string | null;

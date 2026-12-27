@@ -1,18 +1,28 @@
+import { listEmployees } from '@/features/employees/employeeService';
 import { mapFriendlyError } from '@/lib/friendlyErrors';
+import { getPaginationMeta, MAX_ADMIN_PAGE_SIZE, mergeUniqueById } from '@/lib/pagination';
 import { requireSupabaseClient } from '@/lib/supabase';
 import type {
   BankBatchGenerateResult,
   BankBatchSourceType,
+  BulkAssignCustomComponentResult,
   ComputeStatutoryPeriodResult,
+  Department,
+  Employee,
+  EmployeeCustomPayrollComponent,
   EmployeeOffboardingSummary,
   EmployeePayslip,
   EmployeeTaxProfile,
   OffcycleGenerateResult,
   PayrollBankBatch,
+  PayrollComponentCalcMode,
+  PayrollComponentCategory,
+  PayrollComponentDefinition,
   PayrollOffcycleItem,
   PayrollOffcycleRun,
   PayrollPeriod,
   PayrollRecord,
+  PayrollRecordLineItem,
   PayrollRevisionItem,
   PayrollRevisionRun,
   PayrollStatutoryBreakdown,
@@ -411,4 +421,192 @@ export async function generateSyntheticBankBatch(input: {
   });
   if (error) throw new Error(mapFriendlyError(error));
   return data as BankBatchGenerateResult;
+}
+
+// ============================================================================
+// v2.3 Sprint 4: Custom Payroll Components, Bulk Assign & Line Items (0037)
+// ============================================================================
+
+export interface UpsertPayrollComponentDefinitionInput {
+  id?: string | null;
+  code: string;
+  name: string;
+  category: PayrollComponentCategory;
+  calcMode: PayrollComponentCalcMode;
+  isTaxable: boolean;
+  isBpjsBasis: boolean;
+  isActive?: boolean;
+}
+
+export interface BulkAssignCustomPayrollComponentInput {
+  componentDefinitionId: string;
+  employeeIds?: string[] | null;
+  departmentId?: string | null;
+  amount: number;
+  effectiveFrom?: string | null;
+  effectiveTo?: string | null;
+  targetPeriodStart?: string | null;
+  note?: string | null;
+}
+
+export async function listPayrollComponentDefinitions(
+  companyId?: string | null,
+): Promise<PayrollComponentDefinition[]> {
+  const client = requireSupabaseClient();
+  let query = client
+    .from('payroll_component_definitions')
+    .select('*')
+    .order('is_active', { ascending: false })
+    .order('category', { ascending: true })
+    .order('code', { ascending: true });
+
+  if (companyId) {
+    query = query.eq('company_id', companyId);
+  }
+  const { data, error } = await query;
+  if (error) throw new Error(mapFriendlyError(error));
+  return (data ?? []) as PayrollComponentDefinition[];
+}
+
+export async function upsertPayrollComponentDefinition(
+  payload: UpsertPayrollComponentDefinitionInput,
+): Promise<PayrollComponentDefinition> {
+  const client = requireSupabaseClient();
+  const isEarning = payload.category === 'earning';
+  const { data, error } = await client.rpc('admin_upsert_payroll_component_definition', {
+    p_id: payload.id ?? null,
+    p_code: payload.code.trim().toUpperCase(),
+    p_name: payload.name.trim(),
+    p_category: payload.category,
+    p_calc_mode: payload.calcMode,
+    p_is_taxable: isEarning ? Boolean(payload.isTaxable) : false,
+    p_is_bpjs_basis: isEarning ? Boolean(payload.isBpjsBasis) : false,
+    p_is_active: payload.isActive ?? true,
+  });
+  if (error) throw new Error(mapFriendlyError(error));
+  return data as PayrollComponentDefinition;
+}
+
+export async function togglePayrollComponentDefinition(
+  id: string,
+  isActive: boolean,
+): Promise<PayrollComponentDefinition> {
+  const client = requireSupabaseClient();
+  const { data, error } = await client.rpc('admin_toggle_payroll_component_definition', {
+    p_id: id,
+    p_is_active: isActive,
+  });
+  if (error) throw new Error(mapFriendlyError(error));
+  return data as PayrollComponentDefinition;
+}
+
+export async function listEmployeeCustomPayrollComponents(
+  companyId?: string | null,
+): Promise<EmployeeCustomPayrollComponent[]> {
+  const client = requireSupabaseClient();
+  let query = client
+    .from('employee_custom_payroll_components')
+    .select(
+      '*, employee:employees(id, employee_code, full_name, department_id), component_definition:payroll_component_definitions(id, code, name, category, calc_mode, is_taxable, is_bpjs_basis, is_active)',
+    )
+    .order('created_at', { ascending: false });
+
+  if (companyId) {
+    query = query.eq('company_id', companyId);
+  }
+  const { data, error } = await query;
+  if (error) throw new Error(mapFriendlyError(error));
+  return (data ?? []) as unknown as EmployeeCustomPayrollComponent[];
+}
+
+export async function bulkAssignCustomPayrollComponent(
+  payload: BulkAssignCustomPayrollComponentInput,
+): Promise<BulkAssignCustomComponentResult> {
+  const client = requireSupabaseClient();
+  const { data, error } = await client.rpc('admin_bulk_assign_custom_payroll_component', {
+    p_component_definition_id: payload.componentDefinitionId,
+    p_employee_ids:
+      payload.employeeIds && payload.employeeIds.length > 0 ? payload.employeeIds : null,
+    p_department_id: payload.departmentId || null,
+    p_amount: payload.amount,
+    p_effective_from: payload.effectiveFrom || null,
+    p_effective_to: payload.effectiveTo || null,
+    p_target_period_start: payload.targetPeriodStart || null,
+    p_note: payload.note?.trim() || null,
+  });
+  if (error) throw new Error(mapFriendlyError(error));
+  const raw = (data ?? {}) as Partial<BulkAssignCustomComponentResult>;
+  return {
+    assigned: Number(raw.assigned ?? 0),
+    updated: Number(raw.updated ?? 0),
+    skipped: Number(raw.skipped ?? 0),
+  };
+}
+
+export async function deleteEmployeeCustomPayrollComponent(
+  id: string,
+): Promise<{ deleted: boolean; id: string }> {
+  const client = requireSupabaseClient();
+  const { data, error } = await client.rpc('admin_delete_employee_custom_payroll_component', {
+    p_id: id,
+  });
+  if (error) throw new Error(mapFriendlyError(error));
+  const raw = (data ?? {}) as { deleted?: boolean; id?: string };
+  return {
+    deleted: Boolean(raw.deleted ?? true),
+    id: raw.id ?? id,
+  };
+}
+
+export async function getPayrollRecordLineItems(
+  payrollRecordId: string,
+): Promise<PayrollRecordLineItem[]> {
+  const client = requireSupabaseClient();
+  const { data, error } = await client.rpc('get_payroll_record_line_items', {
+    p_payroll_record_id: payrollRecordId,
+  });
+  if (error) throw new Error(mapFriendlyError(error));
+  return (data ?? []) as PayrollRecordLineItem[];
+}
+
+/**
+ * Loads all active employees across pages so bulk custom payroll assignment
+ * never truncates at 100 rows on 100+ employee organizations.
+ */
+export async function listAllActiveEmployeesForPayroll(
+  companyId?: string | null,
+): Promise<Employee[]> {
+  const MAX_PAGES = 20;
+  let all: Employee[] = [];
+
+  for (let page = 1; page <= MAX_PAGES; page += 1) {
+    const batch = await listEmployees(companyId, {
+      page,
+      pageSize: MAX_ADMIN_PAGE_SIZE,
+      status: 'active',
+    });
+    all = mergeUniqueById(all, batch);
+    const meta = getPaginationMeta(batch);
+    if (!meta.hasMore || batch.length === 0) {
+      break;
+    }
+  }
+
+  return all;
+}
+
+export async function listPayrollDepartments(companyId?: string | null): Promise<Department[]> {
+  const client = requireSupabaseClient();
+  let query = client
+    .from('departments')
+    .select('id, code, name, is_active, created_at, updated_at')
+    .eq('is_active', true)
+    .order('code', { ascending: true });
+
+  if (companyId) {
+    query = query.eq('company_id', companyId);
+  }
+  const { data, error } = await query;
+  if (error) throw new Error(mapFriendlyError(error));
+  return (data ?? []) as Department[];
 }

@@ -1,6 +1,10 @@
 import { jsPDF } from 'jspdf';
 import { formatCurrency, formatDateID } from '@/lib/format';
-import type { EmployeePayslip, PayrollStatutoryBreakdown } from '@/types/domain';
+import type {
+  EmployeePayslip,
+  PayrollRecordLineItem,
+  PayrollStatutoryBreakdown,
+} from '@/types/domain';
 
 // Official Prussian & Celadon palette (RGB)
 const PRUSSIAN_INK: [number, number, number] = [19, 34, 46]; // #13222E
@@ -20,9 +24,20 @@ export function buildPayslipPdfDoc(
   slip: EmployeePayslip,
   currency = 'IDR',
   breakdown?: PayrollStatutoryBreakdown | null,
+  lineItems?: PayrollRecordLineItem[],
 ): jsPDF {
   const iso = (currency || 'IDR').toUpperCase();
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  const customItems = Array.isArray(lineItems) ? lineItems : [];
+  const customEarnings = customItems.filter((item) => item.category === 'earning');
+  const customDeductions = customItems.filter((item) => item.category === 'deduction');
+  const rowStep = customItems.length > 6 ? 5.5 : 6.5;
+
+  const ensureSpace = (currentY: number, neededMm: number): number => {
+    if (currentY + neededMm <= 262) return currentY;
+    doc.addPage();
+    return 20;
+  };
 
   // Top Prussian & Celadon accent banner
   doc.setFillColor(...PRUSSIAN_INK);
@@ -119,24 +134,52 @@ export function buildPayslipPdfDoc(
       formatCurrency(slip.meal_total, iso),
     ],
     ['Lembur', formatCurrency(slip.overtime, iso)],
-    ['Bonus / Tunjangan Tambahan', formatCurrency(slip.bonus, iso)],
   ];
+
+  if (customEarnings.length > 0) {
+    let customEarnSum = 0;
+    for (const item of customEarnings) {
+      customEarnSum += item.total_amount;
+      const qtyPart =
+        item.calc_mode === 'per_attendance'
+          ? ` (${Number(item.quantity)} × ${formatCurrency(item.unit_amount, iso)})`
+          : '';
+      const taxPart = !item.is_taxable ? ' [Non-Pajak]' : '';
+      const bpjsPart = item.is_bpjs_basis ? ' [Basis BPJS]' : '';
+      earningRows.push([
+        `${item.name}${qtyPart}${taxPart}${bpjsPart}`,
+        formatCurrency(item.total_amount, iso),
+      ]);
+    }
+    const otherBonus = Math.max(0, slip.bonus - customEarnSum);
+    if (otherBonus > 0) {
+      earningRows.push([
+        'Bonus / Tunjangan Tambahan Lainnya',
+        formatCurrency(otherBonus, iso),
+      ]);
+    }
+  } else {
+    earningRows.push(['Bonus / Tunjangan Tambahan', formatCurrency(slip.bonus, iso)]);
+  }
 
   doc.setTextColor(...PRUSSIAN_INK);
   doc.setFontSize(10);
   for (const [label, value] of earningRows) {
+    y = ensureSpace(y, rowStep + 4);
     doc.setFont('helvetica', 'normal');
     doc.text(label, 20, y);
     doc.text(value, 190, y, { align: 'right' });
-    y += 6.5;
+    y += rowStep;
   }
 
+  y = ensureSpace(y, 12);
   doc.setFont('helvetica', 'bold');
   doc.text('Total Gross', 20, y);
   doc.text(formatCurrency(slip.gross, iso), 190, y, { align: 'right' });
   y += 8;
 
   // Statutory & Deductions Section
+  y = ensureSpace(y, 20);
   doc.setDrawColor(...BORDER_SUBTLE);
   doc.line(20, y - 2, 190, y - 2);
   y += 4;
@@ -149,55 +192,76 @@ export function buildPayslipPdfDoc(
       ? breakdown.country_code === 'SG'
         ? 'POTONGAN & STATUTORY SIMULASI (SG)'
         : 'POTONGAN & STATUTORY SIMULASI (PPh 21 TER & BPJS)'
-      : 'POTONGAN',
+      : customDeductions.length > 0
+        ? 'POTONGAN & KOMPONEN KUSTOM'
+        : 'POTONGAN',
     20,
     y,
   );
   y += 6.5;
 
   doc.setFontSize(10);
-  if (breakdown) {
-    const statRows: [string, string][] =
-      breakdown.country_code === 'SG'
-        ? [
-            [
-              'SG Statutory Sim (CPF Karyawan)',
-              `-${formatCurrency(breakdown.sg_cpf_employee, iso)}`,
-            ],
-          ]
-        : [
-            [
-              `PPh 21 TER (Kategori ${breakdown.ter_category ?? 'A'} · ${Number(breakdown.tax_rate_pct).toFixed(2)}%)`,
-              `-${formatCurrency(breakdown.pph21_amount, iso)}`,
-            ],
-            [
-              'BPJS Kesehatan (Karyawan · 1%)',
-              `-${formatCurrency(breakdown.bpjs_kes_employee, iso)}`,
-            ],
-            [
-              'BPJS TK JHT (Karyawan · 2%)',
-              `-${formatCurrency(breakdown.bpjs_tk_jht_employee, iso)}`,
-            ],
-            [
-              'BPJS TK JP (Karyawan · 1%)',
-              `-${formatCurrency(breakdown.bpjs_tk_jp_employee, iso)}`,
-            ],
-          ];
+  if (breakdown || customDeductions.length > 0) {
+    const deductionRows: [string, string][] = [];
 
-    const manualExtra = Math.max(0, slip.deduction - breakdown.total_employee_statutory);
+    if (breakdown) {
+      if (breakdown.country_code === 'SG') {
+        deductionRows.push([
+          'SG Statutory Sim (CPF Karyawan)',
+          `-${formatCurrency(breakdown.sg_cpf_employee, iso)}`,
+        ]);
+      } else {
+        deductionRows.push(
+          [
+            `PPh 21 TER (Kategori ${breakdown.ter_category ?? 'A'} · ${Number(breakdown.tax_rate_pct).toFixed(2)}%)`,
+            `-${formatCurrency(breakdown.pph21_amount, iso)}`,
+          ],
+          [
+            'BPJS Kesehatan (Karyawan · 1%)',
+            `-${formatCurrency(breakdown.bpjs_kes_employee, iso)}`,
+          ],
+          [
+            'BPJS TK JHT (Karyawan · 2%)',
+            `-${formatCurrency(breakdown.bpjs_tk_jht_employee, iso)}`,
+          ],
+          [
+            'BPJS TK JP (Karyawan · 1%)',
+            `-${formatCurrency(breakdown.bpjs_tk_jp_employee, iso)}`,
+          ],
+        );
+      }
+    }
+
+    let customDedSum = 0;
+    for (const item of customDeductions) {
+      customDedSum += item.total_amount;
+      const qtyPart =
+        item.calc_mode === 'per_attendance'
+          ? ` (${Number(item.quantity)} × ${formatCurrency(item.unit_amount, iso)})`
+          : '';
+      deductionRows.push([
+        `${item.name}${qtyPart}`,
+        `-${formatCurrency(item.total_amount, iso)}`,
+      ]);
+    }
+
+    const statSum = breakdown ? breakdown.total_employee_statutory : 0;
+    const manualExtra = Math.max(0, slip.deduction - statSum - customDedSum);
     if (manualExtra > 0) {
-      statRows.push(['Potongan Lainnya', `-${formatCurrency(manualExtra, iso)}`]);
+      deductionRows.push(['Potongan Lainnya', `-${formatCurrency(manualExtra, iso)}`]);
     }
 
     doc.setTextColor(...DANGER_INK);
-    for (const [label, value] of statRows) {
+    for (const [label, value] of deductionRows) {
+      y = ensureSpace(y, rowStep + 4);
       doc.setFont('helvetica', 'normal');
       doc.text(label, 20, y);
       doc.text(value, 190, y, { align: 'right' });
-      y += 6.5;
+      y += rowStep;
     }
   }
 
+  y = ensureSpace(y, 26);
   doc.setTextColor(...DANGER_INK);
   doc.setFont('helvetica', 'bold');
   doc.text('Total Potongan', 20, y);
@@ -259,8 +323,9 @@ export function createPayslipPdfPreviewUrl(
   slip: EmployeePayslip,
   currency = 'IDR',
   breakdown?: PayrollStatutoryBreakdown | null,
+  lineItems?: PayrollRecordLineItem[],
 ): string {
-  const doc = buildPayslipPdfDoc(slip, currency, breakdown);
+  const doc = buildPayslipPdfDoc(slip, currency, breakdown, lineItems);
   const blob = doc.output('blob');
   return URL.createObjectURL(blob);
 }
@@ -269,8 +334,9 @@ export function downloadPayslipPdf(
   slip: EmployeePayslip,
   currency = 'IDR',
   breakdown?: PayrollStatutoryBreakdown | null,
+  lineItems?: PayrollRecordLineItem[],
 ) {
-  const doc = buildPayslipPdfDoc(slip, currency, breakdown);
+  const doc = buildPayslipPdfDoc(slip, currency, breakdown, lineItems);
   const periodTag = slip.period_start.slice(0, 7);
   doc.save(`slip-gaji-simulasi-${slip.employee_code_snapshot}-${periodTag}.pdf`);
 }

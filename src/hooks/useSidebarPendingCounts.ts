@@ -20,6 +20,7 @@ interface UseSidebarPendingCountsOptions {
 const ADMIN_PENDING_REALTIME_TABLES = [
   'leave_requests',
   'attendance_correction_requests',
+  'overtime_requests',
 ] as const;
 
 async function countDomainPendingHr(
