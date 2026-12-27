@@ -18,6 +18,7 @@ import type {
   ApprovalStepDecisionRow,
   PayrollPeriod,
   PayrollRecord,
+  PayrollRecordLineItem,
   PayrollStatutoryBreakdown,
 } from '@/types/domain';
 
@@ -80,6 +81,7 @@ export function PayrollPeriodsTab({
   const [showFinalizeConfirm, setShowFinalizeConfirm] = React.useState(false);
   const [finalizing, setFinalizing] = React.useState(false);
   const [previewUrl, setPreviewUrl] = React.useState<string | null>(null);
+  const [previewLineItems, setPreviewLineItems] = React.useState<PayrollRecordLineItem[]>([]);
 
   const prevPeriodIdRef = React.useRef(selectedPeriod?.id);
   React.useEffect(() => {
@@ -255,17 +257,23 @@ export function PayrollPeriodsTab({
     }
   };
 
-  const handleOpenPreview = () => {
+  const handleOpenPreview = (items?: PayrollRecordLineItem[]) => {
     if (!selectedRecord || !selectedPeriod) return;
     if (previewUrl && typeof URL.revokeObjectURL === 'function') {
       URL.revokeObjectURL(previewUrl);
     }
+    const nextItems = Array.isArray(items) ? items : [];
+    setPreviewLineItems(nextItems);
     const slip = toPayslipView(selectedRecord, selectedPeriod);
-    setPreviewUrl(
-      selectedBreakdown
-        ? createPayslipPdfPreviewUrl(slip, activeCurrency, selectedBreakdown)
-        : createPayslipPdfPreviewUrl(slip, activeCurrency),
-    );
+    if (nextItems.length > 0) {
+      setPreviewUrl(
+        createPayslipPdfPreviewUrl(slip, activeCurrency, selectedBreakdown, nextItems),
+      );
+    } else if (selectedBreakdown) {
+      setPreviewUrl(createPayslipPdfPreviewUrl(slip, activeCurrency, selectedBreakdown));
+    } else {
+      setPreviewUrl(createPayslipPdfPreviewUrl(slip, activeCurrency));
+    }
   };
 
   const handleClosePreview = () => {
@@ -273,6 +281,7 @@ export function PayrollPeriodsTab({
       URL.revokeObjectURL(previewUrl);
     }
     setPreviewUrl(null);
+    setPreviewLineItems([]);
   };
 
   return (
@@ -648,6 +657,7 @@ export function PayrollPeriodsTab({
         previewUrl={previewUrl}
         selectedRecord={selectedRecord}
         selectedBreakdown={selectedBreakdown}
+        selectedLineItems={previewLineItems}
         onClosePreview={handleClosePreview}
       />
     </div>

@@ -1,12 +1,16 @@
 import * as React from 'react';
 import { Link } from 'react-router-dom';
-import { Calculator, Download, Eye, ShieldCheck, UserX, Wallet } from 'lucide-react';
+import { Calculator, Download, Eye, Layers, ShieldCheck, UserX, Wallet } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { PageHeader } from '@/components/common/PageHeader';
 import { StatusChip } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/ui/modal';
 import { useAuth } from '@/features/auth/useAuth';
+import {
+  formatCalcModeLabel,
+  formatCategoryLabel,
+} from '@/features/payroll/components/payrollHelpers';
 import * as payrollService from '@/features/payroll/payrollService';
 import {
   createPayslipPdfPreviewUrl,
@@ -15,7 +19,11 @@ import {
 import { mapFriendlyError } from '@/lib/friendlyErrors';
 import { formatCurrency, formatDateID } from '@/lib/format';
 import { getTimezoneShortLabel } from '@/lib/geo';
-import type { EmployeePayslip, PayrollStatutoryBreakdown } from '@/types/domain';
+import type {
+  EmployeePayslip,
+  PayrollRecordLineItem,
+  PayrollStatutoryBreakdown,
+} from '@/types/domain';
 
 export function EmployeePayrollPage() {
   const { context, companies, activeCompanyId } = useAuth();
@@ -30,6 +38,7 @@ export function EmployeePayrollPage() {
   const [slips, setSlips] = React.useState<EmployeePayslip[]>([]);
   const [selected, setSelected] = React.useState<EmployeePayslip | null>(null);
   const [breakdown, setBreakdown] = React.useState<PayrollStatutoryBreakdown | null>(null);
+  const [lineItems, setLineItems] = React.useState<PayrollRecordLineItem[]>([]);
   const [previewUrl, setPreviewUrl] = React.useState<string | null>(null);
 
   React.useEffect(() => {
@@ -67,24 +76,38 @@ export function EmployeePayrollPage() {
 
   React.useEffect(() => {
     let active = true;
-    async function loadBreakdown() {
+    async function loadDetails() {
       if (!selected) {
         setBreakdown(null);
+        setLineItems([]);
         return;
       }
-      try {
-        const fn = payrollService.getMyStatutoryBreakdown;
-        if (typeof fn !== 'function') {
-          if (active) setBreakdown(null);
-          return;
+      const statPromise = (async () => {
+        try {
+          const fn = payrollService.getMyStatutoryBreakdown;
+          if (typeof fn !== 'function') return null;
+          return await fn(selected.id);
+        } catch {
+          return null;
         }
-        const res = await fn(selected.id);
-        if (active) setBreakdown(res);
-      } catch {
-        if (active) setBreakdown(null);
+      })();
+      const lineItemsPromise = (async () => {
+        try {
+          const fn = payrollService.getPayrollRecordLineItems;
+          if (typeof fn !== 'function') return [] as PayrollRecordLineItem[];
+          return await fn(selected.id);
+        } catch {
+          return [] as PayrollRecordLineItem[];
+        }
+      })();
+
+      const [statRes, itemsRes] = await Promise.all([statPromise, lineItemsPromise]);
+      if (active) {
+        setBreakdown(statRes);
+        setLineItems(itemsRes);
       }
     }
-    void loadBreakdown();
+    void loadDetails();
     return () => {
       active = false;
     };
@@ -103,15 +126,20 @@ export function EmployeePayrollPage() {
     if (previewUrl && typeof URL.revokeObjectURL === 'function') {
       URL.revokeObjectURL(previewUrl);
     }
-    const url = breakdown
-      ? createPayslipPdfPreviewUrl(selected, activeCurrency, breakdown)
-      : createPayslipPdfPreviewUrl(selected, activeCurrency);
+    const url =
+      lineItems.length > 0
+        ? createPayslipPdfPreviewUrl(selected, activeCurrency, breakdown, lineItems)
+        : breakdown
+          ? createPayslipPdfPreviewUrl(selected, activeCurrency, breakdown)
+          : createPayslipPdfPreviewUrl(selected, activeCurrency);
     setPreviewUrl(url);
   };
 
   const handleDownload = () => {
     if (!selected) return;
-    if (breakdown) {
+    if (lineItems.length > 0) {
+      downloadPayslipPdf(selected, activeCurrency, breakdown, lineItems);
+    } else if (breakdown) {
       downloadPayslipPdf(selected, activeCurrency, breakdown);
     } else {
       downloadPayslipPdf(selected, activeCurrency);
@@ -300,6 +328,47 @@ export function EmployeePayrollPage() {
                     </dd>
                   </div>
                 </dl>
+
+                {lineItems.length > 0 ? (
+                  <div className="rounded-lg border border-border bg-secondary/35 p-4 space-y-2.5">
+                    <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
+                      <Layers className="h-4 w-4 text-primary" aria-hidden="true" />
+                      <span>Rincian Komponen Kustom ({lineItems.length})</span>
+                    </div>
+                    <dl className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
+                      {lineItems.map((item) => {
+                        const isDeduction = item.category === 'deduction';
+                        return (
+                          <div
+                            key={item.id}
+                            className="flex items-center justify-between gap-3 rounded-md border border-border bg-card px-3 py-2"
+                          >
+                            <dt className="min-w-0 space-y-0.5">
+                              <span className="block font-medium text-foreground truncate">
+                                {item.name}
+                              </span>
+                              <span className="block text-[11px] text-muted-foreground">
+                                {formatCategoryLabel(item.category)} ·{' '}
+                                {formatCalcModeLabel(item.calc_mode)}
+                                {item.category === 'earning' && !item.is_taxable
+                                  ? ' · Non-Pajak'
+                                  : ''}
+                              </span>
+                            </dt>
+                            <dd
+                              className={`shrink-0 font-semibold tabular-nums whitespace-nowrap ${
+                                isDeduction ? 'text-[var(--danger-text)]' : 'text-foreground'
+                              }`}
+                            >
+                              {isDeduction ? '-' : '+'}
+                              {formatCurrency(item.total_amount, activeCurrency)}
+                            </dd>
+                          </div>
+                        );
+                      })}
+                    </dl>
+                  </div>
+                ) : null}
 
                 {breakdown ? (
                   <div className="rounded-lg border border-[var(--info-border)] bg-[var(--info-bg)]/50 p-4 space-y-3">

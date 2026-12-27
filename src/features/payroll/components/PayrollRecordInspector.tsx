@@ -1,9 +1,11 @@
 import * as React from 'react';
-import { Calculator, Download, Eye, Lock } from 'lucide-react';
+import { Calculator, Download, Eye, Layers, Lock, ShieldCheck } from 'lucide-react';
 import { StatusChip } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
+  formatCalcModeLabel,
+  formatCategoryLabel,
   parseNonNegativeInt,
   toPayslipView,
 } from '@/features/payroll/components/payrollHelpers';
@@ -14,6 +16,7 @@ import { mapFriendlyError } from '@/lib/friendlyErrors';
 import type {
   PayrollPeriod,
   PayrollRecord,
+  PayrollRecordLineItem,
   PayrollStatutoryBreakdown,
 } from '@/types/domain';
 
@@ -26,7 +29,7 @@ interface PayrollRecordInspectorProps {
   canApprovePayroll: boolean;
   onDraftUpdated: (updated: PayrollRecord) => Promise<void>;
   onMarkPaid: (rec: PayrollRecord) => Promise<void>;
-  onOpenPreview: () => void;
+  onOpenPreview: (lineItems?: PayrollRecordLineItem[]) => void;
   onError: (msg: string | null) => void;
   onToast: (msg: string | null) => void;
 }
@@ -48,12 +51,34 @@ export function PayrollRecordInspector({
   const [adjBonus, setAdjBonus] = React.useState(String(selectedRecord.bonus));
   const [adjDeduction, setAdjDeduction] = React.useState(String(selectedRecord.deduction));
   const [savingDraft, setSavingDraft] = React.useState(false);
+  const [lineItems, setLineItems] = React.useState<PayrollRecordLineItem[]>([]);
 
   React.useEffect(() => {
     setAdjOvertime(String(selectedRecord.overtime));
     setAdjBonus(String(selectedRecord.bonus));
     setAdjDeduction(String(selectedRecord.deduction));
   }, [selectedRecord]);
+
+  React.useEffect(() => {
+    let active = true;
+    async function loadLineItems() {
+      try {
+        const fn = payrollService.getPayrollRecordLineItems;
+        if (typeof fn !== 'function') {
+          if (active) setLineItems([]);
+          return;
+        }
+        const items = await fn(selectedRecord.id);
+        if (active) setLineItems(items);
+      } catch {
+        if (active) setLineItems([]);
+      }
+    }
+    void loadLineItems();
+    return () => {
+      active = false;
+    };
+  }, [selectedRecord.id]);
 
   const handleSaveDraftAdjustment = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -178,6 +203,71 @@ export function PayrollRecordInspector({
           <dd className="tabular-nums">{formatCurrency(selectedRecord.net, activeCurrency)}</dd>
         </div>
       </dl>
+
+      {lineItems.length > 0 ? (
+        <div className="rounded-lg border border-border bg-secondary/35 p-3 space-y-2.5 text-xs">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-semibold text-foreground flex items-center gap-1.5">
+              <Layers className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+              Rincian Komponen Kustom ({lineItems.length})
+            </span>
+          </div>
+          <ul className="space-y-2">
+            {lineItems.map((item) => {
+              const isDeduction = item.category === 'deduction';
+              return (
+                <li
+                  key={item.id}
+                  className="flex items-start justify-between gap-2 rounded-md border border-border bg-card px-2.5 py-2"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <p className="font-medium text-foreground truncate">{item.name}</p>
+                    <div className="flex flex-wrap items-center gap-1">
+                      <StatusChip
+                        label={formatCategoryLabel(item.category)}
+                        tone={isDeduction ? 'danger' : 'success'}
+                      />
+                      <StatusChip
+                        label={
+                          item.calc_mode === 'per_attendance'
+                            ? `${formatCalcModeLabel(item.calc_mode)} (${Number(item.quantity)}×)`
+                            : formatCalcModeLabel(item.calc_mode)
+                        }
+                        tone="neutral"
+                      />
+                      {item.category === 'earning' ? (
+                        <StatusChip
+                          label={item.is_taxable ? 'Objek PPh 21' : 'Non-Pajak'}
+                          tone={item.is_taxable ? 'info' : 'neutral'}
+                        />
+                      ) : null}
+                      {item.category === 'earning' && item.is_bpjs_basis ? (
+                        <StatusChip label="Basis BPJS" tone="info" />
+                      ) : null}
+                    </div>
+                  </div>
+                  <span
+                    className={`shrink-0 font-semibold tabular-nums whitespace-nowrap ${
+                      isDeduction ? 'text-[var(--danger-text)]' : 'text-foreground'
+                    }`}
+                  >
+                    {isDeduction ? '-' : '+'}
+                    {formatCurrency(item.total_amount, activeCurrency)}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="flex items-start gap-1.5 text-[11px] text-muted-foreground">
+            <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
+            <span>
+              Potongan kustom dicatat terpisah dari potongan wajib (
+              {activeCurrency === 'IDR' ? 'PPh 21 TER / BPJS' : 'statutory'}) sehingga tidak saling
+              menimpa saat perhitungan ulang.
+            </span>
+          </p>
+        </div>
+      ) : null}
 
       {selectedBreakdown ? (
         <div className="rounded-lg border border-[var(--info-border)] bg-[var(--info-bg)]/50 p-3 space-y-2 text-xs">
@@ -320,7 +410,7 @@ export function PayrollRecordInspector({
             </Button>
           ) : null}
           <div className="grid grid-cols-2 gap-2">
-            <Button variant="outline" size="sm" onClick={onOpenPreview}>
+            <Button variant="outline" size="sm" onClick={() => onOpenPreview(lineItems)}>
               <Eye className="h-3.5 w-3.5" aria-hidden="true" />
               Pratinjau PDF
             </Button>
@@ -329,7 +419,9 @@ export function PayrollRecordInspector({
               size="sm"
               onClick={() => {
                 const slip = toPayslipView(selectedRecord, selectedPeriod);
-                if (selectedBreakdown) {
+                if (lineItems.length > 0) {
+                  downloadPayslipPdf(slip, activeCurrency, selectedBreakdown, lineItems);
+                } else if (selectedBreakdown) {
                   downloadPayslipPdf(slip, activeCurrency, selectedBreakdown);
                 } else {
                   downloadPayslipPdf(slip, activeCurrency);

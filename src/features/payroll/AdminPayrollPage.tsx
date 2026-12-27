@@ -2,10 +2,15 @@ import * as React from 'react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { MetricCard } from '@/components/common/MetricCard';
 import { PageHeader } from '@/components/common/PageHeader';
+import { PageTabs, type PageTabItem } from '@/components/common/PageTabs';
 import { getApprovalInstanceHistory } from '@/features/approvals/approvalEngineService';
 import { useAuth } from '@/features/auth/useAuth';
 import { listEmployees } from '@/features/employees/employeeService';
-import { callOptional } from '@/features/payroll/components/payrollHelpers';
+import { CustomPayrollComponentsTab } from '@/features/payroll/components/CustomPayrollComponentsTab';
+import {
+  callOptional,
+  fetchAllEmployeesPaginated,
+} from '@/features/payroll/components/payrollHelpers';
 import { PayrollPeriodsTab } from '@/features/payroll/components/PayrollPeriodsTab';
 import { PayrollWorkflowStepper } from '@/features/payroll/components/PayrollWorkflowStepper';
 import { SalaryComponentsTab } from '@/features/payroll/components/SalaryComponentsTab';
@@ -20,10 +25,13 @@ import { formatCurrency } from '@/lib/format';
 import { mapFriendlyError } from '@/lib/friendlyErrors';
 import type {
   ApprovalStepDecisionRow,
+  Department,
   Employee,
+  EmployeeCustomPayrollComponent,
   EmployeeOffboardingSummary,
   EmployeeTaxProfile,
   PayrollBankBatch,
+  PayrollComponentDefinition,
   PayrollOffcycleRun,
   PayrollPeriod,
   PayrollRecord,
@@ -32,7 +40,13 @@ import type {
   SalaryComponent,
 } from '@/types/domain';
 
-type PayrollTab = 'periods' | 'components' | 'offcycle' | 'revisions' | 'bank_batches';
+type PayrollTab =
+  | 'periods'
+  | 'components'
+  | 'custom_components'
+  | 'offcycle'
+  | 'revisions'
+  | 'bank_batches';
 
 export function AdminPayrollPage() {
   const { activeCompanyId, companies, context } = useAuth();
@@ -49,7 +63,14 @@ export function AdminPayrollPage() {
   const [toastMsg, setToastMsg] = React.useState<string | null>(null);
 
   const [employees, setEmployees] = React.useState<Employee[]>([]);
+  const [departments, setDepartments] = React.useState<Department[]>([]);
   const [components, setComponents] = React.useState<SalaryComponent[]>([]);
+  const [customDefinitions, setCustomDefinitions] = React.useState<PayrollComponentDefinition[]>(
+    [],
+  );
+  const [customAssignments, setCustomAssignments] = React.useState<
+    EmployeeCustomPayrollComponent[]
+  >([]);
   const [taxProfiles, setTaxProfiles] = React.useState<EmployeeTaxProfile[]>([]);
   const [periods, setPeriods] = React.useState<PayrollPeriod[]>([]);
   const [selectedPeriod, setSelectedPeriod] = React.useState<PayrollPeriod | null>(null);
@@ -90,34 +111,56 @@ export function AdminPayrollPage() {
   }, []);
 
   const loadExpansionData = React.useCallback(async () => {
-    const [taxVal, offVal, offbVal, revVal, bankVal] = await Promise.all([
-      callOptional(
-        () => payrollService.listEmployeeTaxProfiles(activeCompanyId),
-        [] as EmployeeTaxProfile[],
-      ),
-      callOptional(
-        () => payrollService.listOffcycleRuns(activeCompanyId),
-        [] as PayrollOffcycleRun[],
-      ),
-      callOptional(
-        () => payrollService.listExecutedOffboardings(activeCompanyId),
-        [] as EmployeeOffboardingSummary[],
-      ),
-      callOptional(
-        () => payrollService.listRevisionRuns(activeCompanyId),
-        [] as PayrollRevisionRun[],
-      ),
-      callOptional(
-        () => payrollService.listBankBatches(activeCompanyId),
-        [] as PayrollBankBatch[],
-      ),
-    ]);
+    const [taxVal, offVal, offbVal, revVal, bankVal, defVal, assignVal, deptVal] =
+      await Promise.all([
+        callOptional(
+          () => payrollService.listEmployeeTaxProfiles(activeCompanyId),
+          [] as EmployeeTaxProfile[],
+        ),
+        callOptional(
+          () => payrollService.listOffcycleRuns(activeCompanyId),
+          [] as PayrollOffcycleRun[],
+        ),
+        callOptional(
+          () => payrollService.listExecutedOffboardings(activeCompanyId),
+          [] as EmployeeOffboardingSummary[],
+        ),
+        callOptional(
+          () => payrollService.listRevisionRuns(activeCompanyId),
+          [] as PayrollRevisionRun[],
+        ),
+        callOptional(
+          () => payrollService.listBankBatches(activeCompanyId),
+          [] as PayrollBankBatch[],
+        ),
+        canManagePayroll
+          ? callOptional(
+              () => payrollService.listPayrollComponentDefinitions(activeCompanyId),
+              [] as PayrollComponentDefinition[],
+            )
+          : Promise.resolve([] as PayrollComponentDefinition[]),
+        canManagePayroll
+          ? callOptional(
+              () => payrollService.listEmployeeCustomPayrollComponents(activeCompanyId),
+              [] as EmployeeCustomPayrollComponent[],
+            )
+          : Promise.resolve([] as EmployeeCustomPayrollComponent[]),
+        canManagePayroll
+          ? callOptional(
+              () => payrollService.listPayrollDepartments(activeCompanyId),
+              [] as Department[],
+            )
+          : Promise.resolve([] as Department[]),
+      ]);
     setTaxProfiles(taxVal);
     setOffcycleRuns(offVal);
     setOffboardings(offbVal);
     setRevisionRuns(revVal);
     setBankBatches(bankVal);
-  }, [activeCompanyId]);
+    setCustomDefinitions(defVal);
+    setCustomAssignments(assignVal);
+    setDepartments(deptVal);
+  }, [activeCompanyId, canManagePayroll]);
 
   const loadAll = React.useCallback(
     async (preferredPeriodId?: string) => {
@@ -125,7 +168,11 @@ export function AdminPayrollPage() {
       setErrorMsg(null);
       try {
         const [empRes, compRes, periodRes] = await Promise.allSettled([
-          canManagePayroll ? listEmployees(activeCompanyId) : Promise.resolve([] as Employee[]),
+          canManagePayroll
+            ? fetchAllEmployeesPaginated((page, pageSize) =>
+                listEmployees(activeCompanyId, { page, pageSize }),
+              )
+            : Promise.resolve([] as Employee[]),
           canManagePayroll
             ? payrollService.listSalaryComponents()
             : Promise.resolve([] as SalaryComponent[]),
@@ -244,6 +291,29 @@ export function AdminPayrollPage() {
     </div>
   ) : null;
 
+  const tabItems = React.useMemo<PageTabItem<PayrollTab>[]>(() => {
+    const items: PageTabItem<PayrollTab>[] = [{ id: 'periods', label: 'Periode payroll' }];
+    if (canManagePayroll) {
+      items.push(
+        { id: 'components', label: 'Komponen gaji', count: components.length },
+        { id: 'custom_components', label: 'Komponen Kustom', count: customDefinitions.length },
+      );
+    }
+    items.push(
+      { id: 'offcycle', label: 'Off-Cycle', count: offcycleRuns.length },
+      { id: 'revisions', label: 'Revisi Terkontrol', count: revisionRuns.length },
+      { id: 'bank_batches', label: 'Bank Batch CSV', count: bankBatches.length },
+    );
+    return items;
+  }, [
+    canManagePayroll,
+    components.length,
+    customDefinitions.length,
+    offcycleRuns.length,
+    revisionRuns.length,
+    bankBatches.length,
+  ]);
+
   return (
     <AppShell role="admin" pageTitle="Payroll & Pajak">
       <div className="space-y-5">
@@ -277,78 +347,12 @@ export function AdminPayrollPage() {
           isFinalized={selectedPeriod?.status === 'finalized'}
         />
 
-        <div
-          className="border-b border-border flex gap-5 overflow-x-auto whitespace-nowrap"
-          role="tablist"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'periods'}
-            onClick={() => setTab('periods')}
-            className={`shrink-0 border-b-2 pb-2.5 text-sm font-medium ${
-              tab === 'periods'
-                ? 'border-primary text-foreground'
-                : 'border-transparent text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            Periode payroll
-          </button>
-          {canManagePayroll ? (
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'components'}
-              onClick={() => setTab('components')}
-              className={`shrink-0 border-b-2 pb-2.5 text-sm font-medium ${
-                tab === 'components'
-                  ? 'border-primary text-foreground'
-                  : 'border-transparent text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              Komponen gaji ({components.length})
-            </button>
-          ) : null}
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'offcycle'}
-            onClick={() => setTab('offcycle')}
-            className={`shrink-0 border-b-2 pb-2.5 text-sm font-medium ${
-              tab === 'offcycle'
-                ? 'border-primary text-foreground'
-                : 'border-transparent text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            Off-Cycle ({offcycleRuns.length})
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'revisions'}
-            onClick={() => setTab('revisions')}
-            className={`shrink-0 border-b-2 pb-2.5 text-sm font-medium ${
-              tab === 'revisions'
-                ? 'border-primary text-foreground'
-                : 'border-transparent text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            Revisi Terkontrol ({revisionRuns.length})
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'bank_batches'}
-            onClick={() => setTab('bank_batches')}
-            className={`shrink-0 border-b-2 pb-2.5 text-sm font-medium ${
-              tab === 'bank_batches'
-                ? 'border-primary text-foreground'
-                : 'border-transparent text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            Bank Batch CSV ({bankBatches.length})
-          </button>
-        </div>
+        <PageTabs
+          items={tabItems}
+          value={tab}
+          onChange={setTab}
+          ariaLabel="Tab modul Payroll dan Pajak"
+        />
 
         {loading ? (
           <div
@@ -389,6 +393,17 @@ export function AdminPayrollPage() {
             onSaved={async () => {
               await loadAll();
             }}
+            onError={setErrorMsg}
+            onToast={setToastMsg}
+          />
+        ) : tab === 'custom_components' ? (
+          <CustomPayrollComponentsTab
+            definitions={customDefinitions}
+            assignments={customAssignments}
+            employees={employees}
+            departments={departments}
+            activeCurrency={activeCurrency}
+            onReload={loadExpansionData}
             onError={setErrorMsg}
             onToast={setToastMsg}
           />
