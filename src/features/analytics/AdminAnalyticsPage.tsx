@@ -25,12 +25,24 @@ import { PageTabs } from '@/components/common/PageTabs';
 import { Input } from '@/components/ui/input';
 import { WorkforceAnalyticsContent } from '@/features/analytics/AdminWorkforceAnalyticsPage';
 import {
+  computeCountDelta,
+  computeMonthlyGrossPayrollDelta,
+  computeMonthlyOvertimeCostDelta,
+  computeMonthlyTurnoverDelta,
+  computeOvertimePayrollRatio,
+  normalizeAttendanceRecapRows,
+  type AttendanceRecapRow,
+  type ExpiringContractRadarItem,
+} from '@/features/analytics/analyticsBiHelpers';
+import {
   getHrAnalytics,
   getHrReport,
   type HrAnalyticsResponse,
   logReportExport,
   refreshAttendanceFacts,
 } from '@/features/analytics/analyticsService';
+import { AnalyticsRiskAndRecapSection } from '@/features/analytics/components/AnalyticsRiskAndRecapSection';
+import { listExpiringContractsRadar } from '@/features/analytics/contractRadarService';
 import { useAuth } from '@/features/auth/useAuth';
 import { listDepartments } from '@/features/employees/employeeService';
 import { usePermission } from '@/features/rbac/usePermission';
@@ -117,6 +129,10 @@ export function AdminAnalyticsPage() {
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
   const [toastMsg, setToastMsg] = React.useState<string | null>(null);
   const [analytics, setAnalytics] = React.useState<HrAnalyticsResponse | null>(null);
+  const [recapRows, setRecapRows] = React.useState<AttendanceRecapRow[]>([]);
+  const [recapLoading, setRecapLoading] = React.useState(false);
+  const [crossFilterDept, setCrossFilterDept] = React.useState<string | null>(null);
+  const [expiringContracts, setExpiringContracts] = React.useState<ExpiringContractRadarItem[]>([]);
 
   const activeCurrency = analytics?.currency ?? activeCompany?.currency ?? 'IDR';
 
@@ -140,6 +156,50 @@ export function AdminAnalyticsPage() {
   React.useEffect(() => {
     void loadAnalytics();
   }, [loadAnalytics]);
+
+  React.useEffect(() => {
+    let active = true;
+    setRecapLoading(true);
+    const loadSecondary = async () => {
+      try {
+        const recapRaw =
+          typeof getHrReport === 'function'
+            ? await Promise.resolve(
+                getHrReport('attendance_summary', startDate, endDate, departmentId || null),
+              ).catch(() => [] as Record<string, unknown>[])
+            : [];
+        if (active) {
+          setRecapRows(normalizeAttendanceRecapRows(recapRaw));
+        }
+      } finally {
+        if (active) {
+          setRecapLoading(false);
+        }
+      }
+    };
+    void loadSecondary();
+    return () => {
+      active = false;
+    };
+  }, [startDate, endDate, departmentId, activeCompanyId]);
+
+  React.useEffect(() => {
+    let active = true;
+    void Promise.resolve(listExpiringContractsRadar(endDate, 60, activeCompanyId))
+      .then((items) => {
+        if (active) setExpiringContracts(items);
+      })
+      .catch(() => {
+        if (active) setExpiringContracts([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [endDate, activeCompanyId]);
+
+  React.useEffect(() => {
+    setCrossFilterDept(null);
+  }, [departmentId, activeCompanyId]);
 
   const handleRefreshEtl = async () => {
     setRefreshing(true);
@@ -258,6 +318,44 @@ export function AdminAnalyticsPage() {
       cur.telat / cur.hadir > best.telat / best.hadir ? cur : best,
     );
   }, [analytics?.late_by_department]);
+
+  const turnoverDelta = React.useMemo(
+    () => computeMonthlyTurnoverDelta(empAna?.monthly_growth),
+    [empAna?.monthly_growth],
+  );
+  const overtimeCostDelta = React.useMemo(
+    () => computeMonthlyOvertimeCostDelta(otAna?.monthly_trends),
+    [otAna?.monthly_trends],
+  );
+  const grossPayrollDelta = React.useMemo(
+    () => computeMonthlyGrossPayrollDelta(analytics?.monthly_payroll),
+    [analytics?.monthly_payroll],
+  );
+  const earlyLeaveDelta = React.useMemo(
+    () => computeCountDelta(attAna?.early_leave, null),
+    [attAna?.early_leave],
+  );
+
+  const totalOvertimeCost = otAna?.approved_cost ?? 0;
+  const totalGrossPayroll =
+    payAna !== undefined && payAna !== null
+      ? payAna.total_gross
+      : (analytics?.monthly_payroll ?? []).reduce(
+          (sum, item) => sum + (Number(item.gross) || 0),
+          0,
+        );
+  const overtimePayrollRatio = React.useMemo(
+    () => computeOvertimePayrollRatio(totalOvertimeCost, totalGrossPayroll),
+    [totalOvertimeCost, totalGrossPayroll],
+  );
+
+  const handleToggleCrossFilterDept = React.useCallback((deptName: string) => {
+    const normalized = deptName.trim();
+    if (!normalized) return;
+    setCrossFilterDept((prev) =>
+      prev && prev.toLowerCase() === normalized.toLowerCase() ? null : normalized,
+    );
+  }, []);
 
   return (
     <AppShell role="admin" pageTitle="Analitik & Laporan">
@@ -596,7 +694,7 @@ export function AdminAnalyticsPage() {
               <ChartCard
                 className="lg:col-span-4"
                 title="Keterlambatan per departemen"
-                subtitle="Jumlah kejadian terlambat"
+                subtitle="Klik batang departemen untuk memfilter tabel rekap karyawan"
                 isEmpty={
                   analytics.late_by_department.length === 0 ||
                   analytics.late_by_department.every((d) => d.telat === 0)
@@ -613,8 +711,12 @@ export function AdminAnalyticsPage() {
                     </thead>
                     <tbody>
                       {analytics.late_by_department.map((row) => (
-                        <tr key={row.departemen} className="border-b border-border last:border-0">
-                          <td className="py-2">{row.departemen}</td>
+                        <tr
+                          key={row.departemen}
+                          onClick={() => handleToggleCrossFilterDept(row.departemen)}
+                          className="cursor-pointer border-b border-border last:border-0 hover:bg-secondary/40"
+                        >
+                          <td className="py-2 font-medium">{row.departemen}</td>
                           <td className="py-2 text-right tabular-nums">{row.telat}</td>
                           <td className="py-2 text-right tabular-nums">{row.hadir}</td>
                         </tr>
@@ -623,23 +725,77 @@ export function AdminAnalyticsPage() {
                   </table>
                 }
               >
-                <div className="h-[240px] w-full">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={analytics.late_by_department} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
-                      <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
-                      <XAxis dataKey="departemen" tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }} axisLine={{ stroke: 'var(--border)' }} tickLine={false} />
-                      <YAxis allowDecimals={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} axisLine={false} tickLine={false} />
-                      <Tooltip contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px', fontSize: '12px' }} />
-                      <Bar dataKey="telat" name="Terlambat" fill="var(--chart-5)" radius={[4, 4, 0, 0]} />
-                    </BarChart>
-                  </ResponsiveContainer>
+                <div className="space-y-3">
+                  <div className="h-[220px] w-full">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={analytics.late_by_department} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
+                        <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
+                        <XAxis dataKey="departemen" tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }} axisLine={{ stroke: 'var(--border)' }} tickLine={false} />
+                        <YAxis allowDecimals={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} axisLine={false} tickLine={false} />
+                        <Tooltip contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px', fontSize: '12px' }} />
+                        <Bar
+                          dataKey="telat"
+                          name="Terlambat"
+                          fill="var(--chart-5)"
+                          radius={[4, 4, 0, 0]}
+                          cursor="pointer"
+                          onClick={(barData: unknown) => {
+                            const entry = barData as
+                              | { departemen?: string; payload?: { departemen?: string } }
+                              | undefined;
+                            const dept = entry?.departemen ?? entry?.payload?.departemen;
+                            if (dept) handleToggleCrossFilterDept(dept);
+                          }}
+                        >
+                          {analytics.late_by_department.map((entry) => {
+                            const isSelected =
+                              crossFilterDept?.toLowerCase() === entry.departemen.toLowerCase();
+                            return (
+                              <Cell
+                                key={entry.departemen}
+                                fill={isSelected ? 'var(--primary)' : 'var(--chart-5)'}
+                                fillOpacity={crossFilterDept && !isSelected ? 0.35 : 1}
+                              />
+                            );
+                          })}
+                        </Bar>
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                  <div
+                    className="flex flex-wrap gap-1.5"
+                    role="group"
+                    aria-label="Filter cepat keterlambatan departemen"
+                  >
+                    {analytics.late_by_department.map((entry) => {
+                      const isSelected =
+                        crossFilterDept?.toLowerCase() === entry.departemen.toLowerCase();
+                      return (
+                        <button
+                          key={entry.departemen}
+                          type="button"
+                          aria-label={`Filter departemen ${entry.departemen}`}
+                          aria-pressed={isSelected}
+                          onClick={() => handleToggleCrossFilterDept(entry.departemen)}
+                          className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                            isSelected
+                              ? 'border-primary bg-primary text-primary-foreground'
+                              : 'border-border bg-secondary/40 text-foreground hover:border-primary/40 hover:bg-secondary'
+                          }`}
+                        >
+                          <span>{entry.departemen}</span>
+                          <span className="tabular-nums opacity-80">({entry.telat})</span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </ChartCard>
 
               <ChartCard
                 className="lg:col-span-4"
                 title="Total gaji kotor bulanan"
-                subtitle={`Khusus periode final (${activeCurrency} simulasi)`}
+                subtitle={`Khusus periode final (${activeCurrency}) · Delta MoM: ${grossPayrollDelta.label}`}
                 isEmpty={
                   analytics.monthly_payroll.length === 0 ||
                   analytics.monthly_payroll.every((m) => m.gross === 0)
@@ -687,6 +843,17 @@ export function AdminAnalyticsPage() {
                 </div>
               </ChartCard>
             </div>
+
+            <AnalyticsRiskAndRecapSection
+              recapRows={recapRows}
+              recapLoading={recapLoading}
+              crossFilterDept={crossFilterDept}
+              onClearCrossFilter={() => setCrossFilterDept(null)}
+              overtimeCost={totalOvertimeCost}
+              grossPayroll={totalGrossPayroll}
+              currency={activeCurrency}
+              expiringContracts={expiringContracts}
+            />
           </>
         ) : tab === 'organization' && empAna && wfDist ? (
           <div className="space-y-5">
@@ -699,6 +866,8 @@ export function AdminAnalyticsPage() {
                 label="Turnover"
                 value={`${empAna.turnover_rate_pct}%`}
                 helper={`${empAna.turnover_count} keluar pada rentang ini`}
+                delta={turnoverDelta.label}
+                deltaTone={turnoverDelta.tone}
               />
             </section>
 
@@ -888,6 +1057,8 @@ export function AdminAnalyticsPage() {
                 label="Pulang awal"
                 value={String(attAna?.early_leave ?? 0)}
                 helper="Check-out sebelum jam pulang"
+                delta={earlyLeaveDelta.label}
+                deltaTone={earlyLeaveDelta.tone}
               />
               <MetricCard
                 label="Absensi Belum Lengkap"
@@ -918,8 +1089,19 @@ export function AdminAnalyticsPage() {
                   label={`Biaya lembur (${activeCurrency})`}
                   value={formatCurrency(otAna.approved_cost, activeCurrency)}
                   helper="Terverifikasi pada rentang ini"
+                  delta={overtimeCostDelta.label}
+                  deltaTone={overtimeCostDelta.tone}
                 />
               ) : null}
+              <MetricCard
+                label="Rasio Biaya Lembur / Payroll"
+                value={overtimePayrollRatio.formatted}
+                helper={
+                  totalGrossPayroll > 0
+                    ? `${formatCurrency(totalOvertimeCost, activeCurrency)} / ${formatCurrency(totalGrossPayroll, activeCurrency)}`
+                    : 'Belum ada payroll kotor final pada periode ini'
+                }
+              />
             </section>
 
             {lvAna ? (
@@ -987,6 +1169,8 @@ export function AdminAnalyticsPage() {
                 label={`Gross payroll final (${payAna.currency})`}
                 value={formatCurrency(payAna.total_gross, payAna.currency)}
                 helper={`${payAna.finalized_periods_count} periode final (draft tidak dihitung)`}
+                delta={grossPayrollDelta.label}
+                deltaTone={grossPayrollDelta.tone}
               />
               <MetricCard
                 label={`Total tunjangan (${payAna.currency})`}
