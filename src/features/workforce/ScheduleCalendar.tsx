@@ -6,11 +6,14 @@ import { Input } from '@/components/ui/input';
 import { assignScheduleSchema } from '@/features/workforce/workforceSchemas';
 import { assignEmployeeSchedule } from '@/features/workforce/workforceService';
 import { formatDateID } from '@/lib/format';
-import type { Employee, EmployeeSchedule, Shift } from '@/types/domain';
+import type { Department, Employee, EmployeeSchedule, Shift } from '@/types/domain';
 
 interface ScheduleCalendarProps {
   schedules: EmployeeSchedule[];
   employees: Employee[];
+  departments?: Department[];
+  departmentFilter?: string;
+  onDepartmentFilterChange?: (deptId: string) => void;
   shifts: Shift[];
   viewMode: 'week' | 'month';
   anchorDate: string;
@@ -23,6 +26,9 @@ interface ScheduleCalendarProps {
 export function ScheduleCalendar({
   schedules,
   employees,
+  departments = [],
+  departmentFilter = '',
+  onDepartmentFilterChange,
   shifts,
   viewMode,
   anchorDate,
@@ -132,6 +138,26 @@ export function ScheduleCalendar({
             aria-label="Tanggal acuan kalender"
             className="w-40"
           />
+          {departments.length > 0 && onDepartmentFilterChange ? (
+            <select
+              id="sched-cal-dept-filter"
+              name="schedule_calendar_department_filter"
+              value={departmentFilter}
+              onChange={(e) => {
+                onDepartmentFilterChange(e.target.value);
+                setEmpFilter('');
+              }}
+              aria-label="Filter departemen kalender"
+              className="h-9 rounded-lg border border-input bg-card px-3 text-sm text-foreground"
+            >
+              <option value="">Semua Departemen</option>
+              {departments.map((dept) => (
+                <option key={dept.id} value={dept.id}>
+                  {dept.name}
+                </option>
+              ))}
+            </select>
+          ) : null}
           <select
             id="sched-cal-emp-filter"
             name="schedule_calendar_employee_filter"
@@ -141,11 +167,13 @@ export function ScheduleCalendar({
             className="h-9 rounded-lg border border-input bg-card px-3 text-sm text-foreground"
           >
             <option value="">Semua Karyawan</option>
-            {employees.map((emp) => (
-              <option key={emp.id} value={emp.id}>
-                {emp.employee_code} · {emp.full_name}
-              </option>
-            ))}
+            {employees
+              .filter((emp) => !departmentFilter || emp.department_id === departmentFilter)
+              .map((emp) => (
+                <option key={emp.id} value={emp.id}>
+                  {emp.employee_code} · {emp.full_name}
+                </option>
+              ))}
           </select>
         </div>
 
