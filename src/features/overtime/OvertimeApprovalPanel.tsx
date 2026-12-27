@@ -1,22 +1,34 @@
 import * as React from 'react';
-import { History, Hourglass, X } from 'lucide-react';
+import { History, Hourglass, Search, X } from 'lucide-react';
+import { BulkApprovalBar } from '@/components/common/BulkApprovalBar';
 import { EmptyState } from '@/components/common/EmptyState';
 import { StatusChip } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { processApprovalAction } from '@/features/approvals/approvalEngineService';
 import { useActiveTimezone } from '@/features/auth/useActiveTimezone';
 import { getLeaveDisplayStatus } from '@/features/leaves/leaveService';
 import {
   getOvertimeApprovalLogs,
   reviewOvertimeRequest,
 } from '@/features/overtime/overtimeService';
+import {
+  makeBulkApprovalIdempotencyKey,
+  runBulkApprovalByEmployee,
+} from '@/lib/bulkApproval';
 import { formatDateID, formatIDR } from '@/lib/format';
 import { formatTimeInTimezone } from '@/lib/geo';
 import type { OvertimeApprovalLog, OvertimeRequest } from '@/types/domain';
+
+export type OvertimeApprovalTab = 'pending_hr' | 'pending_manager' | 'history';
 
 interface OvertimeApprovalPanelProps {
   requests: OvertimeRequest[];
   loading: boolean;
   timeZone?: string;
+  activeTab?: OvertimeApprovalTab;
+  onTabChange?: (nextTab: OvertimeApprovalTab) => void;
+  canApprove?: boolean;
   onRefresh: () => Promise<void>;
 }
 
@@ -24,10 +36,26 @@ export function OvertimeApprovalPanel({
   requests,
   loading,
   timeZone,
+  activeTab,
+  onTabChange,
+  canApprove = true,
   onRefresh,
 }: OvertimeApprovalPanelProps) {
   const activeTimezone = useActiveTimezone(timeZone);
-  const [tab, setTab] = React.useState<'pending_hr' | 'pending_manager' | 'history'>('pending_hr');
+  const [internalTab, setInternalTab] = React.useState<OvertimeApprovalTab>('pending_hr');
+  const tab = activeTab ?? internalTab;
+  const setTab = React.useCallback(
+    (next: OvertimeApprovalTab) => {
+      if (onTabChange) {
+        onTabChange(next);
+      } else {
+        setInternalTab(next);
+      }
+    },
+    [onTabChange],
+  );
+  const [searchQuery, setSearchQuery] = React.useState('');
+  const [selectedIds, setSelectedIds] = React.useState<Set<string>>(() => new Set());
   const [selected, setSelected] = React.useState<OvertimeRequest | null>(null);
   const [logs, setLogs] = React.useState<OvertimeApprovalLog[]>([]);
   const [logsLoading, setLogsLoading] = React.useState(false);
@@ -52,8 +80,72 @@ export function OvertimeApprovalPanel({
     [requests],
   );
 
-  const visible =
+  const tabItems =
     tab === 'pending_hr' ? pendingHr : tab === 'pending_manager' ? pendingMgr : historyList;
+
+  const visible = React.useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return tabItems;
+    return tabItems.filter((req) => {
+      const name = (req.employee?.full_name ?? '').toLowerCase();
+      const code = (req.employee?.employee_code ?? '').toLowerCase();
+      const reason = (req.reason ?? '').toLowerCase();
+      return name.includes(q) || code.includes(q) || reason.includes(q);
+    });
+  }, [tabItems, searchQuery]);
+
+  const showBulkSelection = tab === 'pending_hr' && canApprove;
+
+  React.useEffect(() => {
+    setSelectedIds(new Set());
+  }, [tab]);
+
+  React.useEffect(() => {
+    if (!showBulkSelection) return;
+    const validIds = new Set(pendingHr.map((r) => r.id));
+    setSelectedIds((prev) => {
+      if (prev.size === 0) return prev;
+      let changed = false;
+      const next = new Set<string>();
+      for (const id of prev) {
+        if (validIds.has(id)) {
+          next.add(id);
+        } else {
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [pendingHr, showBulkSelection]);
+
+  const allVisibleSelected =
+    showBulkSelection &&
+    visible.length > 0 &&
+    visible.every((r) => selectedIds.has(r.id));
+
+  const toggleSelectAllVisible = () => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (allVisibleSelected) {
+        for (const r of visible) next.delete(r.id);
+      } else {
+        for (const r of visible) next.add(r.id);
+      }
+      return next;
+    });
+  };
+
+  const toggleSelectOne = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  };
 
   const openDetail = async (req: OvertimeRequest) => {
     setSelected(req);
@@ -81,16 +173,29 @@ export function OvertimeApprovalPanel({
 
     setSubmitting(true);
     try {
-      const updated = await reviewOvertimeRequest({
-        overtimeId: selected.id,
-        decision,
-        note: note.trim() || undefined,
-      });
-      setToastMsg(
-        decision === 'approved'
-          ? `Lembur disetujui (${updated.approved_minutes ?? 0} mnt · ${formatIDR(updated.calculated_amount)}).`
-          : 'Pengajuan lembur ditolak.',
-      );
+      if (selected.approval_instance_id) {
+        await processApprovalAction({
+          instanceId: selected.approval_instance_id,
+          action: decision,
+          note: note.trim() || undefined,
+        });
+        setToastMsg(
+          decision === 'approved'
+            ? 'Pengajuan lembur disetujui melalui Enterprise Approval Engine.'
+            : 'Pengajuan lembur ditolak.',
+        );
+      } else {
+        const updated = await reviewOvertimeRequest({
+          overtimeId: selected.id,
+          decision,
+          note: note.trim() || undefined,
+        });
+        setToastMsg(
+          decision === 'approved'
+            ? `Lembur disetujui (${updated.approved_minutes ?? 0} mnt · ${formatIDR(updated.calculated_amount)}).`
+            : 'Pengajuan lembur ditolak.',
+        );
+      }
       setSelected(null);
       await onRefresh();
     } catch (err) {
@@ -153,10 +258,99 @@ export function OvertimeApprovalPanel({
         </button>
       </div>
 
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="relative w-full sm:w-72">
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <Input
+            id="ot-search"
+            type="search"
+            aria-label="Cari karyawan lembur"
+            placeholder="Cari nama, kode, atau alasan…"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="pl-9"
+          />
+        </div>
+        {searchQuery.trim() ? (
+          <Button type="button" variant="outline" size="sm" onClick={() => setSearchQuery('')}>
+            Reset pencarian
+          </Button>
+        ) : null}
+      </div>
+
+      {showBulkSelection ? (
+        <BulkApprovalBar
+          selectedCount={selectedIds.size}
+          itemLabel="pengajuan lembur"
+          onClearSelection={() => setSelectedIds(new Set())}
+          onConfirmBulk={async ({ decision, note: bulkNote, onProgress }) => {
+            const targetRows = pendingHr.filter((item) => selectedIds.has(item.id));
+            const batchNonce =
+              typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+                ? crypto.randomUUID()
+                : String(Date.now());
+            return runBulkApprovalByEmployee(
+              targetRows,
+              (row) => row.employee_id,
+              (row) =>
+                `${row.employee?.employee_code ?? ''} · ${row.employee?.full_name ?? row.employee_id} (${formatDateID(row.work_date)})`,
+              async (row) => {
+                if (row.approval_instance_id) {
+                  await processApprovalAction({
+                    instanceId: row.approval_instance_id,
+                    action: decision,
+                    note: bulkNote,
+                    idempotencyKey: makeBulkApprovalIdempotencyKey(
+                      'overtime',
+                      decision,
+                      row.id,
+                      batchNonce,
+                    ),
+                  });
+                } else {
+                  await reviewOvertimeRequest({
+                    overtimeId: row.id,
+                    decision,
+                    note: bulkNote,
+                  });
+                }
+              },
+              onProgress,
+              4,
+            );
+          }}
+          onDone={async (res, decision) => {
+            if (res.succeeded > 0) {
+              setToastMsg(
+                decision === 'approved'
+                  ? `${res.succeeded} dari ${res.total} pengajuan lembur berhasil disetujui.`
+                  : `${res.succeeded} dari ${res.total} pengajuan lembur berhasil ditolak.`,
+              );
+              await onRefresh();
+            }
+          }}
+        />
+      ) : null}
+
       <div className="overflow-x-auto rounded-xl border border-border bg-card">
         <table className="w-full text-left text-sm">
           <thead className="border-b border-border bg-secondary/40 text-xs font-medium text-muted-foreground">
             <tr>
+              {showBulkSelection ? (
+                <th className="w-10 px-3 py-3">
+                  <input
+                    type="checkbox"
+                    checked={allVisibleSelected}
+                    onChange={toggleSelectAllVisible}
+                    disabled={visible.length === 0}
+                    aria-label="Pilih semua pengajuan lembur menunggu HR"
+                    className="h-4 w-4 rounded border-input accent-primary"
+                  />
+                </th>
+              ) : null}
               <th className="px-4 py-3">Karyawan</th>
               <th className="px-4 py-3">Tanggal &amp; Jam Ajuan</th>
               <th className="px-4 py-3">Estimasi / Disetujui</th>
@@ -168,13 +362,13 @@ export function OvertimeApprovalPanel({
           <tbody className="divide-y divide-border">
             {loading ? (
               <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">
+                <td colSpan={showBulkSelection ? 7 : 6} className="px-4 py-8 text-center text-muted-foreground">
                   Memuat daftar pengajuan lembur…
                 </td>
               </tr>
             ) : visible.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-4 py-4">
+                <td colSpan={showBulkSelection ? 7 : 6} className="px-4 py-4">
                   <EmptyState
                     compact
                     icon={Hourglass}
@@ -188,6 +382,17 @@ export function OvertimeApprovalPanel({
                 const st = getLeaveDisplayStatus(req.status, req.approval_stage);
                 return (
                   <tr key={req.id} className="hover:bg-secondary/20">
+                    {showBulkSelection ? (
+                      <td className="w-10 px-3 py-3">
+                        <input
+                          type="checkbox"
+                          checked={selectedIds.has(req.id)}
+                          onChange={() => toggleSelectOne(req.id)}
+                          aria-label={`Pilih lembur ${req.employee?.full_name ?? req.id}`}
+                          className="h-4 w-4 rounded border-input accent-primary"
+                        />
+                      </td>
+                    ) : null}
                     <td className="px-4 py-3">
                       <div className="font-medium text-foreground">
                         {req.employee?.full_name ?? req.employee_id}

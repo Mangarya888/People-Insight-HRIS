@@ -420,6 +420,7 @@ export interface OvertimePolicy {
 export interface OvertimeRequest {
   id: string;
   employee_id: string;
+  approval_instance_id?: string | null;
   work_date: string;
   requested_start_at: string;
   requested_end_at: string;
@@ -483,6 +484,7 @@ export interface AttendanceCorrectionRequest {
   id: string;
   employee_id: string;
   attendance_id: string | null;
+  approval_instance_id?: string | null;
   work_date: string;
   correction_type: CorrectionType;
   proposed_check_in_at: string | null;

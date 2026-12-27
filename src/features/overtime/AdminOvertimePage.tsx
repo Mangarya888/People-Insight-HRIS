@@ -2,13 +2,19 @@ import * as React from 'react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { AdminPaginationFooter } from '@/components/common/AdminPaginationFooter';
 import { PageHeader } from '@/components/common/PageHeader';
-import { OvertimeApprovalPanel } from '@/features/overtime/OvertimeApprovalPanel';
+import { RealtimeLiveBadge } from '@/components/common/RealtimeLiveBadge';
+import { useAuth } from '@/features/auth/useAuth';
+import {
+  OvertimeApprovalPanel,
+  type OvertimeApprovalTab,
+} from '@/features/overtime/OvertimeApprovalPanel';
 import { OvertimePolicyPanel } from '@/features/overtime/OvertimePolicyPanel';
 import {
   listAdminOvertimeRequests,
   listOvertimePolicies,
 } from '@/features/overtime/overtimeService';
 import { usePermission } from '@/features/rbac/usePermission';
+import { useCompanyRealtimeSync } from '@/hooks/useCompanyRealtimeSync';
 import {
   DEFAULT_ADMIN_PAGE_SIZE,
   getPaginationMeta,
@@ -18,8 +24,11 @@ import {
 import type { OvertimePolicy, OvertimeRequest } from '@/types/domain';
 
 export function AdminOvertimePage() {
+  const { activeCompanyId, companySwitchNonce } = useAuth();
   const canManageOvertimePolicies = usePermission('payroll.manage', 'any').allowed;
+  const canApproveOvertime = usePermission('overtime.approve', 'any').allowed;
   const [tab, setTab] = React.useState<'approvals' | 'policies'>('approvals');
+  const [approvalTab, setApprovalTab] = React.useState<OvertimeApprovalTab>('pending_hr');
   const [loading, setLoading] = React.useState(true);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
   const [requests, setRequests] = React.useState<OvertimeRequest[]>([]);
@@ -32,23 +41,36 @@ export function AdminOvertimePage() {
   });
   const [loadingMore, setLoadingMore] = React.useState(false);
 
-  const loadAll = React.useCallback(async () => {
-    setLoading(true);
-    setErrorMsg(null);
-    try {
-      const [reqs, pols] = await Promise.all([
-        listAdminOvertimeRequests(),
-        listOvertimePolicies(),
-      ]);
-      setRequests(reqs);
-      setPageMeta(getPaginationMeta(reqs));
-      setPolicies(pols);
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Gagal memuat manajemen lembur.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const queryMode: 'pending' | 'history' = approvalTab === 'history' ? 'history' : 'pending';
+
+  const loadAll = React.useCallback(
+    async (silent = false) => {
+      if (!silent) {
+        setLoading(true);
+        setErrorMsg(null);
+      }
+      try {
+        const [reqs, pols] = await Promise.all([
+          listAdminOvertimeRequests(
+            queryMode === 'pending' ? { status: 'pending' } : undefined,
+          ),
+          listOvertimePolicies(),
+        ]);
+        setRequests(reqs);
+        setPageMeta(getPaginationMeta(reqs));
+        setPolicies(pols);
+      } catch (err) {
+        if (!silent) {
+          setErrorMsg(err instanceof Error ? err.message : 'Gagal memuat manajemen lembur.');
+        }
+      } finally {
+        if (!silent) {
+          setLoading(false);
+        }
+      }
+    },
+    [queryMode],
+  );
 
   const handleLoadMore = React.useCallback(async () => {
     if (loadingMore || !pageMeta.hasMore) return;
@@ -57,6 +79,7 @@ export function AdminOvertimePage() {
       const nextRows = await listAdminOvertimeRequests({
         page: pageMeta.page + 1,
         pageSize: pageMeta.pageSize,
+        ...(queryMode === 'pending' ? { status: 'pending' } : {}),
       });
       setRequests((prev) => mergeUniqueById(prev, nextRows));
       setPageMeta(getPaginationMeta(nextRows));
@@ -67,11 +90,22 @@ export function AdminOvertimePage() {
     } finally {
       setLoadingMore(false);
     }
-  }, [loadingMore, pageMeta]);
+  }, [loadingMore, pageMeta, queryMode]);
 
   React.useEffect(() => {
     void loadAll();
+  }, [loadAll, activeCompanyId, companySwitchNonce]);
+
+  const realtimeTables = React.useMemo(() => ['overtime_requests'] as const, []);
+  const handleRealtimeRefresh = React.useCallback(() => {
+    void loadAll(true);
   }, [loadAll]);
+  const realtimeStatus = useCompanyRealtimeSync({
+    companyId: activeCompanyId,
+    tables: realtimeTables,
+    onEvent: handleRealtimeRefresh,
+    channelKey: 'admin-overtime',
+  });
 
   return (
     <AppShell role="admin" pageTitle="Lembur">
@@ -79,6 +113,7 @@ export function AdminOvertimePage() {
         <PageHeader
           title="Lembur"
           description="Tinjau pengajuan lembur karyawan, verifikasi realisasi absensi, dan atur tarif perhitungan otomatis ke payroll."
+          action={<RealtimeLiveBadge status={realtimeStatus} />}
         />
 
         {errorMsg ? (
@@ -123,7 +158,14 @@ export function AdminOvertimePage() {
 
         {tab === 'approvals' ? (
           <div className="space-y-3">
-            <OvertimeApprovalPanel requests={requests} loading={loading} onRefresh={loadAll} />
+            <OvertimeApprovalPanel
+              requests={requests}
+              loading={loading}
+              activeTab={approvalTab}
+              onTabChange={setApprovalTab}
+              canApprove={canApproveOvertime}
+              onRefresh={() => loadAll(true)}
+            />
             {!loading ? (
               <AdminPaginationFooter
                 loadedCount={requests.length}
