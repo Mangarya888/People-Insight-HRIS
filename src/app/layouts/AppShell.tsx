@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   Building2,
   ChevronDown,
@@ -57,13 +57,203 @@ function persistSidebarCollapsed(collapsed: boolean): void {
   }
 }
 
+interface PersistentShellContextValue {
+  setPageTitle: (title: string) => void;
+}
+
+const PersistentShellContext = React.createContext<PersistentShellContextValue | null>(null);
+
+const ROUTE_PAGE_TITLES: Record<string, string> = {
+  // 20 /admin/* routes (aligned 1:1 with navigationConfig.ts)
+  '/admin/dashboard': 'Ringkasan SDM',
+  '/admin/analytics': 'Analitik & Laporan',
+  '/admin/workforce-analytics': 'Analitik & Laporan',
+  '/admin/group-dashboard': 'Dashboard Grup',
+  '/admin/employees': 'Karyawan',
+  '/admin/documents': 'Dokumen',
+  '/admin/organization': 'Struktur Organisasi',
+  '/admin/companies': 'Perusahaan',
+  '/admin/attendance': 'Absensi',
+  '/admin/attendance-corrections': 'Koreksi Absensi',
+  '/admin/workforce-scheduling': 'Shift & Jadwal',
+  '/admin/leaves': 'Izin & Cuti',
+  '/admin/leave-management': 'Kebijakan Cuti',
+  '/admin/overtime': 'Lembur',
+  '/admin/payroll': 'Payroll & Pajak',
+  '/admin/approval-workflows': 'Alur Persetujuan',
+  '/admin/approval-monitoring': 'Monitoring Persetujuan',
+  '/admin/access-control': 'Hak Akses',
+  '/admin/integrations': 'Integrasi & Reliabilitas',
+  '/admin/data': 'Manajemen Data',
+  '/admin/settings': 'Pengaturan Kantor',
+
+  // 9 /employee/* routes (aligned 1:1 with navigationConfig.ts)
+  '/employee/dashboard': 'Beranda',
+  '/employee/approvals': 'Persetujuan Tim',
+  '/employee/attendance': 'Absensi',
+  '/employee/attendance-corrections': 'Koreksi Absensi',
+  '/employee/overtime': 'Lembur',
+  '/employee/leaves': 'Izin & Cuti',
+  '/employee/profile': 'Profil',
+  '/employee/payroll': 'Gaji & Slip',
+  '/employee/settings': 'Pengaturan',
+};
+
 interface AppShellProps {
   role: UserRole;
   pageTitle: string;
   children: React.ReactNode;
 }
 
+interface AppShellInnerProps extends AppShellProps {
+  isPersistent?: boolean;
+}
+
+export function MainContentSkeleton() {
+  return (
+    <div
+      className="space-y-6 py-1"
+      role="status"
+      aria-busy="true"
+      aria-label="Memuat konten halaman"
+    >
+      <div className="space-y-2">
+        <div className="skeleton-shimmer h-7 w-56 rounded-md" />
+        <div className="skeleton-shimmer h-4 w-80 max-w-full rounded-md" />
+      </div>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {[0, 1, 2, 3].map((idx) => (
+          <div
+            key={idx}
+            className="rounded-[10px] border border-border bg-card p-5 space-y-3"
+          >
+            <div className="skeleton-shimmer h-3.5 w-24 rounded" />
+            <div className="skeleton-shimmer h-7 w-20 rounded" />
+            <div className="skeleton-shimmer h-3 w-32 rounded" />
+          </div>
+        ))}
+      </div>
+      <div className="rounded-[10px] border border-border bg-card p-5 space-y-3">
+        <div className="skeleton-shimmer h-5 w-44 rounded" />
+        <div className="skeleton-shimmer h-10 w-full rounded-md" />
+        <div className="skeleton-shimmer h-10 w-full rounded-md" />
+        <div className="skeleton-shimmer h-10 w-full rounded-md" />
+      </div>
+    </div>
+  );
+}
+
 export function AppShell({ role, pageTitle, children }: AppShellProps) {
+  const persistentShell = React.useContext(PersistentShellContext);
+
+  React.useEffect(() => {
+    if (persistentShell) {
+      persistentShell.setPageTitle(pageTitle);
+    }
+  }, [persistentShell, pageTitle]);
+
+  if (persistentShell) {
+    return <>{children}</>;
+  }
+
+  return (
+    <AppShellInner role={role} pageTitle={pageTitle} isPersistent={false}>
+      {children}
+    </AppShellInner>
+  );
+}
+
+export function PersistentAppShell({ role }: { role: UserRole }) {
+  const location = useLocation();
+  const { loading, permissionsLoading, context, permissions, activeCompanyId } = useAuth();
+
+  const pathnameRef = React.useRef(location.pathname);
+  pathnameRef.current = location.pathname;
+
+  const [overrideTitleState, setOverrideTitleState] = React.useState<{
+    path: string;
+    title: string;
+  } | null>(null);
+
+  const setPageTitle = React.useCallback((title: string) => {
+    const currentPath = pathnameRef.current;
+    setOverrideTitleState((prev) =>
+      prev && prev.path === currentPath && prev.title === title
+        ? prev
+        : { path: currentPath, title },
+    );
+  }, []);
+
+  React.useEffect(() => {
+    setOverrideTitleState((prev) => (prev && prev.path !== location.pathname ? null : prev));
+  }, [location.pathname]);
+
+  const prevScrollPathRef = React.useRef(location.pathname);
+  React.useEffect(() => {
+    if (prevScrollPathRef.current === location.pathname) {
+      return;
+    }
+    prevScrollPathRef.current = location.pathname;
+    if (typeof window.scrollTo === 'function') {
+      try {
+        window.scrollTo({ top: 0, behavior: 'instant' });
+      } catch {
+        // Ignore in restricted or non-browser test environments
+      }
+    }
+  }, [location.pathname]);
+
+  const contextValue = React.useMemo<PersistentShellContextValue>(
+    () => ({ setPageTitle }),
+    [setPageTitle],
+  );
+
+  if (loading || (permissionsLoading && !permissions)) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background p-6">
+        <div className="space-y-2 text-center" aria-busy="true">
+          <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+          <p className="text-sm text-muted-foreground">Memeriksa sesi dan hak akses…</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!context) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (role === 'employee' && context.role !== 'employee') {
+    return <Navigate to="/403" replace />;
+  }
+
+  if (role === 'admin' && !hasOperationalConsoleAccess(permissions, context.role, activeCompanyId)) {
+    return <Navigate to="/403" replace />;
+  }
+
+  const activeOverrideTitle =
+    overrideTitleState && overrideTitleState.path === location.pathname
+      ? overrideTitleState.title
+      : null;
+  const resolvedTitle =
+    activeOverrideTitle ??
+    ROUTE_PAGE_TITLES[location.pathname] ??
+    (role === 'admin' ? 'Ringkasan SDM' : 'Beranda');
+
+  return (
+    <AppShellInner role={role} pageTitle={resolvedTitle} isPersistent>
+      <PersistentShellContext.Provider value={contextValue}>
+        <React.Suspense fallback={<MainContentSkeleton />}>
+          <div key={location.pathname} className="pi-fade-in">
+            <Outlet />
+          </div>
+        </React.Suspense>
+      </PersistentShellContext.Provider>
+    </AppShellInner>
+  );
+}
+
+function AppShellInner({ role, pageTitle, children, isPersistent = false }: AppShellInnerProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const {
@@ -514,7 +704,7 @@ export function AppShell({ role, pageTitle, children }: AppShellProps) {
         {/* Scrollable Navigation (Custom Dark Scrollbar) */}
         <nav
           className={cn(
-            'sidebar-scroll flex-1 overflow-y-auto py-3',
+            'sidebar-scroll overscroll-contain flex-1 overflow-y-auto py-3',
             collapsed ? 'px-2' : 'px-2.5',
           )}
           aria-label="Navigasi utama"
@@ -728,7 +918,7 @@ export function AppShell({ role, pageTitle, children }: AppShellProps) {
       {/* Desktop Collapsible Sidebar (248px <-> 72px) */}
       <aside
         className={cn(
-          'hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:block transition-[width] duration-200',
+          'hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:block will-change-[width] transition-[width] duration-200',
           sidebarCollapsed ? 'lg:w-[72px]' : 'lg:w-[248px]',
         )}
       >
@@ -805,9 +995,8 @@ export function AppShell({ role, pageTitle, children }: AppShellProps) {
         <main
           id="main-content"
           tabIndex={-1}
-          key={companySwitchNonce ?? 0}
           className={cn(
-            'pi-fade-in mx-auto w-full max-w-[1440px] flex-1 px-4 py-5 md:px-6 md:py-6 xl:px-8 xl:py-7 focus:outline-none',
+            'mx-auto w-full max-w-[1440px] flex-1 px-4 py-5 md:px-6 md:py-6 xl:px-8 xl:py-7 focus:outline-none',
             role === 'employee' ? 'pb-24 lg:pb-8' : 'pb-8',
           )}
         >
@@ -843,7 +1032,11 @@ export function AppShell({ role, pageTitle, children }: AppShellProps) {
               </button>
             </div>
           ) : null}
-          {children}
+          {isPersistent ? (
+            children
+          ) : (
+            <React.Fragment key={companySwitchNonce ?? 0}>{children}</React.Fragment>
+          )}
         </main>
       </div>
 
