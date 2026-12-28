@@ -124,8 +124,8 @@ export function buildReportCatalog({
       type: 'attendance_summary',
       category: 'attendance',
       allowed: canReportAttendance,
-      title: 'Ringkasan Absensi (ETL Facts)',
-      desc: 'Rekap hari hadir, terlambat, menit telat, izin, alpa, dan incomplete.',
+      title: 'Rekap Absensi Periode',
+      desc: 'Rekap hari hadir, terlambat, menit telat, izin, alpa, dan belum lengkap.',
       fileBase: `laporan-absensi-${repStart}-sd-${repEnd}`,
       columns: [
         { key: 'employee_code', label: 'Kode' },
@@ -179,7 +179,7 @@ export function buildReportCatalog({
       type: 'leave_balance',
       category: 'leave',
       allowed: canReportLeave,
-      title: 'Saldo & Utilisasi Cuti (Ledger)',
+      title: 'Saldo & Pemakaian Cuti',
       desc: 'Hak cuti, pemakaian disetujui, dan sisa saldo aktif per karyawan dan jenis cuti.',
       fileBase: 'laporan-saldo-cuti',
       columns: [

@@ -205,7 +205,7 @@ export function ReportsExportTab({
           rows,
           [
             `PeopleInsight — ${def.title} (${activeCompanyName ?? 'Perusahaan Aktif'})`,
-            `Rentang: ${repStart || 'Semua'} s.d. ${repEnd || 'Semua'} · Mata uang: ${activeCurrency} · Data sintetis (non-filing)`,
+            `Rentang: ${repStart || 'Semua'} s.d. ${repEnd || 'Semua'} · Mata uang: ${activeCurrency} · Arsip internal perusahaan`,
           ],
         );
         triggerXlsxDownload(`${def.fileBase}.xlsx`, bytes);

@@ -1,8 +1,10 @@
+import type * as React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 type DeltaTone = 'positive' | 'negative' | 'neutral';
+export type MetricCardVariant = 'card' | 'strip';
 
 interface MetricCardProps {
   label: string;
@@ -13,6 +15,7 @@ interface MetricCardProps {
   target?: string;
   sparklineData?: number[];
   loading?: boolean;
+  variant?: MetricCardVariant;
   className?: string;
   to?: string;
   onClick?: () => void;
@@ -56,6 +59,7 @@ export function MetricCard({
   target,
   sparklineData,
   loading = false,
+  variant = 'card',
   className,
   to,
   onClick,
@@ -72,16 +76,22 @@ export function MetricCard({
   const isInteractive = Boolean(to || onClick);
 
   const cardClassName = cn(
-    'min-w-0 rounded-[10px] border border-border bg-card p-4 md:p-5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md',
+    variant === 'strip'
+      ? 'min-w-0 bg-transparent p-4 md:px-5 md:py-4 transition-colors duration-150'
+      : 'min-w-0 rounded-[10px] border border-border bg-card p-4 md:p-5 transition-colors duration-150',
     isInteractive &&
-      'group block w-full text-left hover:border-primary/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+      (variant === 'strip'
+        ? 'group block w-full text-left hover:bg-secondary/45 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring'
+        : 'group block w-full text-left hover:border-primary/45 hover:bg-secondary/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'),
     className,
   );
 
   const innerContent = (
     <>
       <div className="flex items-center justify-between gap-2">
-        <p className="min-w-0 truncate text-xs font-medium text-muted-foreground">{label}</p>
+        <p className="min-w-0 truncate text-[11px] font-medium tracking-[0.01em] text-muted-foreground">
+          {label}
+        </p>
         <div className="flex shrink-0 items-center gap-1.5">
           {showSparkline ? (
             <svg
@@ -115,7 +125,7 @@ export function MetricCard({
           aria-label={`Memuat ${label}`}
         />
       ) : (
-        <p className="mt-1.5 min-w-0 break-words text-xl xl:text-2xl leading-tight font-semibold tracking-tight text-foreground tabular-nums">
+        <p className="mt-1.5 min-w-0 break-words text-xl xl:text-2xl leading-tight font-semibold tracking-[-0.025em] text-foreground tabular-nums">
           {value}
         </p>
       )}
@@ -134,7 +144,7 @@ export function MetricCard({
       {loading ? (
         <div className="skeleton-shimmer pi-shimmer mt-2 h-3.5 w-36 rounded" aria-hidden="true" />
       ) : (
-        <div className="mt-1.5 space-y-0.5">
+        <div className="mt-1 space-y-0.5">
           {helper ? <p className="text-xs text-muted-foreground">{helper}</p> : null}
           {target ? (
             <p className="text-[11px] font-medium text-primary tabular-nums">{target}</p>
@@ -169,5 +179,37 @@ export function MetricCard({
     <div className={cardClassName} aria-busy={loading || undefined}>
       {innerContent}
     </div>
+  );
+}
+
+export function KpiStrip({
+  children,
+  columns = 4,
+  ariaLabel,
+  className,
+}: {
+  children: React.ReactNode;
+  columns?: 3 | 4 | 5;
+  ariaLabel?: string;
+  className?: string;
+}) {
+  const gridCols =
+    columns === 3
+      ? 'sm:grid-cols-3'
+      : columns === 5
+        ? 'sm:grid-cols-2 lg:grid-cols-5'
+        : 'sm:grid-cols-2 xl:grid-cols-4';
+  return (
+    <section
+      aria-label={ariaLabel}
+      data-kpi-strip="true"
+      className={cn(
+        'grid grid-cols-1 divide-y sm:divide-y-0 sm:divide-x divide-border overflow-hidden rounded-[10px] border border-border bg-card',
+        gridCols,
+        className,
+      )}
+    >
+      {children}
+    </section>
   );
 }

@@ -383,7 +383,7 @@ export function TodayAttendanceExceptionPanel({
                     </p>
                   </div>
                   <div className="flex items-center gap-2.5 shrink-0">
-                    <StatusChip label="Disetujui" tone="info" />
+                    <StatusChip label="Disetujui" tone="info" variant="subtle" />
                     <Link
                       to="/admin/leaves?status=approved"
                       className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground hover:bg-secondary"
@@ -428,6 +428,7 @@ export function TodayAttendanceExceptionPanel({
                           isLate ? `Terlambat ${row.attendance.late_minutes} mnt` : 'Tepat waktu'
                         }
                         tone={isLate ? 'warning' : 'success'}
+                        variant={isLate ? 'badge' : 'subtle'}
                       />
                       <Link
                         to={`/admin/attendance?date=${todayIso}&status=${isLate ? 'late' : 'present'}`}

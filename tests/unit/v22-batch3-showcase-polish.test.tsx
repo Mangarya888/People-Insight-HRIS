@@ -364,7 +364,7 @@ describe('v2.2.0 Batch 3 + Showcase Elevation Polish', () => {
     expect(dashSrc).toContain('ReferenceLine');
     expect(anaSrc).toContain('ReferenceLine');
     expect(grpSrc).toContain('ReferenceLine');
-    expect(dashSrc).toContain('Realtime aktif');
+    expect(dashSrc).toContain('RealtimeLiveBadge');
 
     const empAttSrc = fs.readFileSync(
       path.resolve(process.cwd(), 'src/features/attendance/EmployeeAttendancePage.tsx'),

@@ -2,7 +2,7 @@ import * as React from 'react';
 import { AlertTriangle, ClipboardCheck, Download, FileSpreadsheet, RefreshCw } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { EmptyState } from '@/components/common/EmptyState';
-import { MetricCard } from '@/components/common/MetricCard';
+import { KpiStrip, MetricCard } from '@/components/common/MetricCard';
 import { PageHeader } from '@/components/common/PageHeader';
 import { StatusChip } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
@@ -280,21 +280,22 @@ export function AdminApprovalMonitoringPage() {
           </div>
         ) : null}
 
-        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
-          <MetricCard label="Total Instance" value={String(rows.length)} helper="Sesuai filter & scope" />
-          <MetricCard label="Menunggu" value={String(pendingCount)} helper="Status pending aktif" />
-          <MetricCard label="Melewati SLA" value={String(overdueCount)} helper="Perlu perhatian / eskalasi" />
-          <MetricCard label="Pernah Dieskalasi" value={String(escalatedCount)} helper="Tercatat di log audit" />
+        <KpiStrip columns={5} ariaLabel="Ringkasan monitoring persetujuan">
+          <MetricCard variant="strip" label="Total Pengajuan" value={String(rows.length)} helper="Sesuai filter aktif" />
+          <MetricCard variant="strip" label="Menunggu" value={String(pendingCount)} helper="Menunggu keputusan" />
+          <MetricCard variant="strip" label="Melewati SLA" value={String(overdueCount)} helper="Perlu perhatian / eskalasi" />
+          <MetricCard variant="strip" label="Pernah Dieskalasi" value={String(escalatedCount)} helper="Tercatat di log audit" />
           <MetricCard
+            variant="strip"
             label="Rata-rata Waktu Persetujuan (MTTA · Jam)"
             value={mtta.formatted}
             helper={
               mtta.decidedCount > 0
-                ? `Dari ${mtta.decidedCount} instance diputuskan`
-                : 'Belum ada instance selesai'
+                ? `Dari ${mtta.decidedCount} pengajuan diputuskan`
+                : 'Belum ada pengajuan selesai'
             }
           />
-        </section>
+        </KpiStrip>
 
         <div className="flex flex-wrap gap-6 border-b border-border" role="tablist">
           <button

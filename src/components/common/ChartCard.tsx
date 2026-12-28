@@ -1,5 +1,4 @@
 import * as React from 'react';
-import { BarChart3 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface ChartCardProps {
@@ -44,7 +43,7 @@ export function ChartCard({
           <button
             type="button"
             onClick={() => setShowTable((prev) => !prev)}
-            className="text-xs font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring rounded px-1.5 py-1"
+            className="rounded-md border border-border bg-secondary/40 px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:bg-secondary focus-visible:outline-2 focus-visible:outline-ring"
           >
             {showTable ? 'Lihat grafik' : 'Lihat tabel'}
           </button>
@@ -53,14 +52,25 @@ export function ChartCard({
       {showTable && tableView ? (
         tableView
       ) : isEmpty ? (
-        <div className="flex min-h-[200px] flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border bg-secondary/30 px-4 py-8 text-center">
-          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-accent text-primary">
-            <BarChart3 className="h-5 w-5" aria-hidden="true" />
+        <div
+          data-ghost-chart="true"
+          className="relative flex min-h-[200px] flex-col items-center justify-center overflow-hidden rounded-lg border border-border/60 bg-secondary/20 px-4 py-8 text-center"
+        >
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-5 inset-y-6 flex flex-col justify-between"
+          >
+            <span className="block border-t border-border/50" />
+            <span className="block border-t border-border/50" />
+            <span className="block border-t border-border/50" />
+            <span className="block border-t border-border/50" />
           </div>
-          <p className="text-sm font-medium text-foreground">{emptyMessage}</p>
-          {emptyDescription ? (
-            <p className="max-w-sm text-xs text-muted-foreground">{emptyDescription}</p>
-          ) : null}
+          <div className="relative z-10 space-y-1.5 rounded-md bg-card/85 px-4 py-2.5">
+            <p className="text-sm font-medium text-foreground">{emptyMessage}</p>
+            {emptyDescription ? (
+              <p className="max-w-sm text-xs text-muted-foreground">{emptyDescription}</p>
+            ) : null}
+          </div>
         </div>
       ) : (
         children
