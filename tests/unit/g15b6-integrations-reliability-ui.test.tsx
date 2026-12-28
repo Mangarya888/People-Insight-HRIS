@@ -147,7 +147,7 @@ describe('G15-B.6 Enterprise Integration & Reliability UI + P3 Polish Closure', 
       </AuthContext.Provider>,
     );
     expect(screen.queryByText(/akademik/i)).not.toBeInTheDocument();
-    expect(screen.getByText(/Multi-Tenant/i)).toBeInTheDocument();
+    expect(screen.getByText(/Portal Autentikasi/i)).toBeInTheDocument();
     unmount();
 
     render(
