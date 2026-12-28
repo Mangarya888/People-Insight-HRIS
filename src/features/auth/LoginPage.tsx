@@ -1,106 +1,44 @@
 import * as React from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import {
-  AlertTriangle,
-  ArrowRight,
-  Eye,
-  EyeOff,
-  Info,
-  Loader2,
-  Lock,
-  Mail,
-  Moon,
-  ShieldCheck,
-  Sun,
-  Sunrise,
-  Sunset,
-  X,
-} from 'lucide-react';
+import { AlertTriangle, Eye, EyeOff, Loader2, Lock, Mail } from 'lucide-react';
 import { BrandLogo } from '@/components/common/BrandLogo';
-import { Button } from '@/components/ui/button';
 import { useAuth } from '@/features/auth/useAuth';
+import { AtmosphereBackdrop } from '@/features/auth/login/AtmosphereBackdrop';
+import { DiurnalSparkCurve } from '@/features/auth/login/DiurnalSparkCurve';
+import {
+  FirefliesCanvas,
+  GlassSunGlint,
+} from '@/features/auth/login/FirefliesOverlay';
+import { SkyPhaseButton } from '@/features/auth/login/SkyPhaseButton';
+import {
+  OFFICE_ZONES,
+  ZONE_ECHO_MAP,
+  clamp,
+  computeDiurnalLighting,
+  detectLocalZoneCode,
+  easeOutCubic,
+  formatHHMM,
+  getGreetingAndRhythm,
+  getRealLocalMinutes,
+  getZoneMinutes,
+  isZoneOpen,
+  normalizeMinutes,
+  shortestDeltaMinutes,
+  type FireflyInteractionState,
+  type ZoneCode,
+  type ZoneMeta,
+} from '@/features/auth/login/diurnalTheme';
 import { canAccessAdminPortal } from '@/features/rbac/usePermission';
 import { isSupabaseConfigured } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
 
-type LoginMood = 'morning' | 'day' | 'evening' | 'night';
-
-interface MoodMeta {
-  id: LoginMood;
-  label: string;
-  greeting: string;
-  subtitle: string;
-  isDark: boolean;
-  bgClass: string;
-  accentClass: string;
-  icon: React.ComponentType<{ className?: string }>;
-}
-
-const MOOD_LIST: readonly MoodMeta[] = [
-  {
-    id: 'morning',
-    label: 'Pagi',
-    greeting: 'Selamat pagi.',
-    subtitle: 'Mulai hari kerja dengan ruang SDM yang tenang dan tertata.',
-    isDark: false,
-    bgClass: 'pi-mood-morning',
-    accentClass: 'pi-login-accent-morning',
-    icon: Sunrise,
-  },
-  {
-    id: 'day',
-    label: 'Siang',
-    greeting: 'Selamat siang.',
-    subtitle: 'Kelola kehadiran, persetujuan, dan analitik tim dalam satu tempat.',
-    isDark: false,
-    bgClass: 'pi-mood-day',
-    accentClass: 'pi-login-accent-day',
-    icon: Sun,
-  },
-  {
-    id: 'evening',
-    label: 'Sore',
-    greeting: 'Selamat sore.',
-    subtitle: 'Selesaikan rekap harian dan persetujuan tim dengan lebih cepat.',
-    isDark: false,
-    bgClass: 'pi-mood-evening',
-    accentClass: 'pi-login-accent-evening',
-    icon: Sunset,
-  },
-  {
-    id: 'night',
-    label: 'Malam',
-    greeting: 'Selamat malam.',
-    subtitle: 'Tinjau laporan dan data perusahaan dengan fokus penuh.',
-    isDark: true,
-    bgClass: 'pi-mood-night',
-    accentClass: 'pi-login-accent-night',
-    icon: Moon,
-  },
-];
+type SkyMode = 'realtime' | 'playing' | 'returning' | 'peek';
 
 const REMEMBER_EMAIL_STORAGE_KEY = 'pi_login_remembered_email';
 const REMEMBER_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-
-function detectInitialMood(): LoginMood {
-  let hour: number;
-  try {
-    const raw = new Intl.DateTimeFormat('en-US', {
-      timeZone: 'Asia/Makassar',
-      hour: 'numeric',
-      hour12: false,
-    }).format(new Date());
-    const parsed = Number.parseInt(raw, 10);
-    hour = Number.isFinite(parsed) ? parsed % 24 : new Date().getHours();
-  } catch {
-    hour = new Date().getHours();
-  }
-
-  if (hour >= 5 && hour <= 10) return 'morning';
-  if (hour >= 11 && hour <= 14) return 'day';
-  if (hour >= 15 && hour <= 17) return 'evening';
-  return 'night';
-}
+const RETURN_DURATION_MS = 650;
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const DIGITS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'] as const;
 
 function readRememberedEmail(): { email: string; remembered: boolean } {
   try {
@@ -116,7 +54,7 @@ function readRememberedEmail(): { email: string; remembered: boolean } {
     }
     window.localStorage.removeItem(REMEMBER_EMAIL_STORAGE_KEY);
   } catch {
-    // Ignore storage access errors in restricted environments
+    // Ignore storage errors in restricted environments
   }
   return { email: '', remembered: false };
 }
@@ -135,36 +73,36 @@ function persistRememberedEmail(email: string, remember: boolean): void {
       window.localStorage.removeItem(REMEMBER_EMAIL_STORAGE_KEY);
     }
   } catch {
-    // Ignore storage access errors in restricted environments
+    // Ignore storage errors in restricted environments
   }
 }
 
-function formatClockHHmm(date: Date, timeZone: string): string {
-  try {
-    return new Intl.DateTimeFormat('id-ID', {
-      timeZone,
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-    })
-      .format(date)
-      .replace('.', ':');
-  } catch {
-    return date.toTimeString().slice(0, 5);
-  }
+function checkPrefersReducedMotion(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
 }
 
-function formatHeroDateID(date: Date): string {
-  try {
-    return new Intl.DateTimeFormat('id-ID', {
-      timeZone: 'Asia/Makassar',
-      weekday: 'long',
-      day: 'numeric',
-      month: 'short',
-    }).format(date);
-  } catch {
-    return date.toDateString();
-  }
+interface SlotDigitProps {
+  digit: string;
+}
+
+function SlotDigit({ digit }: SlotDigitProps) {
+  const num = Number(digit) || 0;
+  return (
+    <span className="pi-at-digit-slot">
+      <span
+        className="pi-at-digit-reel"
+        style={{ transform: `translateY(-${num * 1.04}em)` }}
+      >
+        {DIGITS.map((d) => (
+          <span key={d}>{d}</span>
+        ))}
+      </span>
+    </span>
+  );
 }
 
 export function LoginPage() {
@@ -182,22 +120,162 @@ export function LoginPage() {
   } = useAuth();
 
   const initialRemembered = React.useMemo(() => readRememberedEmail(), []);
-  const [mood, setMood] = React.useState<LoginMood>(() => detectInitialMood());
-  const [now, setNow] = React.useState<Date>(() => new Date());
+  const localZoneCode = React.useMemo(() => detectLocalZoneCode(), []);
+
+  // Auth form state
   const [email, setEmail] = React.useState(initialRemembered.email);
   const [password, setPassword] = React.useState('');
   const [rememberDevice, setRememberDevice] = React.useState(initialRemembered.remembered);
   const [showPassword, setShowPassword] = React.useState(false);
-  const [showForgot, setShowForgot] = React.useState(false);
+  const [helpOpen, setHelpOpen] = React.useState(false);
   const [submitting, setSubmitting] = React.useState(false);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
+  const [emailInvalid, setEmailInvalid] = React.useState(false);
+  const [pwInvalid, setPwInvalid] = React.useState(false);
+  const [emailFocused, setEmailFocused] = React.useState(false);
+  const [pwFocused, setPwFocused] = React.useState(false);
+  const [capsLockOn, setCapsLockOn] = React.useState(false);
+  const [shaking, setShaking] = React.useState(false);
 
-  React.useEffect(() => {
-    const intervalId = window.setInterval(() => {
-      setNow(new Date());
-    }, 15_000);
-    return () => window.clearInterval(intervalId);
+  // Diurnal atmosphere state
+  const [skyMode, setSkyMode] = React.useState<SkyMode>('realtime');
+  const [peekZone, setPeekZone] = React.useState<ZoneMeta | null>(null);
+  const [isReturningHalo, setIsReturningHalo] = React.useState(false);
+  const [currentMinutes, setCurrentMinutes] = React.useState<number>(() => {
+    const real = getRealLocalMinutes();
+    return checkPrefersReducedMotion() ? real : normalizeMinutes(real - 3);
+  });
+  const [fireflyState, setFireflyState] = React.useState<FireflyInteractionState>('idle');
+  const [happySignal, setHappySignal] = React.useState(0);
+  const [, setClockTick] = React.useState(0);
+
+  const emailInputRef = React.useRef<HTMLInputElement | null>(null);
+  const passwordInputRef = React.useRef<HTMLInputElement | null>(null);
+
+  const minutesRef = React.useRef(currentMinutes);
+  minutesRef.current = currentMinutes;
+
+  const skyModeRef = React.useRef<SkyMode>(skyMode);
+  skyModeRef.current = skyMode;
+
+  const peekZoneRef = React.useRef<ZoneMeta | null>(peekZone);
+  peekZoneRef.current = peekZone;
+
+  const rafRef = React.useRef<number | null>(null);
+  const returnMetaRef = React.useRef({
+    startTs: 0,
+    fromMin: 0,
+    targetMin: 0,
+    nextMode: 'realtime' as SkyMode,
+  });
+  const returnTimerRef = React.useRef<number | null>(null);
+  const shakeTimerRef = React.useRef<number | null>(null);
+
+  const stopLoop = React.useCallback(() => {
+    if (rafRef.current !== null) {
+      window.cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
   }, []);
+
+  const startLoop = React.useCallback(() => {
+    if (rafRef.current !== null) return;
+    let lastTs = 0;
+
+    const tick = (ts: number) => {
+      if (!lastTs) lastTs = ts;
+      const dtSec = Math.min((ts - lastTs) / 1000, 0.1);
+      lastTs = ts;
+
+      if (skyModeRef.current === 'playing') {
+        const next = normalizeMinutes(minutesRef.current + dtSec * 210);
+        minutesRef.current = next;
+        setCurrentMinutes(next);
+        rafRef.current = window.requestAnimationFrame(tick);
+      } else if (skyModeRef.current === 'returning') {
+        const reduced = checkPrefersReducedMotion();
+        const meta = returnMetaRef.current;
+        const p = reduced ? 1 : clamp((ts - meta.startTs) / RETURN_DURATION_MS, 0, 1);
+        const eased = easeOutCubic(p);
+        const target =
+          meta.nextMode === 'realtime' ? getRealLocalMinutes() : meta.targetMin;
+        const delta = shortestDeltaMinutes(meta.fromMin, target);
+        const next = normalizeMinutes(meta.fromMin + delta * eased);
+        minutesRef.current = next;
+        setCurrentMinutes(next);
+
+        if (p >= 1) {
+          skyModeRef.current = meta.nextMode;
+          setSkyMode(meta.nextMode);
+          minutesRef.current = target;
+          setCurrentMinutes(target);
+          rafRef.current = null;
+        } else {
+          rafRef.current = window.requestAnimationFrame(tick);
+        }
+      } else {
+        rafRef.current = null;
+      }
+    };
+
+    rafRef.current = window.requestAnimationFrame(tick);
+  }, []);
+
+  const startReturnToTarget = React.useCallback(
+    (targetMin: number, nextMode: SkyMode) => {
+      skyModeRef.current = 'returning';
+      setSkyMode('returning');
+      returnMetaRef.current = {
+        startTs: typeof performance !== 'undefined' ? performance.now() : Date.now(),
+        fromMin: normalizeMinutes(minutesRef.current),
+        targetMin,
+        nextMode,
+      };
+      if (!checkPrefersReducedMotion()) {
+        setIsReturningHalo(true);
+        if (returnTimerRef.current !== null) window.clearTimeout(returnTimerRef.current);
+        returnTimerRef.current = window.setTimeout(() => {
+          setIsReturningHalo(false);
+        }, RETURN_DURATION_MS);
+      }
+      startLoop();
+    },
+    [startLoop],
+  );
+
+  // Opening gentle slot-roll to real local time + low-power 5s idle sync
+  React.useEffect(() => {
+    const reduced = checkPrefersReducedMotion();
+    let introTimer: number | null = null;
+    if (!reduced) {
+      introTimer = window.setTimeout(() => {
+        const real = getRealLocalMinutes();
+        minutesRef.current = real;
+        setCurrentMinutes(real);
+      }, 120);
+    }
+
+    const intervalId = window.setInterval(() => {
+      setClockTick((t) => t + 1);
+      if (skyModeRef.current === 'realtime') {
+        const real = getRealLocalMinutes();
+        minutesRef.current = real;
+        setCurrentMinutes(real);
+      } else if (skyModeRef.current === 'peek' && peekZoneRef.current) {
+        const zMin = getZoneMinutes(peekZoneRef.current.offsetHours);
+        minutesRef.current = zMin;
+        setCurrentMinutes(zMin);
+      }
+    }, 5_000);
+
+    return () => {
+      stopLoop();
+      if (introTimer !== null) window.clearTimeout(introTimer);
+      if (returnTimerRef.current !== null) window.clearTimeout(returnTimerRef.current);
+      if (shakeTimerRef.current !== null) window.clearTimeout(shakeTimerRef.current);
+      window.clearInterval(intervalId);
+    };
+  }, [stopLoop]);
 
   if (!loading && !permissionsLoading && context) {
     return (
@@ -213,22 +291,108 @@ export function LoginPage() {
     );
   }
 
-  const activeMood = MOOD_LIST.find((m) => m.id === mood) ?? MOOD_LIST[1];
-  const isDark = activeMood.isDark;
+  const lighting = computeDiurnalLighting(currentMinutes);
+  const clockDigits = formatHHMM(currentMinutes);
+  const greetingCopy = getGreetingAndRhythm(
+    currentMinutes,
+    peekZone ? peekZone.entityLabel : null,
+  );
+  const echoCode: ZoneCode = peekZone ? peekZone.code : (localZoneCode ?? 'WITA');
+  const echoZone = OFFICE_ZONES.find((z) => z.code === echoCode) ?? OFFICE_ZONES[1];
+  const echoIsOpen = isZoneOpen(getZoneMinutes(echoZone.offsetHours));
   const activeError = errorMessage ?? authNotice;
+  const emailRatio = clamp(email.length / 26, 0, 1);
 
-  const wibTime = formatClockHHmm(now, 'Asia/Jakarta');
-  const witaTime = formatClockHHmm(now, 'Asia/Makassar');
-  const witTime = formatClockHHmm(now, 'Asia/Jayapura');
-  const heroDate = formatHeroDateID(now);
+  const handleToggleCycle = () => {
+    if (skyMode === 'playing') {
+      setPeekZone(null);
+      peekZoneRef.current = null;
+      startReturnToTarget(getRealLocalMinutes(), 'realtime');
+    } else {
+      setPeekZone(null);
+      peekZoneRef.current = null;
+      skyModeRef.current = 'playing';
+      setSkyMode('playing');
+      setIsReturningHalo(false);
+      startLoop();
+    }
+  };
+
+  const handleSelectZone = (zone: ZoneMeta) => {
+    if (peekZone && peekZone.code === zone.code) {
+      setPeekZone(null);
+      peekZoneRef.current = null;
+      startReturnToTarget(getRealLocalMinutes(), 'realtime');
+      return;
+    }
+    setPeekZone(zone);
+    peekZoneRef.current = zone;
+    startReturnToTarget(getZoneMinutes(zone.offsetHours), 'peek');
+  };
+
+  const validateEmailField = (val: string): boolean => {
+    const trimmed = val.trim();
+    const invalid = trimmed.length > 0 && !EMAIL_REGEX.test(trimmed);
+    setEmailInvalid(invalid);
+    return !invalid && trimmed.length > 0;
+  };
+
+  const validatePwField = (val: string): boolean => {
+    const invalid = val.length > 0 && val.length < 6;
+    setPwInvalid(invalid);
+    return !invalid && val.length >= 6;
+  };
+
+  const handleCapsLockEvent = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (typeof e.getModifierState === 'function') {
+      setCapsLockOn(e.getModifierState('CapsLock'));
+    }
+  };
+
+  const handleTogglePassword = () => {
+    const nextShowing = !showPassword;
+    setShowPassword(nextShowing);
+    if (pwFocused) {
+      setFireflyState(nextShowing ? 'peeking' : 'covering');
+    } else if (nextShowing) {
+      setFireflyState('peeking');
+    } else {
+      setFireflyState('idle');
+    }
+  };
+
+  const triggerShake = () => {
+    setShaking(false);
+    if (shakeTimerRef.current !== null) window.clearTimeout(shakeTimerRef.current);
+    window.requestAnimationFrame(() => {
+      setShaking(true);
+      shakeTimerRef.current = window.setTimeout(() => setShaking(false), 380);
+    });
+  };
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     clearNotice();
     setErrorMessage(null);
 
-    if (!email.trim() || !password) {
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail || !password) {
+      setEmailInvalid(!trimmedEmail);
+      setPwInvalid(!password);
       setErrorMessage('Email dan kata sandi wajib diisi.');
+      triggerShake();
+      (!trimmedEmail ? emailInputRef.current : passwordInputRef.current)?.focus();
+      return;
+    }
+
+    const okEmail = EMAIL_REGEX.test(trimmedEmail);
+    const okPw = password.length >= 6;
+    setEmailInvalid(!okEmail);
+    setPwInvalid(!okPw);
+
+    if (!okEmail || !okPw) {
+      triggerShake();
+      (!okEmail ? emailInputRef.current : passwordInputRef.current)?.focus();
       return;
     }
 
@@ -238,9 +402,12 @@ export function LoginPage() {
 
     if (!result.ok) {
       setErrorMessage(result.error ?? 'Email atau kata sandi tidak valid.');
+      triggerShake();
       return;
     }
 
+    setFireflyState('happy');
+    setHappySignal((s) => s + 1);
     persistRememberedEmail(email, rememberDevice);
 
     const goAdmin =
@@ -253,113 +420,173 @@ export function LoginPage() {
   };
 
   return (
-    <div className={cn('min-h-screen flex flex-col justify-between', activeMood.bgClass)}>
-      {/* Zona A — Bar Atas */}
-      <header className="w-full px-4 pt-5 sm:px-6 md:px-8 md:pt-7">
-        <div className="mx-auto flex w-full max-w-[1120px] flex-wrap items-center justify-between gap-3">
-          <BrandLogo
-            variant={isDark ? 'light' : 'dark'}
-            size="md"
-            subtitle="HRIS & People Analytics"
-          />
+    <div
+      className={cn(
+        'pi-atelier-root',
+        pwFocused && 'is-password-focused',
+        skyMode === 'playing' && 'is-cycle-active',
+        submitting && 'is-verifying',
+      )}
+      data-polarity={lighting.isDarkUI ? 'dark' : 'light'}
+      style={lighting.cssVars}
+    >
+      {/* Living 24-hour Sky + BI Telemetry Backdrop */}
+      <AtmosphereBackdrop lighting={lighting} />
 
-          <div
-            role="group"
-            aria-label="Simulasi suasana waktu"
-            className={cn(
-              'inline-flex items-center gap-1 rounded-full p-1',
-              isDark ? 'pi-login-pill-wrap-dark' : 'pi-login-pill-wrap-light',
-            )}
-          >
-            {MOOD_LIST.map((item) => {
-              const Icon = item.icon;
-              const isActive = mood === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  aria-pressed={isActive}
-                  onClick={() => setMood(item.id)}
-                  className={cn(
-                    'inline-flex min-h-[34px] items-center gap-1.5 rounded-full px-2.5 sm:px-3 text-xs font-medium transition-all duration-150 focus-visible:outline-2 focus-visible:outline-ring',
-                    isActive
-                      ? isDark
-                        ? 'pi-login-pill-active-dark'
-                        : 'pi-login-pill-active-light'
-                      : isDark
-                        ? 'pi-login-pill-btn-dark'
-                        : 'pi-login-pill-btn-light',
-                  )}
-                >
-                  <Icon
-                    className={cn('h-3.5 w-3.5 shrink-0', isActive ? item.accentClass : '')}
-                    aria-hidden="true"
-                  />
-                  <span>{item.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </header>
+      {/* Standalone Top-Right 5-Phase Sky Button */}
+      <SkyPhaseButton
+        phase={lighting.phase}
+        isPlaying={skyMode === 'playing'}
+        isReturning={isReturningHalo}
+        onToggle={handleToggleCycle}
+      />
 
-      {/* Zona B — Hero Atmosfer & Kartu Frosted Glass */}
-      <main className="pi-fade-in flex flex-1 flex-col items-center justify-center px-4 py-8 sm:px-6 sm:py-10">
-        <div className="w-full max-w-[436px]">
-          {/* Date & Live WITA Pill + Greeting Hero */}
-          <div className="mb-6 text-center space-y-2.5">
+      <main className="pi-at-viewport">
+        <section className="pi-at-split-grid" aria-label="Halaman Login PeopleInsight">
+          {/* LEFT EDITORIAL HORIZON + BI VISUALIZATION LANGUAGE */}
+          <div className="pi-at-left">
             <div
-              className={cn(
-                'inline-flex items-center gap-2 rounded-full px-3.5 py-1 text-xs font-medium',
-                isDark ? 'pi-login-badge-dark' : 'pi-login-badge-light',
-              )}
+              className="pi-at-brand-wordmark pi-at-dimmable pi-at-reveal"
+              style={{ '--d': 0 } as React.CSSProperties}
             >
-              <span className="pi-live-dot" aria-hidden="true" />
-              <span>{heroDate}</span>
-              <span aria-hidden="true" className="opacity-45">
-                ·
+              <BrandLogo
+                variant={lighting.isDarkUI ? 'light' : 'dark'}
+                size="sm"
+                showWordmark={false}
+              />
+              <span className="pi-at-brand-name">
+                PeopleInsight
+                <span className="pi-at-brand-dot" aria-hidden="true" />
               </span>
-              <span className={cn('font-semibold tabular-nums', activeMood.accentClass)}>
-                {witaTime} WITA
+              <span className="pi-at-brand-tag">HRIS</span>
+              <span className="pi-at-insight-spark" aria-hidden="true">
+                <span className="pi-at-spark-bar" />
+                <span className="pi-at-spark-bar" />
+                <span className="pi-at-spark-bar" />
               </span>
             </div>
 
-            <h1
-              className={cn(
-                'text-[28px] sm:text-[32px] font-semibold leading-tight tracking-tight',
-                isDark ? 'pi-login-heading-dark' : 'pi-login-heading-light',
-              )}
+            <div className="pi-at-reveal" style={{ '--d': 1 } as React.CSSProperties}>
+              <div
+                className="pi-at-slot-clock"
+                aria-label={`Jam saat ini ${clockDigits.slice(0, 2)}:${clockDigits.slice(2)}`}
+              >
+                <SlotDigit digit={clockDigits[0]} />
+                <SlotDigit digit={clockDigits[1]} />
+                <span className="pi-at-clock-colon" aria-hidden="true">
+                  :
+                </span>
+                <SlotDigit digit={clockDigits[2]} />
+                <SlotDigit digit={clockDigits[3]} />
+              </div>
+
+              <DiurnalSparkCurve
+                currentMinutes={currentMinutes}
+                beamColor={lighting.beamColor}
+              />
+            </div>
+
+            <div
+              className="pi-at-greeting pi-at-dimmable pi-at-reveal"
+              style={{ '--d': 2 } as React.CSSProperties}
             >
-              {activeMood.greeting}
-            </h1>
-            <p
-              className={cn(
-                'mx-auto max-w-[380px] text-sm leading-relaxed',
-                isDark ? 'pi-login-muted-dark' : 'pi-login-muted-light',
-              )}
+              <h1>{greetingCopy.greeting}</h1>
+              <p className="pi-at-rhythm">{greetingCopy.rhythm}</p>
+            </div>
+
+            <div
+              data-testid="multi-zone-clock-strip"
+              className="pi-at-tz-strip pi-at-dimmable pi-at-reveal"
+              style={{ '--d': 3 } as React.CSSProperties}
+              role="group"
+              aria-label="Zona waktu kantor"
             >
-              {activeMood.subtitle}
-            </p>
+              {OFFICE_ZONES.map((zone) => {
+                const zMin = getZoneMinutes(zone.offsetHours);
+                const hhmm = formatHHMM(zMin);
+                const open = isZoneOpen(zMin);
+                const isSelected = peekZone?.code === zone.code;
+                const isLocal = zone.code === localZoneCode;
+
+                return (
+                  <button
+                    key={zone.code}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => handleSelectZone(zone)}
+                    className={cn(
+                      'pi-at-tz-chip',
+                      isSelected && 'is-selected',
+                      isLocal && 'is-local',
+                    )}
+                  >
+                    <span
+                      className={cn('pi-at-op-dot', open && 'is-open')}
+                      aria-hidden="true"
+                    />
+                    <span className="pi-at-tz-col">
+                      <span className="pi-at-tz-top">
+                        <span className="pi-at-tz-code">{zone.code}</span>
+                        <span className="pi-at-tz-time tabular-nums">
+                          {hhmm.slice(0, 2)}:{hhmm.slice(2)}
+                        </span>
+                      </span>
+                      <span className="pi-at-tz-state">
+                        {open ? 'Aktif' : 'Tutup'}
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
-          {/* Frosted Glass Auth Card */}
-          <section
-            data-testid="login-card"
-            aria-label="Formulir masuk akun"
-            className={cn(
-              'overflow-hidden rounded-2xl transition-all duration-300',
-              isDark ? 'pi-glass-dark' : 'pi-glass-light',
-            )}
+          {/* RIGHT REFRACTIVE GLASS AUTH CARD + DIURNAL SUN-GLINT / FIREFLIES */}
+          <div
+            className="pi-at-card-stage pi-at-reveal"
+            style={{ '--d': 2 } as React.CSSProperties}
           >
-            <div className="p-6 sm:p-7">
+            <FirefliesCanvas
+              currentMinutes={currentMinutes}
+              interactionState={fireflyState}
+              emailRatio={emailRatio}
+              happySignal={happySignal}
+            />
+
+            <section
+              data-testid="login-card"
+              aria-label="Formulir masuk akun"
+              className={cn('pi-at-glass-card', shaking && 'pi-at-shake')}
+            >
+              <span className="pi-at-card-tick pi-at-tick-tl" aria-hidden="true" />
+              <span className="pi-at-card-tick pi-at-tick-tr" aria-hidden="true" />
+              <span className="pi-at-card-tick pi-at-tick-bl" aria-hidden="true" />
+              <span className="pi-at-card-tick pi-at-tick-br" aria-hidden="true" />
+
+              <GlassSunGlint
+                currentMinutes={currentMinutes}
+                interactionState={fireflyState}
+                emailRatio={emailRatio}
+              />
+
+              <div className="pi-at-eyebrow-row pi-at-dimmable">
+                <span className="pi-at-eyebrow-label">Portal Autentikasi</span>
+                <span className="pi-at-entity-echo" aria-live="polite">
+                  <span
+                    className={cn('pi-at-entity-dot', !echoIsOpen && 'is-closed')}
+                    aria-hidden="true"
+                  />
+                  <span>{ZONE_ECHO_MAP[echoCode]}</span>
+                </span>
+              </div>
+
+              <div className="pi-at-card-header">
+                <h2>Masuk</h2>
+                <p>Gunakan akun kerja PeopleInsight Anda</p>
+              </div>
+
               {!isSupabaseConfigured ? (
-                <div
-                  role="status"
-                  className={cn(
-                    'mb-4 rounded-xl px-3.5 py-2.5 text-xs leading-relaxed',
-                    isDark ? 'pi-login-alert-warn-dark' : 'pi-login-alert-warn-light',
-                  )}
-                >
+                <div role="status" className="pi-at-alert-warn">
                   Environment Supabase (<code>VITE_SUPABASE_URL</code> dan{' '}
                   <code>VITE_SUPABASE_PUBLISHABLE_KEY</code>) belum dikonfigurasi pada{' '}
                   <code>.env.local</code>.
@@ -367,247 +594,196 @@ export function LoginPage() {
               ) : null}
 
               {activeError ? (
-                <div
-                  role="alert"
-                  className={cn(
-                    'mb-4 flex items-start gap-2.5 rounded-xl px-3.5 py-3 text-xs sm:text-sm leading-snug',
-                    isDark ? 'pi-login-alert-error-dark' : 'pi-login-alert-error-light',
-                  )}
-                >
+                <div role="alert" className="pi-at-alert-error">
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>{activeError}</span>
                 </div>
               ) : null}
 
-              {showForgot ? (
+              <form onSubmit={handleSubmit} className="pi-at-auth-form" noValidate>
                 <div
-                  role="status"
                   className={cn(
-                    'mb-4 flex items-start justify-between gap-2.5 rounded-xl px-3.5 py-3 text-xs leading-relaxed',
-                    isDark ? 'pi-login-alert-info-dark' : 'pi-login-alert-info-light',
+                    'pi-at-field-group',
+                    emailFocused && 'is-focused',
+                    emailInvalid && 'is-invalid',
                   )}
                 >
-                  <div className="flex items-start gap-2">
-                    <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>
-                      Pengaturan ulang kata sandi dikelola oleh HR Admin perusahaan Anda.
-                    </span>
+                  <div className="pi-at-field-label-row">
+                    <label htmlFor="login-email" className="pi-at-field-label">
+                      Email Kerja
+                    </label>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setShowForgot(false)}
-                    aria-label="Tutup info lupa kata sandi"
-                    className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md opacity-75 hover:opacity-100 focus-visible:outline-2 focus-visible:outline-ring"
-                  >
-                    <X className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-                </div>
-              ) : null}
-
-              <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-                {/* Email perusahaan */}
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="login-email"
-                    className={cn(
-                      'block text-xs font-semibold',
-                      isDark ? 'pi-login-heading-dark' : 'pi-login-heading-light',
-                    )}
-                  >
-                    Email perusahaan
-                  </label>
-                  <div className="relative">
-                    <Mail
-                      className={cn(
-                        'pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2',
-                        isDark ? 'pi-login-muted-dark' : 'pi-login-muted-light',
-                      )}
-                      aria-hidden="true"
-                    />
+                  <div className="pi-at-input-shell">
+                    <Mail className="pi-at-leading-icon" aria-hidden="true" />
                     <input
+                      ref={emailInputRef}
                       id="login-email"
+                      name="email"
                       type="email"
                       autoComplete="username"
                       placeholder="nama@perusahaan.co.id"
                       value={email}
-                      onChange={(e) => setEmail(e.target.value)}
+                      aria-invalid={emailInvalid}
+                      aria-describedby={emailInvalid ? 'login-email-err' : undefined}
+                      onFocus={() => {
+                        setEmailFocused(true);
+                        setFireflyState('watching');
+                      }}
+                      onBlur={() => {
+                        setEmailFocused(false);
+                        validateEmailField(email);
+                        if (!pwFocused) setFireflyState('idle');
+                      }}
+                      onChange={(e) => {
+                        const next = e.target.value;
+                        setEmail(next);
+                        setFireflyState('watching');
+                        if (emailInvalid) validateEmailField(next);
+                      }}
                       disabled={submitting}
-                      className={cn(
-                        'flex min-h-[45px] w-full rounded-xl pl-10 pr-3.5 py-2 text-sm transition-all disabled:cursor-not-allowed disabled:opacity-60',
-                        isDark ? 'pi-login-input-dark' : 'pi-login-input-light',
-                      )}
+                      className={cn('pi-at-input', emailInvalid && 'is-invalid')}
                     />
+                    <span className="pi-at-input-beam" aria-hidden="true" />
                   </div>
+                  {emailInvalid ? (
+                    <span id="login-email-err" className="pi-at-field-error">
+                      Masukkan alamat email kerja yang valid.
+                    </span>
+                  ) : null}
                 </div>
 
-                {/* Kata sandi */}
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <label
-                      htmlFor="login-password"
-                      className={cn(
-                        'block text-xs font-semibold',
-                        isDark ? 'pi-login-heading-dark' : 'pi-login-heading-light',
-                      )}
-                    >
-                      Kata sandi
+                <div
+                  className={cn(
+                    'pi-at-field-group',
+                    pwFocused && 'is-focused',
+                    pwInvalid && 'is-invalid',
+                  )}
+                >
+                  <div className="pi-at-field-label-row">
+                    <label htmlFor="login-password" className="pi-at-field-label">
+                      Kata Sandi
                     </label>
-                    <button
-                      type="button"
-                      onClick={() => setShowForgot((prev) => !prev)}
-                      className={cn(
-                        'text-xs font-medium underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-ring rounded',
-                        activeMood.accentClass,
-                      )}
-                    >
-                      Lupa kata sandi?
-                    </button>
+                    {capsLockOn ? (
+                      <span className="pi-at-caps-badge" role="status">
+                        Caps Lock aktif
+                      </span>
+                    ) : null}
                   </div>
-                  <div className="relative">
-                    <Lock
-                      className={cn(
-                        'pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2',
-                        isDark ? 'pi-login-muted-dark' : 'pi-login-muted-light',
-                      )}
-                      aria-hidden="true"
-                    />
+                  <div className="pi-at-input-shell">
+                    <Lock className="pi-at-leading-icon" aria-hidden="true" />
                     <input
+                      ref={passwordInputRef}
                       id="login-password"
+                      name="password"
                       type={showPassword ? 'text' : 'password'}
                       autoComplete="current-password"
                       placeholder="Masukkan kata sandi"
                       value={password}
-                      onChange={(e) => setPassword(e.target.value)}
+                      aria-invalid={pwInvalid}
+                      aria-describedby={pwInvalid ? 'login-pw-err' : undefined}
+                      onFocus={() => {
+                        setPwFocused(true);
+                        setFireflyState(showPassword ? 'peeking' : 'covering');
+                      }}
+                      onBlur={() => {
+                        setPwFocused(false);
+                        validatePwField(password);
+                        setFireflyState('idle');
+                      }}
+                      onChange={(e) => {
+                        const next = e.target.value;
+                        setPassword(next);
+                        if (pwInvalid) validatePwField(next);
+                      }}
+                      onKeyDown={handleCapsLockEvent}
+                      onKeyUp={handleCapsLockEvent}
                       disabled={submitting}
-                      className={cn(
-                        'flex min-h-[45px] w-full rounded-xl pl-10 pr-12 py-2 text-sm transition-all disabled:cursor-not-allowed disabled:opacity-60',
-                        isDark ? 'pi-login-input-dark' : 'pi-login-input-light',
-                      )}
+                      className={cn('pi-at-input', pwInvalid && 'is-invalid')}
                     />
                     <button
                       type="button"
-                      onClick={() => setShowPassword((prev) => !prev)}
+                      className="pi-at-eye-btn"
+                      onMouseDown={(e) => {
+                        if (pwFocused) e.preventDefault();
+                      }}
+                      onClick={handleTogglePassword}
                       aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
                       aria-pressed={showPassword}
-                      className={cn(
-                        'absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-xl transition-opacity hover:opacity-100 opacity-80 focus-visible:outline-2 focus-visible:outline-ring',
-                        isDark ? 'pi-login-muted-dark' : 'pi-login-muted-light',
-                      )}
                     >
                       {showPassword ? (
-                        <EyeOff className="h-4 w-4" aria-hidden="true" />
+                        <EyeOff className="h-[18px] w-[18px]" aria-hidden="true" />
                       ) : (
-                        <Eye className="h-4 w-4" aria-hidden="true" />
+                        <Eye className="h-[18px] w-[18px]" aria-hidden="true" />
                       )}
                     </button>
+                    <span className="pi-at-input-beam" aria-hidden="true" />
                   </div>
+                  {pwInvalid ? (
+                    <span id="login-pw-err" className="pi-at-field-error">
+                      Kata sandi minimal 6 karakter.
+                    </span>
+                  ) : null}
                 </div>
 
-                {/* Ingat perangkat (email saja) */}
-                <label
-                  htmlFor="login-remember"
-                  className={cn(
-                    'flex cursor-pointer items-center gap-2.5 pt-0.5 text-xs select-none',
-                    isDark ? 'pi-login-muted-dark' : 'pi-login-muted-light',
-                  )}
-                >
-                  <input
-                    id="login-remember"
-                    type="checkbox"
-                    checked={rememberDevice}
-                    onChange={(e) => setRememberDevice(e.target.checked)}
-                    disabled={submitting}
-                    className="h-4 w-4 rounded accent-[var(--primary)]"
-                  />
-                  <span>Ingat perangkat ini selama 7 hari</span>
-                </label>
+                <div className="pi-at-meta-row pi-at-dimmable">
+                  <label htmlFor="login-remember" className="pi-at-remember">
+                    <input
+                      id="login-remember"
+                      name="remember"
+                      type="checkbox"
+                      checked={rememberDevice}
+                      onChange={(e) => setRememberDevice(e.target.checked)}
+                      disabled={submitting}
+                    />
+                    <span>Ingat sesi ini</span>
+                  </label>
+                  <button
+                    type="button"
+                    aria-expanded={helpOpen}
+                    onClick={() => setHelpOpen((prev) => !prev)}
+                    className="pi-at-link-btn"
+                  >
+                    Kendala masuk?
+                  </button>
+                </div>
 
-                {/* Primary CTA */}
-                <Button
+                <button
                   type="submit"
-                  size="lg"
                   disabled={submitting}
-                  className="min-h-[46px] w-full rounded-xl font-semibold shadow-sm"
+                  className="pi-at-submit-btn"
                 >
                   {submitting ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                      <span>Memverifikasi akun…</span>
+                      <span>Memverifikasi…</span>
                     </>
                   ) : (
-                    <>
-                      <span>Masuk ke Ruang Kerja</span>
-                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                    </>
+                    <span>Masuk</span>
                   )}
-                </Button>
+                </button>
               </form>
-            </div>
 
-            {/* Footer Strip Kartu */}
-            <div
-              className={cn(
-                'flex flex-wrap items-center justify-between gap-2 px-6 py-3 text-[11px] font-medium',
-                isDark ? 'pi-login-footer-dark' : 'pi-login-footer-light',
-              )}
-            >
-              <span className="inline-flex items-center gap-1.5">
-                <ShieldCheck
-                  className={cn('h-3.5 w-3.5 shrink-0', activeMood.accentClass)}
-                  aria-hidden="true"
-                />
-                <span>Enkripsi TLS &amp; Isolasi RLS</span>
-              </span>
-              <span className="tracking-wide">Multi-Tenant</span>
-            </div>
-          </section>
+              {helpOpen ? (
+                <div role="status" className="pi-at-help-drawer">
+                  Hubungi <strong>Admin HR entitas Anda</strong> untuk reset kata sandi atau
+                  aktivasi akun baru pada portal PeopleInsight.
+                </div>
+              ) : null}
 
-          <p
-            className={cn(
-              'mt-4 text-center text-xs',
-              isDark ? 'pi-login-muted-dark' : 'pi-login-muted-light',
-            )}
-          >
-            Butuh bantuan akses? Hubungi HR Admin entitas Anda.
-          </p>
-        </div>
+              <div
+                className="pi-at-role-footer pi-at-dimmable"
+                aria-label="Peran yang didukung"
+              >
+                <span>Admin HR</span>
+                <span className="pi-at-role-sep" aria-hidden="true" />
+                <span>Manajer</span>
+                <span className="pi-at-role-sep" aria-hidden="true" />
+                <span>Karyawan</span>
+              </div>
+            </section>
+          </div>
+        </section>
       </main>
-
-      {/* Zona C — Strip Jam Multi-Zona Bawah */}
-      <footer
-        data-testid="multi-zone-clock-strip"
-        className={cn(
-          'w-full px-4 py-3.5 text-xs',
-          isDark ? 'pi-login-clockbar-dark' : 'pi-login-clockbar-light',
-        )}
-      >
-        <div className="mx-auto flex w-full max-w-[1120px] flex-wrap items-center justify-center gap-x-4 gap-y-1.5">
-          <span className="inline-flex items-center gap-1.5">
-            <span>WIB</span>
-            <strong className="font-semibold tabular-nums">{wibTime}</strong>
-          </span>
-          <span aria-hidden="true" className="opacity-40">
-            ·
-          </span>
-          <span
-            className={cn(
-              'inline-flex items-center gap-1.5 font-semibold',
-              isDark ? 'pi-login-heading-dark' : 'pi-login-heading-light',
-            )}
-          >
-            <span className="pi-live-dot" aria-hidden="true" />
-            <span>WITA</span>
-            <span className="tabular-nums">{witaTime}</span>
-          </span>
-          <span aria-hidden="true" className="opacity-40">
-            ·
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span>WIT</span>
-            <strong className="font-semibold tabular-nums">{witTime}</strong>
-          </span>
-        </div>
-      </footer>
     </div>
   );
 }

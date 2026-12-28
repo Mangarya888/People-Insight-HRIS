@@ -3,6 +3,12 @@ import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { AuthContext, type AuthState } from '@/features/auth/useAuth';
+import {
+  getFireflyPresence,
+  getSunGlintPresence,
+  resolveIsDarkUI,
+  resolveSkyPhase,
+} from '@/features/auth/login/diurnalTheme';
 
 function makeUnauthState(signIn = vi.fn().mockResolvedValue({ ok: true, role: 'admin' })): AuthState {
   return {
@@ -25,12 +31,12 @@ function makeUnauthState(signIn = vi.fn().mockResolvedValue({ ok: true, role: 'a
   };
 }
 
-describe('v2.2.0 Time-Aware Atmospheric Login', () => {
+describe('v2.8.0 Atmospheric Glass Atelier Login', () => {
   beforeEach(() => {
     window.localStorage.clear();
   });
 
-  it('renders exactly 1 BrandLogo, 1 H1 (zero double heading), and zero demo quick-fill buttons', () => {
+  it('renders single PeopleInsight HRIS wordmark, 1 H1, BI spark-curve, corner ticks, and zero demo quick-fill or clutter', () => {
     const { container } = render(
       <AuthContext.Provider value={makeUnauthState()}>
         <MemoryRouter initialEntries={['/login']}>
@@ -39,27 +45,32 @@ describe('v2.2.0 Time-Aware Atmospheric Login', () => {
       </AuthContext.Provider>,
     );
 
-    // Exactly 1 BrandLogo wordmark & subtitle
     expect(screen.getAllByText('PeopleInsight')).toHaveLength(1);
-    expect(screen.getAllByText('HRIS & People Analytics')).toHaveLength(1);
+    expect(screen.getByText('HRIS')).toBeInTheDocument();
+    expect(screen.getByText('Portal Autentikasi')).toBeInTheDocument();
+    expect(screen.getByText('Admin HR')).toBeInTheDocument();
+    expect(screen.getByText('Karyawan')).toBeInTheDocument();
 
-    // Exactly 1 H1 and 0 double heading inside card
     const headings = screen.getAllByRole('heading', { level: 1 });
     expect(headings).toHaveLength(1);
-    expect(headings[0].textContent).toMatch(/^Selamat (pagi|siang|sore|malam)\.$/);
+    expect(headings[0].textContent).toMatch(/^Selamat (pagi|siang|sore|petang|malam)$/);
 
-    // Zero demo quick-fill buttons
+    // Zero demo quick-fill / Live / slider clutter
     expect(screen.queryByRole('button', { name: /Login sebagai/i })).toBeNull();
     expect(screen.queryByText(/Admin Demo/i)).toBeNull();
-    expect(screen.queryByText(/Karyawan Demo/i)).toBeNull();
+    expect(screen.queryByText(/\bLive\b/i)).toBeNull();
+    expect(container.querySelector('input[type="range"]')).toBeNull();
 
-    // Form starts with Email perusahaan and primary CTA
-    expect(screen.getByLabelText(/Email perusahaan/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Masuk ke Ruang Kerja/i })).toBeInTheDocument();
+    // Form & BI structural elements
+    expect(screen.getByLabelText(/Email Kerja/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Masuk$/i })).toBeInTheDocument();
     expect(container.querySelector('[data-testid="login-card"]')).toBeTruthy();
+    expect(container.querySelectorAll('.pi-at-card-tick')).toHaveLength(4);
+    expect(container.querySelector('.pi-at-diurnal-svg')).toBeTruthy();
+    expect(container.querySelector('.pi-at-fireflies-canvas')).toBeTruthy();
   });
 
-  it('switches mood across Pagi, Siang, Sore, and Malam updating H1, .pi-mood-*, and applying .pi-glass-dark only on Malam', () => {
+  it('toggles standalone SkyPhaseButton cycle and computes crisp diurnal polarity + Sun-Glint/Fireflies handoff', () => {
     const { container } = render(
       <AuthContext.Provider value={makeUnauthState()}>
         <MemoryRouter initialEntries={['/login']}>
@@ -68,49 +79,39 @@ describe('v2.2.0 Time-Aware Atmospheric Login', () => {
       </AuthContext.Provider>,
     );
 
-    const moodGroup = screen.getByRole('group', { name: /Simulasi suasana waktu/i });
     const root = container.firstElementChild as HTMLElement;
-    const card = container.querySelector('[data-testid="login-card"]') as HTMLElement;
+    const skyBtn = screen.getByRole('button', { name: /Putar siklus cahaya 24 jam/i });
+    expect(skyBtn).toHaveAttribute('aria-pressed', 'false');
 
-    // Pagi
-    const pagiBtn = within(moodGroup).getByRole('button', { name: /Pagi/i });
-    fireEvent.click(pagiBtn);
-    expect(pagiBtn).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('heading', { level: 1, name: 'Selamat pagi.' })).toBeInTheDocument();
-    expect(root.className).toContain('pi-mood-morning');
-    expect(card.className).toContain('pi-glass-light');
-    expect(card.className).not.toContain('pi-glass-dark');
+    fireEvent.click(skyBtn);
+    expect(skyBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(root.className).toContain('is-cycle-active');
 
-    // Siang
-    const siangBtn = within(moodGroup).getByRole('button', { name: /Siang/i });
-    fireEvent.click(siangBtn);
-    expect(siangBtn).toHaveAttribute('aria-pressed', 'true');
-    expect(pagiBtn).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.getByRole('heading', { level: 1, name: 'Selamat siang.' })).toBeInTheDocument();
-    expect(root.className).toContain('pi-mood-day');
-    expect(card.className).toContain('pi-glass-light');
-    expect(card.className).not.toContain('pi-glass-dark');
+    fireEvent.click(skyBtn);
+    expect(skyBtn).toHaveAttribute('aria-pressed', 'false');
 
-    // Sore
-    const soreBtn = within(moodGroup).getByRole('button', { name: /Sore/i });
-    fireEvent.click(soreBtn);
-    expect(soreBtn).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('heading', { level: 1, name: 'Selamat sore.' })).toBeInTheDocument();
-    expect(root.className).toContain('pi-mood-evening');
-    expect(card.className).toContain('pi-glass-light');
-    expect(card.className).not.toContain('pi-glass-dark');
+    // Polarity switch (dark when m < 395 or m >= 1055)
+    expect(resolveIsDarkUI(11 * 60)).toBe(false); // 11:00 light
+    expect(resolveIsDarkUI(18 * 60 + 24)).toBe(true); // 18:24 dusk -> dark glass
+    expect(resolveIsDarkUI(22 * 60)).toBe(true); // 22:00 night -> dark glass
 
-    // Malam
-    const malamBtn = within(moodGroup).getByRole('button', { name: /Malam/i });
-    fireEvent.click(malamBtn);
-    expect(malamBtn).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('heading', { level: 1, name: 'Selamat malam.' })).toBeInTheDocument();
-    expect(root.className).toContain('pi-mood-night');
-    expect(card.className).toContain('pi-glass-dark');
-    expect(card.className).not.toContain('pi-glass-light');
+    // 5 sky phases
+    expect(resolveSkyPhase(7 * 60)).toBe('morning');
+    expect(resolveSkyPhase(12 * 60)).toBe('day');
+    expect(resolveSkyPhase(17 * 60)).toBe('sunset');
+    expect(resolveSkyPhase(18 * 60 + 30)).toBe('evening');
+    expect(resolveSkyPhase(22 * 60)).toBe('night');
+
+    // Zero fireflies during pure daytime (06:30–17:15); full at night; sun-glint active midday
+    expect(getFireflyPresence(11 * 60)).toBe(0);
+    expect(getFireflyPresence(17 * 60 + 15)).toBe(0);
+    expect(getFireflyPresence(18 * 60)).toBeGreaterThan(0);
+    expect(getFireflyPresence(22 * 60)).toBe(1);
+    expect(getSunGlintPresence(11 * 60)).toBe(1);
+    expect(getSunGlintPresence(22 * 60)).toBe(0);
   });
 
-  it('toggles forgot-password info banner (role="status") and allows dismissing it', () => {
+  it('toggles collapsible Kendala masuk? help drawer (role="status")', () => {
     render(
       <AuthContext.Provider value={makeUnauthState()}>
         <MemoryRouter initialEntries={['/login']}>
@@ -119,23 +120,18 @@ describe('v2.2.0 Time-Aware Atmospheric Login', () => {
       </AuthContext.Provider>,
     );
 
-    expect(
-      screen.queryByText(/Pengaturan ulang kata sandi dikelola oleh HR Admin perusahaan Anda/i),
-    ).toBeNull();
+    expect(screen.queryByText(/Admin HR entitas Anda/i)).toBeNull();
+    const helpBtn = screen.getByRole('button', { name: /Kendala masuk\?/i });
+    fireEvent.click(helpBtn);
+    expect(helpBtn).toHaveAttribute('aria-expanded', 'true');
+    const drawer = screen.getByText(/Admin HR entitas Anda/i).closest('[role="status"]');
+    expect(drawer).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: /Lupa kata sandi\?/i }));
-    const infoBanner = screen.getByText(
-      /Pengaturan ulang kata sandi dikelola oleh HR Admin perusahaan Anda/i,
-    );
-    expect(infoBanner.closest('[role="status"]')).toBeTruthy();
-
-    fireEvent.click(screen.getByRole('button', { name: /Tutup info lupa kata sandi/i }));
-    expect(
-      screen.queryByText(/Pengaturan ulang kata sandi dikelola oleh HR Admin perusahaan Anda/i),
-    ).toBeNull();
+    fireEvent.click(helpBtn);
+    expect(screen.queryByText(/Admin HR entitas Anda/i)).toBeNull();
   });
 
-  it('toggles password visibility between password and text with accessible button', () => {
+  it('toggles password visibility between password and text with accessible 44px button', () => {
     render(
       <AuthContext.Provider value={makeUnauthState()}>
         <MemoryRouter initialEntries={['/login']}>
@@ -144,12 +140,12 @@ describe('v2.2.0 Time-Aware Atmospheric Login', () => {
       </AuthContext.Provider>,
     );
 
-    const pwInput = screen.getByLabelText(/^Kata sandi$/i) as HTMLInputElement;
+    const pwInput = screen.getByLabelText(/^Kata Sandi$/i) as HTMLInputElement;
     expect(pwInput.type).toBe('password');
 
     const toggleBtn = screen.getByRole('button', { name: /Tampilkan kata sandi/i });
     expect(toggleBtn).toHaveAttribute('aria-pressed', 'false');
-    expect(toggleBtn.className).toContain('w-11');
+    expect(toggleBtn.className).toContain('pi-at-eye-btn');
 
     fireEvent.click(toggleBtn);
     expect(pwInput.type).toBe('text');
@@ -169,19 +165,18 @@ describe('v2.2.0 Time-Aware Atmospheric Login', () => {
       </AuthContext.Provider>,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /Masuk ke Ruang Kerja/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Masuk$/i }));
     expect(screen.getByRole('alert')).toHaveTextContent(/wajib diisi/i);
     expect(signIn).not.toHaveBeenCalled();
 
-    // Fill email + password with remember device checked -> saves only email (never password)
-    fireEvent.change(screen.getByLabelText(/Email perusahaan/i), {
+    fireEvent.change(screen.getByLabelText(/Email Kerja/i), {
       target: { value: 'andi@perusahaan.co.id' },
     });
-    fireEvent.change(screen.getByLabelText(/^Kata sandi$/i), {
+    fireEvent.change(screen.getByLabelText(/^Kata Sandi$/i), {
       target: { value: 'SecretPass123!' },
     });
-    fireEvent.click(screen.getByLabelText(/Ingat perangkat ini selama 7 hari/i));
-    fireEvent.click(screen.getByRole('button', { name: /Masuk ke Ruang Kerja/i }));
+    fireEvent.click(screen.getByLabelText(/Ingat sesi ini/i));
+    fireEvent.click(screen.getByRole('button', { name: /^Masuk$/i }));
 
     await waitFor(() => {
       expect(signIn).toHaveBeenCalledWith('andi@perusahaan.co.id', 'SecretPass123!');
@@ -192,7 +187,7 @@ describe('v2.2.0 Time-Aware Atmospheric Login', () => {
     expect(rawStored).not.toContain('SecretPass123!');
   });
 
-  it('renders multi-zone clock strip for WIB, WITA (with live dot), and WIT using tabular-nums', () => {
+  it('renders interactive WIB/WITA/WIT/SGT timezone chips and syncs entity echo pill', () => {
     const { container } = render(
       <AuthContext.Provider value={makeUnauthState()}>
         <MemoryRouter initialEntries={['/login']}>
@@ -201,12 +196,20 @@ describe('v2.2.0 Time-Aware Atmospheric Login', () => {
       </AuthContext.Provider>,
     );
 
-    const clockStrip = container.querySelector('[data-testid="multi-zone-clock-strip"]');
+    const clockStrip = container.querySelector('[data-testid="multi-zone-clock-strip"]') as HTMLElement;
     expect(clockStrip).toBeTruthy();
-    expect(clockStrip?.textContent).toContain('WIB');
-    expect(clockStrip?.textContent).toContain('WITA');
-    expect(clockStrip?.textContent).toContain('WIT');
-    expect(clockStrip?.querySelector('.pi-live-dot')).toBeTruthy();
-    expect(clockStrip?.querySelectorAll('.tabular-nums').length).toBeGreaterThanOrEqual(3);
+    expect(clockStrip.textContent).toContain('WIB');
+    expect(clockStrip.textContent).toContain('WITA');
+    expect(clockStrip.textContent).toContain('WIT');
+    expect(clockStrip.textContent).toContain('SGT');
+    expect(clockStrip.querySelectorAll('.tabular-nums').length).toBeGreaterThanOrEqual(4);
+
+    // Click WIB -> entity echo switches to PI-JKT · WIB
+    fireEvent.click(within(clockStrip).getByRole('button', { name: /WIB/i }));
+    expect(screen.getByText('PI-JKT · WIB')).toBeInTheDocument();
+
+    // Click SGT -> entity echo switches to PI-SG · SGT
+    fireEvent.click(within(clockStrip).getByRole('button', { name: /SGT/i }));
+    expect(screen.getByText('PI-SG · SGT')).toBeInTheDocument();
   });
 });

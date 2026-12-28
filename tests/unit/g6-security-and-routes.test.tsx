@@ -56,7 +56,7 @@ describe('Gate G6 Route Protection & Error Pages', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByRole('heading', { level: 1, name: /^Selamat (pagi|siang|sore|malam)\.$/i }),
+        screen.getByRole('heading', { level: 1, name: /^Selamat (pagi|siang|sore|petang|malam)\.?$/i }),
       ).toBeInTheDocument();
     });
   });

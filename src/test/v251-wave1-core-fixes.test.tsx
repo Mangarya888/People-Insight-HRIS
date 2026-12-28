@@ -402,13 +402,13 @@ describe('v2.5.1 Wave 1 Audit Closure Fixes', () => {
         </AuthContext.Provider>,
       );
 
-      fireEvent.change(screen.getByLabelText(/Email perusahaan/i), {
+      fireEvent.change(screen.getByLabelText(/Email Kerja/i), {
         target: { value: 'e2e.budi@peopleinsight.demo' },
       });
-      fireEvent.change(screen.getByLabelText(/^Kata sandi$/i), {
+      fireEvent.change(screen.getByLabelText(/^Kata Sandi$/i), {
         target: { value: 'SecretPass!2026' },
       });
-      fireEvent.click(screen.getByRole('button', { name: /Masuk ke Ruang Kerja/i }));
+      fireEvent.click(screen.getByRole('button', { name: /^Masuk$/i }));
 
       await waitFor(() => {
         expect(screen.getByText('ADMIN_DASHBOARD_POST_LOGIN')).toBeInTheDocument();
