@@ -310,3 +310,304 @@ export function triggerXlsxDownload(filename: string, bytes: Uint8Array) {
     URL.revokeObjectURL(url);
   }
 }
+
+// ============================================================================
+// Zero-Dependency OOXML (.xlsx) Reader
+// Supports STORED (method 0) and DEFLATE (method 8 via Web DecompressionStream),
+// sharedStrings, inlineStr, formula strings, sparse cell coordinates, and Excel
+// serial date/time formatting.
+// ============================================================================
+
+function xmlUnescape(text: string): string {
+  return text
+    .replace(/&#x([0-9a-fA-F]+);/g, (_m, hex: string) =>
+      String.fromCodePoint(Number.parseInt(hex, 16)),
+    )
+    .replace(/&#(\d+);/g, (_m, dec: string) =>
+      String.fromCodePoint(Number.parseInt(dec, 10)),
+    )
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&');
+}
+
+function colRefToZeroBasedIndex(ref: string): number {
+  const letters = ref.replace(/\d+$/g, '').toUpperCase();
+  let col = 0;
+  for (let i = 0; i < letters.length; i++) {
+    col = col * 26 + (letters.charCodeAt(i) - 64);
+  }
+  return Math.max(0, col - 1);
+}
+
+async function inflateRawBytes(compressed: Uint8Array): Promise<Uint8Array> {
+  if (typeof DecompressionStream === 'undefined') {
+    throw new Error(
+      'Browser/runtime tidak mendukung dekompresi .xlsx terkompresi. Gunakan format CSV atau perbarui browser.',
+    );
+  }
+  const stream = new Blob([new Uint8Array(compressed)])
+    .stream()
+    .pipeThrough(new DecompressionStream('deflate-raw'));
+  const buf = await new Response(stream).arrayBuffer();
+  return new Uint8Array(buf);
+}
+
+async function unzipOoxmlEntries(bytes: Uint8Array): Promise<Map<string, Uint8Array>> {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const decoder = new TextDecoder('utf-8');
+  const entries = new Map<string, Uint8Array>();
+
+  // Locate End of Central Directory (EOCD) signature 0x06054b50 from end of archive
+  let eocdOffset = -1;
+  const minOffset = Math.max(0, bytes.byteLength - 65557);
+  for (let i = bytes.byteLength - 22; i >= minOffset; i--) {
+    if (view.getUint32(i, true) === 0x06054b50) {
+      eocdOffset = i;
+      break;
+    }
+  }
+  if (eocdOffset < 0) {
+    throw new Error('Berkas .xlsx tidak valid atau rusak (signature ZIP tidak ditemukan).');
+  }
+
+  const totalEntries = view.getUint16(eocdOffset + 10, true);
+  const centralDirOffset = view.getUint32(eocdOffset + 16, true);
+  let ptr = centralDirOffset;
+
+  for (let idx = 0; idx < totalEntries; idx++) {
+    if (ptr + 46 > bytes.byteLength || view.getUint32(ptr, true) !== 0x02014b50) {
+      break;
+    }
+    const method = view.getUint16(ptr + 10, true);
+    const compressedSize = view.getUint32(ptr + 20, true);
+    const nameLen = view.getUint16(ptr + 28, true);
+    const extraLen = view.getUint16(ptr + 30, true);
+    const commentLen = view.getUint16(ptr + 32, true);
+    const localHeaderOffset = view.getUint32(ptr + 42, true);
+    const name = decoder.decode(bytes.subarray(ptr + 46, ptr + 46 + nameLen));
+    ptr += 46 + nameLen + extraLen + commentLen;
+
+    if (
+      localHeaderOffset + 30 > bytes.byteLength ||
+      view.getUint32(localHeaderOffset, true) !== 0x04034b50
+    ) {
+      continue;
+    }
+    const localNameLen = view.getUint16(localHeaderOffset + 26, true);
+    const localExtraLen = view.getUint16(localHeaderOffset + 28, true);
+    const dataStart = localHeaderOffset + 30 + localNameLen + localExtraLen;
+    const rawSlice = bytes.subarray(dataStart, dataStart + compressedSize);
+
+    if (method === 0) {
+      entries.set(name, rawSlice);
+    } else if (method === 8) {
+      entries.set(name, await inflateRawBytes(rawSlice));
+    }
+  }
+
+  return entries;
+}
+
+function parseSharedStringsXml(xml: string): string[] {
+  const shared: string[] = [];
+  const siRegex = /<si\b[^>]*>([\s\S]*?)<\/si>/g;
+  const tRegex = /<t\b[^>]*>([\s\S]*?)<\/t>/g;
+  let siMatch: RegExpExecArray | null;
+  while ((siMatch = siRegex.exec(xml)) !== null) {
+    let text = '';
+    let tMatch: RegExpExecArray | null;
+    tRegex.lastIndex = 0;
+    while ((tMatch = tRegex.exec(siMatch[1])) !== null) {
+      text += xmlUnescape(tMatch[1]);
+    }
+    shared.push(text);
+  }
+  return shared;
+}
+
+type ExcelStyleKind = 'none' | 'date' | 'time' | 'datetime';
+
+function classifyNumFmtCode(code: string): ExcelStyleKind {
+  const cleaned = code.replace(/"[^"]*"/g, '').replace(/\[[^\]]*\]/g, '').toLowerCase();
+  const hasDate = /[yd]/.test(cleaned);
+  const hasTime = /[hs]/.test(cleaned);
+  if (hasDate && hasTime) return 'datetime';
+  if (hasDate) return 'date';
+  if (hasTime) return 'time';
+  return 'none';
+}
+
+function parseStylesXml(xml: string): ExcelStyleKind[] {
+  const customFmtKinds = new Map<number, ExcelStyleKind>();
+  const numFmtRegex = /<numFmt\b[^>]*numFmtId="(\d+)"[^>]*formatCode="([^"]*)"/g;
+  let m: RegExpExecArray | null;
+  while ((m = numFmtRegex.exec(xml)) !== null) {
+    customFmtKinds.set(Number(m[1]), classifyNumFmtCode(xmlUnescape(m[2])));
+  }
+
+  const cellXfsMatch = /<cellXfs\b[^>]*>([\s\S]*?)<\/cellXfs>/.exec(xml);
+  if (!cellXfsMatch) return [];
+
+  const kinds: ExcelStyleKind[] = [];
+  const xfRegex = /<xf\b([^>]*)\/?>/g;
+  while ((m = xfRegex.exec(cellXfsMatch[1])) !== null) {
+    const numFmtMatch = /numFmtId="(\d+)"/.exec(m[1]);
+    const id = numFmtMatch ? Number(numFmtMatch[1]) : 0;
+    if (customFmtKinds.has(id)) {
+      kinds.push(customFmtKinds.get(id)!);
+    } else if (id >= 14 && id <= 17) {
+      kinds.push('date');
+    } else if ((id >= 18 && id <= 21) || (id >= 45 && id <= 47)) {
+      kinds.push('time');
+    } else if (id === 22) {
+      kinds.push('datetime');
+    } else {
+      kinds.push('none');
+    }
+  }
+  return kinds;
+}
+
+export function formatExcelSerialDate(serial: number): string {
+  // Excel epoch: 1899-12-30 (accounts for Excel's historic 1900 leap-year bug)
+  const wholeDays = Math.floor(serial);
+  const utcMs = Date.UTC(1899, 11, 30) + wholeDays * 86_400_000;
+  return new Date(utcMs).toISOString().slice(0, 10);
+}
+
+export function formatExcelSerialTime(fraction: number): string {
+  const frac = ((fraction % 1) + 1) % 1;
+  const totalSeconds = Math.round(frac * 86_400) % 86_400;
+  const hh = Math.floor(totalSeconds / 3600);
+  const mm = Math.floor((totalSeconds % 3600) / 60);
+  const ss = totalSeconds % 60;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return ss === 0 ? `${pad(hh)}:${pad(mm)}` : `${pad(hh)}:${pad(mm)}:${pad(ss)}`;
+}
+
+function resolveFirstSheetPath(entries: Map<string, Uint8Array>, decoder: TextDecoder): string {
+  const workbookBytes = entries.get('xl/workbook.xml');
+  const relsBytes = entries.get('xl/_rels/workbook.xml.rels');
+  if (workbookBytes && relsBytes) {
+    const wbXml = decoder.decode(workbookBytes);
+    const relsXml = decoder.decode(relsBytes);
+    const sheetMatch = /<sheet\b[^>]*r:id="([^"]+)"/.exec(wbXml);
+    if (sheetMatch) {
+      const targetRegex = new RegExp(
+        `<Relationship\\b[^>]*Id="${sheetMatch[1]}"[^>]*Target="([^"]+)"`,
+      );
+      const targetMatch = targetRegex.exec(relsXml);
+      if (targetMatch) {
+        const cleaned = targetMatch[1].replace(/^\/+/, '');
+        const resolved = cleaned.startsWith('xl/') ? cleaned : `xl/${cleaned}`;
+        if (entries.has(resolved)) return resolved;
+      }
+    }
+  }
+  if (entries.has('xl/worksheets/sheet1.xml')) {
+    return 'xl/worksheets/sheet1.xml';
+  }
+  for (const key of entries.keys()) {
+    if (/^xl\/worksheets\/sheet\d+\.xml$/i.test(key)) {
+      return key;
+    }
+  }
+  throw new Error('Lembar kerja (worksheet) tidak ditemukan di dalam berkas .xlsx.');
+}
+
+/**
+ * Parse the first worksheet of an OOXML `.xlsx` file into a 2D string matrix.
+ */
+export async function parseXlsxMatrix(bytes: Uint8Array): Promise<string[][]> {
+  const entries = await unzipOoxmlEntries(bytes);
+  const decoder = new TextDecoder('utf-8');
+
+  const sharedStringsBytes = entries.get('xl/sharedStrings.xml');
+  const sharedStrings = sharedStringsBytes
+    ? parseSharedStringsXml(decoder.decode(sharedStringsBytes))
+    : [];
+
+  const stylesBytes = entries.get('xl/styles.xml');
+  const styleKinds = stylesBytes ? parseStylesXml(decoder.decode(stylesBytes)) : [];
+
+  const sheetPath = resolveFirstSheetPath(entries, decoder);
+  const sheetXml = decoder.decode(entries.get(sheetPath)!);
+
+  const matrix: string[][] = [];
+  const rowRegex = /<row\b[^>]*>([\s\S]*?)<\/row>/g;
+  const cellRegex = /<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g;
+
+  let rowMatch: RegExpExecArray | null;
+  while ((rowMatch = rowRegex.exec(sheetXml)) !== null) {
+    const rowCells: string[] = [];
+    let fallbackCol = 0;
+    cellRegex.lastIndex = 0;
+    let cellMatch: RegExpExecArray | null;
+
+    while ((cellMatch = cellRegex.exec(rowMatch[1])) !== null) {
+      const attrs = cellMatch[1];
+      const inner = cellMatch[2] ?? '';
+      const refMatch = /\br="([A-Za-z]+\d+)"/.exec(attrs);
+      const colIdx = refMatch ? colRefToZeroBasedIndex(refMatch[1]) : fallbackCol;
+      fallbackCol = colIdx + 1;
+
+      while (rowCells.length <= colIdx) {
+        rowCells.push('');
+      }
+
+      const typeMatch = /\bt="([^"]+)"/.exec(attrs);
+      const cellType = typeMatch ? typeMatch[1] : 'n';
+      const styleMatch = /\bs="(\d+)"/.exec(attrs);
+      const styleIdx = styleMatch ? Number(styleMatch[1]) : -1;
+      const styleKind: ExcelStyleKind =
+        styleIdx >= 0 && styleIdx < styleKinds.length ? styleKinds[styleIdx] : 'none';
+
+      let value = '';
+      if (cellType === 'inlineStr') {
+        const tRegex = /<t\b[^>]*>([\s\S]*?)<\/t>/g;
+        let tMatch: RegExpExecArray | null;
+        while ((tMatch = tRegex.exec(inner)) !== null) {
+          value += xmlUnescape(tMatch[1]);
+        }
+      } else {
+        const vMatch = /<v\b[^>]*>([\s\S]*?)<\/v>/.exec(inner);
+        const rawVal = vMatch ? xmlUnescape(vMatch[1]) : '';
+        if (cellType === 's') {
+          const sIdx = Number.parseInt(rawVal, 10);
+          value = Number.isFinite(sIdx) && sIdx >= 0 ? (sharedStrings[sIdx] ?? '') : '';
+        } else if (cellType === 'b') {
+          value = rawVal === '1' ? 'TRUE' : 'FALSE';
+        } else if (cellType === 'str' || cellType === 'e') {
+          value = rawVal;
+        } else {
+          // Numeric cell: convert Excel date/time serials when styled as date/time
+          const num = Number(rawVal);
+          if (rawVal !== '' && Number.isFinite(num)) {
+            if (styleKind === 'date' && num >= 1) {
+              value = formatExcelSerialDate(num);
+            } else if (styleKind === 'time') {
+              value = formatExcelSerialTime(num);
+            } else if (styleKind === 'datetime' && num >= 1) {
+              value = `${formatExcelSerialDate(num)} ${formatExcelSerialTime(num)}`;
+            } else {
+              value = rawVal;
+            }
+          } else {
+            value = rawVal;
+          }
+        }
+      }
+
+      rowCells[colIdx] = value;
+    }
+
+    if (rowCells.some((cell) => cell.trim() !== '')) {
+      matrix.push(rowCells);
+    }
+  }
+
+  return matrix;
+}
