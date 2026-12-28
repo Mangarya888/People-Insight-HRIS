@@ -2,6 +2,7 @@ import { Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/ui/modal';
 import { toPayslipView } from '@/features/payroll/components/payrollHelpers';
+import { PayslipMobilePreview } from '@/features/payroll/components/PayslipMobilePreview';
 import { downloadPayslipPdf } from '@/features/payroll/payslipPdf';
 import { formatCurrency } from '@/lib/format';
 import type {
@@ -133,7 +134,7 @@ export function PayrollConfirmationModals({
         closeButtonLabel="Tutup pratinjau PDF"
         panelClassName="flex h-[85vh] flex-col overflow-hidden p-0 sm:p-0"
         headerClassName="items-center px-4 py-3"
-        bodyClassName="mt-0 flex-1 overflow-hidden"
+        bodyClassName="mt-0 min-h-0 flex-1 overflow-hidden"
         headerActions={
           selectedRecord && selectedPeriod ? (
             <Button
@@ -155,12 +156,21 @@ export function PayrollConfirmationModals({
           ) : undefined
         }
       >
-        {previewUrl ? (
-          <iframe
-            title="Pratinjau Slip Gaji PDF"
-            src={previewUrl}
-            className="h-full w-full bg-card"
-          />
+        {previewUrl && selectedRecord && selectedPeriod ? (
+          <>
+            <iframe
+              title="Pratinjau Slip Gaji PDF"
+              src={previewUrl}
+              className="hidden md:block h-full w-full bg-card"
+            />
+            <PayslipMobilePreview
+              slip={toPayslipView(selectedRecord, selectedPeriod)}
+              currency={activeCurrency}
+              breakdown={selectedBreakdown}
+              lineItems={selectedLineItems}
+              blobUrl={previewUrl}
+            />
+          </>
         ) : null}
       </Modal>
     </>

@@ -102,15 +102,23 @@ export function normalizeMinutes(minutes: number): number {
   return ((minutes % 1440) + 1440) % 1440;
 }
 
-export function getRealLocalMinutes(): number {
-  const now = new Date();
+export function getLocalMinutesFromMs(nowMs: number): number {
+  const now = new Date(nowMs);
   return now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
 }
 
-export function getZoneMinutes(offsetHours: number): number {
-  const now = new Date();
+export function getZoneMinutesFromMs(nowMs: number, offsetHours: number): number {
+  const now = new Date(nowMs);
   const utcMin = now.getUTCHours() * 60 + now.getUTCMinutes() + now.getUTCSeconds() / 60;
   return normalizeMinutes(utcMin + offsetHours * 60);
+}
+
+export function getRealLocalMinutes(): number {
+  return getLocalMinutesFromMs(Date.now());
+}
+
+export function getZoneMinutes(offsetHours: number): number {
+  return getZoneMinutesFromMs(Date.now(), offsetHours);
 }
 
 export function detectLocalZoneCode(): ZoneCode | null {
@@ -149,16 +157,17 @@ export function resolveSkyPhase(minutes: number): SkyPhase {
 export function getGreetingAndRhythm(
   minutes: number,
   peekEntityLabel: string | null,
+  nowMs: number = Date.now(),
 ): { greeting: string; rhythm: string } {
-  const h = Math.floor(normalizeMinutes(minutes) / 60);
-  const now = new Date();
+  const phase = resolveSkyPhase(minutes);
+  const now = new Date(nowMs);
   const dateLabel = `${DAYS_ID[now.getDay()]}, ${now.getDate()} ${MONTHS_ID[now.getMonth()]}`;
   const place = peekEntityLabel ?? 'Waktu lokal Anda';
 
-  if (h >= 5 && h < 11) return { greeting: 'Selamat pagi', rhythm: `${dateLabel} · ${place}` };
-  if (h >= 11 && h < 15) return { greeting: 'Selamat siang', rhythm: `${dateLabel} · ${place}` };
-  if (h >= 15 && h < 18) return { greeting: 'Selamat sore', rhythm: `${dateLabel} · ${place}` };
-  if (h >= 18 && h < 21) return { greeting: 'Selamat petang', rhythm: `${dateLabel} · ${place}` };
+  if (phase === 'morning') return { greeting: 'Selamat pagi', rhythm: `${dateLabel} · ${place}` };
+  if (phase === 'day') return { greeting: 'Selamat siang', rhythm: `${dateLabel} · ${place}` };
+  if (phase === 'sunset') return { greeting: 'Selamat sore', rhythm: `${dateLabel} · ${place}` };
+  if (phase === 'evening') return { greeting: 'Selamat petang', rhythm: `${dateLabel} · ${place}` };
   return { greeting: 'Selamat malam', rhythm: `${dateLabel} · ${peekEntityLabel ?? 'Mode malam tenang'}` };
 }
 
@@ -318,18 +327,18 @@ export function computeDiurnalLighting(minutes: number): DiurnalLightingState {
 
   if (isDarkUI) {
     textPrimary = [242, 247, 250];
-    textSecondary = [208, 222, 232];
-    textMuted = [158, 178, 192];
+    textSecondary = [216, 228, 238];
+    textMuted = [196, 214, 224];
     cardRGB = lerpRGB([15, 25, 39], [28, 24, 38], goldenBlend * 0.72);
-    cardAlpha = lerp(0.74, 0.72, goldenBlend);
+    cardAlpha = lerp(0.76, 0.74, goldenBlend);
     cardBorderRGB = lerpRGB([152, 196, 186], [244, 196, 152], goldenBlend * 0.68);
     cardBorderAlpha = lerp(0.24, 0.30, goldenBlend);
     topRimRGB = lerpRGB([152, 196, 186], [255, 206, 156], goldenBlend * 0.85);
     inputRGB = lerpRGB([9, 17, 29], [18, 16, 28], goldenBlend * 0.65);
-    inputAlpha = 0.62;
-    inputFocusAlpha = 0.84;
+    inputAlpha = 0.64;
+    inputFocusAlpha = 0.86;
     pillRGB = lerpRGB([14, 24, 38], [26, 22, 36], goldenBlend * 0.65);
-    pillAlpha = 0.62;
+    pillAlpha = 0.72;
     accentTextRGB = lerpRGB([152, 196, 186], [244, 194, 136], goldenBlend * 0.55);
     beamRGB = lerpRGB([152, 196, 186], [240, 174, 108], goldenBlend * 0.80);
   } else {
@@ -358,8 +367,8 @@ export function computeDiurnalLighting(minutes: number): DiurnalLightingState {
     '--rim-angle': `${rimDeg.toFixed(1)}deg`,
     '--caustic-x': `${causticX.toFixed(1)}%`,
     '--text-primary': rgbStr(textPrimary),
-    '--text-secondary': rgbStr(textSecondary, 0.92),
-    '--text-muted': rgbStr(textMuted, 0.86),
+    '--text-secondary': rgbStr(textSecondary, isDarkUI ? 0.95 : 0.92),
+    '--text-muted': rgbStr(textMuted, isDarkUI ? 0.92 : 0.86),
     '--card-bg': rgbStr(cardRGB, cardAlpha),
     '--card-border': rgbStr(cardBorderRGB, cardBorderAlpha),
     '--card-top-rim': rgbStr(topRimRGB, isDarkUI ? 0.72 : 0.94),

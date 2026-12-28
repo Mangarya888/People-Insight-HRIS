@@ -11,6 +11,7 @@ import {
   formatCalcModeLabel,
   formatCategoryLabel,
 } from '@/features/payroll/components/payrollHelpers';
+import { PayslipMobilePreview } from '@/features/payroll/components/PayslipMobilePreview';
 import * as payrollService from '@/features/payroll/payrollService';
 import {
   createPayslipPdfPreviewUrl,
@@ -474,14 +475,23 @@ export function EmployeePayrollPage() {
           }
           panelClassName="flex h-[85vh] flex-col overflow-hidden p-0 sm:p-0"
           headerClassName="px-4 py-3"
-          bodyClassName="mt-0 flex-1 overflow-hidden"
+          bodyClassName="mt-0 min-h-0 flex-1 overflow-hidden"
         >
-          {previewUrl ? (
-            <iframe
-              title="Pratinjau Slip Gaji PDF"
-              src={previewUrl}
-              className="h-full w-full bg-card"
-            />
+          {previewUrl && selected ? (
+            <>
+              <iframe
+                title="Pratinjau Slip Gaji PDF"
+                src={previewUrl}
+                className="hidden md:block h-full w-full bg-card"
+              />
+              <PayslipMobilePreview
+                slip={selected}
+                currency={activeCurrency}
+                breakdown={breakdown}
+                lineItems={lineItems}
+                blobUrl={previewUrl}
+              />
+            </>
           ) : null}
         </Modal>
       </div>

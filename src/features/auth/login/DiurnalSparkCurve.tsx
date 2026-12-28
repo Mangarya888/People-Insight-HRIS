@@ -42,7 +42,7 @@ export function DiurnalSparkCurve({ currentMinutes, beamColor }: DiurnalSparkCur
           <line className="pi-at-axis-tick" x1="100" y1="26" x2="100" y2="58" />
           <line className="pi-at-axis-tick" x1="200" y1="8" x2="200" y2="58" />
           <line className="pi-at-axis-tick" x1="300" y1="26" x2="300" y2="58" />
-          <line className="pi-at-axis-tick" x1="400" y1="12" x2="400" y2="58" />
+          <line className="pi-at-axis-tick" x1="399.5" y1="12" x2="399.5" y2="58" />
 
           <path className="pi-at-curve-base" d={CURVE_LINE_PATH} />
 
@@ -67,7 +67,7 @@ export function DiurnalSparkCurve({ currentMinutes, beamColor }: DiurnalSparkCur
         <span>06</span>
         <span className="pi-at-axis-window">08–17</span>
         <span>18</span>
-        <span>24</span>
+        <span className="pi-at-axis-end">24</span>
       </div>
     </div>
   );

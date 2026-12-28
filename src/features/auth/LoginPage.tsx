@@ -19,8 +19,8 @@ import {
   easeOutCubic,
   formatHHMM,
   getGreetingAndRhythm,
-  getRealLocalMinutes,
-  getZoneMinutes,
+  getLocalMinutesFromMs,
+  getZoneMinutesFromMs,
   isZoneOpen,
   normalizeMinutes,
   shortestDeltaMinutes,
@@ -37,6 +37,7 @@ type SkyMode = 'realtime' | 'playing' | 'returning' | 'peek';
 const REMEMBER_EMAIL_STORAGE_KEY = 'pi_login_remembered_email';
 const REMEMBER_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const RETURN_DURATION_MS = 650;
+const ZONE_SWITCH_DURATION_MS = 240;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const DIGITS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'] as const;
 
@@ -137,20 +138,23 @@ export function LoginPage() {
   const [capsLockOn, setCapsLockOn] = React.useState(false);
   const [shaking, setShaking] = React.useState(false);
 
-  // Diurnal atmosphere state
+  // Single timestamp source so the large clock & all 4 timezone chips never drift across minute boundaries
+  const [nowMs, setNowMs] = React.useState<number>(() => Date.now());
   const [skyMode, setSkyMode] = React.useState<SkyMode>('realtime');
   const [peekZone, setPeekZone] = React.useState<ZoneMeta | null>(null);
   const [isReturningHalo, setIsReturningHalo] = React.useState(false);
-  const [currentMinutes, setCurrentMinutes] = React.useState<number>(() => {
-    const real = getRealLocalMinutes();
-    return checkPrefersReducedMotion() ? real : normalizeMinutes(real - 3);
-  });
+  const [animMinutes, setAnimMinutes] = React.useState<number>(() => getLocalMinutesFromMs(Date.now()));
   const [fireflyState, setFireflyState] = React.useState<FireflyInteractionState>('idle');
   const [happySignal, setHappySignal] = React.useState(0);
-  const [, setClockTick] = React.useState(0);
 
   const emailInputRef = React.useRef<HTMLInputElement | null>(null);
   const passwordInputRef = React.useRef<HTMLInputElement | null>(null);
+
+  const liveMinutes = peekZone
+    ? getZoneMinutesFromMs(nowMs, peekZone.offsetHours)
+    : getLocalMinutesFromMs(nowMs);
+  const currentMinutes =
+    skyMode === 'playing' || skyMode === 'returning' ? animMinutes : liveMinutes;
 
   const minutesRef = React.useRef(currentMinutes);
   minutesRef.current = currentMinutes;
@@ -166,6 +170,7 @@ export function LoginPage() {
     startTs: 0,
     fromMin: 0,
     targetMin: 0,
+    durationMs: RETURN_DURATION_MS,
     nextMode: 'realtime' as SkyMode,
   });
   const returnTimerRef = React.useRef<number | null>(null);
@@ -190,25 +195,27 @@ export function LoginPage() {
       if (skyModeRef.current === 'playing') {
         const next = normalizeMinutes(minutesRef.current + dtSec * 210);
         minutesRef.current = next;
-        setCurrentMinutes(next);
+        setAnimMinutes(next);
         rafRef.current = window.requestAnimationFrame(tick);
       } else if (skyModeRef.current === 'returning') {
         const reduced = checkPrefersReducedMotion();
         const meta = returnMetaRef.current;
-        const p = reduced ? 1 : clamp((ts - meta.startTs) / RETURN_DURATION_MS, 0, 1);
+        const p = reduced ? 1 : clamp((ts - meta.startTs) / meta.durationMs, 0, 1);
         const eased = easeOutCubic(p);
+        const freshNow = Date.now();
         const target =
-          meta.nextMode === 'realtime' ? getRealLocalMinutes() : meta.targetMin;
+          meta.nextMode === 'realtime' ? getLocalMinutesFromMs(freshNow) : meta.targetMin;
         const delta = shortestDeltaMinutes(meta.fromMin, target);
         const next = normalizeMinutes(meta.fromMin + delta * eased);
         minutesRef.current = next;
-        setCurrentMinutes(next);
+        setAnimMinutes(next);
 
         if (p >= 1) {
+          setNowMs(freshNow);
           skyModeRef.current = meta.nextMode;
           setSkyMode(meta.nextMode);
           minutesRef.current = target;
-          setCurrentMinutes(target);
+          setAnimMinutes(target);
           rafRef.current = null;
         } else {
           rafRef.current = window.requestAnimationFrame(tick);
@@ -222,55 +229,40 @@ export function LoginPage() {
   }, []);
 
   const startReturnToTarget = React.useCallback(
-    (targetMin: number, nextMode: SkyMode) => {
+    (targetMin: number, nextMode: SkyMode, durationMs = RETURN_DURATION_MS) => {
+      setAnimMinutes(normalizeMinutes(minutesRef.current));
       skyModeRef.current = 'returning';
       setSkyMode('returning');
       returnMetaRef.current = {
         startTs: typeof performance !== 'undefined' ? performance.now() : Date.now(),
         fromMin: normalizeMinutes(minutesRef.current),
         targetMin,
+        durationMs,
         nextMode,
       };
-      if (!checkPrefersReducedMotion()) {
+      if (!checkPrefersReducedMotion() && durationMs >= RETURN_DURATION_MS) {
         setIsReturningHalo(true);
         if (returnTimerRef.current !== null) window.clearTimeout(returnTimerRef.current);
         returnTimerRef.current = window.setTimeout(() => {
           setIsReturningHalo(false);
-        }, RETURN_DURATION_MS);
+        }, durationMs);
       }
       startLoop();
     },
     [startLoop],
   );
 
-  // Opening gentle slot-roll to real local time + low-power 5s idle sync
+  // Sync single nowMs timestamp precisely on minute rollovers (zero drift, minimal renders)
   React.useEffect(() => {
-    const reduced = checkPrefersReducedMotion();
-    let introTimer: number | null = null;
-    if (!reduced) {
-      introTimer = window.setTimeout(() => {
-        const real = getRealLocalMinutes();
-        minutesRef.current = real;
-        setCurrentMinutes(real);
-      }, 120);
-    }
-
     const intervalId = window.setInterval(() => {
-      setClockTick((t) => t + 1);
-      if (skyModeRef.current === 'realtime') {
-        const real = getRealLocalMinutes();
-        minutesRef.current = real;
-        setCurrentMinutes(real);
-      } else if (skyModeRef.current === 'peek' && peekZoneRef.current) {
-        const zMin = getZoneMinutes(peekZoneRef.current.offsetHours);
-        minutesRef.current = zMin;
-        setCurrentMinutes(zMin);
-      }
-    }, 5_000);
+      const nextNow = Date.now();
+      setNowMs((prev) =>
+        Math.floor(nextNow / 60_000) !== Math.floor(prev / 60_000) ? nextNow : prev,
+      );
+    }, 1_000);
 
     return () => {
       stopLoop();
-      if (introTimer !== null) window.clearTimeout(introTimer);
       if (returnTimerRef.current !== null) window.clearTimeout(returnTimerRef.current);
       if (shakeTimerRef.current !== null) window.clearTimeout(shakeTimerRef.current);
       window.clearInterval(intervalId);
@@ -296,21 +288,25 @@ export function LoginPage() {
   const greetingCopy = getGreetingAndRhythm(
     currentMinutes,
     peekZone ? peekZone.entityLabel : null,
+    nowMs,
   );
   const echoCode: ZoneCode = peekZone ? peekZone.code : (localZoneCode ?? 'WITA');
   const echoZone = OFFICE_ZONES.find((z) => z.code === echoCode) ?? OFFICE_ZONES[1];
-  const echoIsOpen = isZoneOpen(getZoneMinutes(echoZone.offsetHours));
+  const echoIsOpen = isZoneOpen(getZoneMinutesFromMs(nowMs, echoZone.offsetHours));
   const activeError = errorMessage ?? authNotice;
   const emailRatio = clamp(email.length / 26, 0, 1);
 
   const handleToggleCycle = () => {
+    const freshNow = Date.now();
+    setNowMs(freshNow);
     if (skyMode === 'playing') {
       setPeekZone(null);
       peekZoneRef.current = null;
-      startReturnToTarget(getRealLocalMinutes(), 'realtime');
+      startReturnToTarget(getLocalMinutesFromMs(freshNow), 'realtime', RETURN_DURATION_MS);
     } else {
       setPeekZone(null);
       peekZoneRef.current = null;
+      setAnimMinutes(normalizeMinutes(minutesRef.current));
       skyModeRef.current = 'playing';
       setSkyMode('playing');
       setIsReturningHalo(false);
@@ -319,15 +315,21 @@ export function LoginPage() {
   };
 
   const handleSelectZone = (zone: ZoneMeta) => {
+    const freshNow = Date.now();
+    setNowMs(freshNow);
     if (peekZone && peekZone.code === zone.code) {
       setPeekZone(null);
       peekZoneRef.current = null;
-      startReturnToTarget(getRealLocalMinutes(), 'realtime');
+      startReturnToTarget(getLocalMinutesFromMs(freshNow), 'realtime', ZONE_SWITCH_DURATION_MS);
       return;
     }
     setPeekZone(zone);
     peekZoneRef.current = zone;
-    startReturnToTarget(getZoneMinutes(zone.offsetHours), 'peek');
+    startReturnToTarget(
+      getZoneMinutesFromMs(freshNow, zone.offsetHours),
+      'peek',
+      ZONE_SWITCH_DURATION_MS,
+    );
   };
 
   const validateEmailField = (val: string): boolean => {
@@ -502,7 +504,7 @@ export function LoginPage() {
               aria-label="Zona waktu kantor"
             >
               {OFFICE_ZONES.map((zone) => {
-                const zMin = getZoneMinutes(zone.offsetHours);
+                const zMin = getZoneMinutesFromMs(nowMs, zone.offsetHours);
                 const hhmm = formatHHMM(zMin);
                 const open = isZoneOpen(zMin);
                 const isSelected = peekZone?.code === zone.code;

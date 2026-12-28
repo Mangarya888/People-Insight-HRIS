@@ -30,14 +30,14 @@ interface FireflyParticle {
 function createInitialFireflies(): FireflyParticle[] {
   return Array.from({ length: 12 }, (_, fi) => {
     const angle = (fi / 12) * Math.PI * 2 + (fi % 3) * 0.4;
-    const dist = 24 + ((fi * 17) % 68);
+    const dist = 20 + ((fi * 17) % 58);
     return {
-      x: 162 + Math.cos(angle) * dist,
-      y: 102 + Math.sin(angle) * (dist * 0.74),
-      vx: (Math.sin(fi * 4.13) * 0.5) * 0.35,
-      vy: (Math.cos(fi * 7.21) * 0.5) * 0.35,
-      baseR: 1.55 + (fi % 4) * 0.55,
-      glowR: 9 + (fi % 4) * 4.5,
+      x: 168 + Math.cos(angle) * dist,
+      y: 48 + Math.sin(angle) * (dist * 0.36),
+      vx: Math.sin(fi * 4.13) * 0.5 * 0.35,
+      vy: Math.cos(fi * 7.21) * 0.5 * 0.25,
+      baseR: 1.45 + (fi % 4) * 0.45,
+      glowR: 8 + (fi % 4) * 3.5,
       phase: (fi * 1.37) % (Math.PI * 2),
       pulseSpeed: 0.9 + ((fi * 29) % 100) / 74,
       wanderSeed: fi * 8.31,
@@ -98,12 +98,12 @@ export function FirefliesCanvas({
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     let width = 290;
-    let height = 230;
+    let height = 128;
 
     const resize = () => {
       const rect = canvas.getBoundingClientRect();
       width = Math.max(180, rect.width || 290);
-      height = Math.max(140, rect.height || 230);
+      height = Math.max(100, rect.height || 128);
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
@@ -126,8 +126,11 @@ export function FirefliesCanvas({
       const ratio = emailRatioRef.current;
       ctx.globalCompositeOperation = 'lighter';
 
+      // Anchored strictly above the card's top-right edge so glow never crosses the entity pill
       const homeX = width * 0.58;
-      const homeY = height * 0.45;
+      const homeY = height * 0.36;
+      const minY = 18;
+      const maxY = Math.max(minY + 12, height - 30);
       if (happyBoostRef.current > 0.01) happyBoostRef.current *= 0.96;
 
       for (const f of particlesRef.current) {
@@ -137,16 +140,16 @@ export function FirefliesCanvas({
 
         if (ffState === 'watching' && f.curious) {
           tx = lerp(width * 0.24, width * 0.56, ratio);
-          ty = height * 0.54;
+          ty = Math.min(maxY - 6, height * 0.50);
           dimFactor = 1.12;
         } else if (ffState === 'covering') {
           const outAngle = Math.atan2(f.y - homeY, f.x - homeX);
-          tx = homeX + Math.cos(outAngle) * 58 + 16;
-          ty = homeY + Math.sin(outAngle) * 42 - 22;
+          tx = homeX + Math.cos(outAngle) * 52 + 16;
+          ty = clamp(homeY + Math.sin(outAngle) * 18 - 16, minY, maxY - 12);
           dimFactor = 0.36;
         } else if (ffState === 'peeking' && f.curious) {
           tx = width * 0.42;
-          ty = height * 0.52;
+          ty = Math.min(maxY - 6, height * 0.48);
           dimFactor = 1.15;
         } else if (ffState === 'peeking') {
           dimFactor = 0.44;
@@ -157,19 +160,19 @@ export function FirefliesCanvas({
             Math.sin(tSec * f.wanderSpeed + f.wanderSeed) * 0.042 +
             Math.cos(tSec * (f.wanderSpeed * 1.7) + f.wanderSeed * 1.3) * 0.025;
           const wy =
-            Math.cos(tSec * (f.wanderSpeed * 0.9) + f.wanderSeed * 0.7) * 0.038 +
-            Math.sin(tSec * (f.wanderSpeed * 1.5) + f.wanderSeed) * 0.022;
+            Math.cos(tSec * (f.wanderSpeed * 0.9) + f.wanderSeed * 0.7) * 0.028 +
+            Math.sin(tSec * (f.wanderSpeed * 1.5) + f.wanderSeed) * 0.016;
 
           const dx = tx - f.x;
           const dy = ty - f.y;
-          const pull = ffState === 'watching' && f.curious ? 0.0014 : 0.00055;
+          const pull = ffState === 'watching' && f.curious ? 0.0014 : 0.00065;
           f.vx += wx + dx * pull;
           f.vy += wy + dy * pull - happyBoostRef.current * 0.08;
           f.vx *= 0.955;
-          f.vy *= 0.955;
+          f.vy *= 0.95;
 
           const spd = Math.hypot(f.vx, f.vy);
-          const maxSpd = ffState === 'happy' ? 1.8 : 0.88;
+          const maxSpd = ffState === 'happy' ? 1.8 : 0.85;
           if (spd > maxSpd) {
             f.vx = (f.vx / spd) * maxSpd;
             f.vy = (f.vy / spd) * maxSpd;
@@ -180,11 +183,19 @@ export function FirefliesCanvas({
 
           if (f.x < 18) f.vx += 0.08;
           if (f.x > width - 18) f.vx -= 0.08;
-          if (f.y < 18) f.vy += 0.08;
-          if (f.y > height - 18) f.vy -= 0.08;
+          if (f.y < minY) {
+            f.y = minY;
+            f.vy = Math.abs(f.vy) * 0.35 + 0.05;
+          }
+          if (f.y > maxY) {
+            f.y = maxY;
+            f.vy = -Math.abs(f.vy) * 0.45 - 0.06;
+          }
 
           f.trail.push({ x: f.x, y: f.y });
           if (f.trail.length > 7) f.trail.shift();
+        } else {
+          f.y = clamp(f.y, minY, maxY);
         }
 
         const localPresence = clamp((ffPresence - f.emergeThreshold) / 0.28, 0, 1);

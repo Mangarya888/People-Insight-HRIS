@@ -4,7 +4,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { AuthContext, type AuthState } from '@/features/auth/useAuth';
 import {
+  computeDiurnalLighting,
   getFireflyPresence,
+  getGreetingAndRhythm,
   getSunGlintPresence,
   resolveIsDarkUI,
   resolveSkyPhase,
@@ -103,12 +105,30 @@ describe('v2.8.0 Atmospheric Glass Atelier Login', () => {
     expect(resolveIsDarkUI(18 * 60 + 24)).toBe(true); // 18:24 dusk -> dark glass
     expect(resolveIsDarkUI(22 * 60)).toBe(true); // 22:00 night -> dark glass
 
-    // 5 sky phases
+    // 5 sky phases & greeting parity (including 20:35 -> Selamat malam!)
     expect(resolveSkyPhase(7 * 60)).toBe('morning');
     expect(resolveSkyPhase(12 * 60)).toBe('day');
     expect(resolveSkyPhase(17 * 60)).toBe('sunset');
-    expect(resolveSkyPhase(18 * 60 + 30)).toBe('evening');
+    expect(resolveSkyPhase(18 * 60 + 24)).toBe('evening');
+    expect(resolveSkyPhase(19 * 60 + 30)).toBe('night');
+    expect(resolveSkyPhase(20 * 60 + 35)).toBe('night');
     expect(resolveSkyPhase(22 * 60)).toBe('night');
+
+    expect(getGreetingAndRhythm(5 * 60 + 30, null).greeting).toBe('Selamat pagi');
+    expect(getGreetingAndRhythm(10 * 60 + 29, null).greeting).toBe('Selamat pagi');
+    expect(getGreetingAndRhythm(10 * 60 + 30, null).greeting).toBe('Selamat siang');
+    expect(getGreetingAndRhythm(15 * 60 + 59, null).greeting).toBe('Selamat siang');
+    expect(getGreetingAndRhythm(16 * 60, null).greeting).toBe('Selamat sore');
+    expect(getGreetingAndRhythm(17 * 60 + 59, null).greeting).toBe('Selamat sore');
+    expect(getGreetingAndRhythm(18 * 60 + 24, null).greeting).toBe('Selamat petang');
+    expect(getGreetingAndRhythm(19 * 60 + 29, null).greeting).toBe('Selamat petang');
+    expect(getGreetingAndRhythm(19 * 60 + 30, null).greeting).toBe('Selamat malam');
+    expect(getGreetingAndRhythm(20 * 60 + 35, null).greeting).toBe('Selamat malam');
+
+    // Raised dark-mode muted contrast tokens & axis-end margin class
+    const duskVars = computeDiurnalLighting(18 * 60 + 24).cssVars as Record<string, string>;
+    expect(duskVars['--text-muted']).toBe('rgba(196,214,224,0.920)');
+    expect(container.querySelector('.pi-at-axis-end')?.textContent).toBe('24');
 
     // Zero fireflies during pure daytime (06:30–17:15); full at night; sun-glint active midday
     expect(getFireflyPresence(11 * 60)).toBe(0);
