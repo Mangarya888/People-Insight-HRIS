@@ -1,5 +1,5 @@
-import { Info } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 
 interface FreshnessBannerProps {
   lastRefreshed: string;
@@ -24,27 +24,28 @@ export function FreshnessBanner({
       : lastRefreshed;
 
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-border bg-card px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-      <div className="flex items-start gap-2.5 text-xs text-muted-foreground">
-        <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-        <div>
-          <span className="font-medium text-foreground">
-            {isStale ? 'Data perlu diperbarui · ' : 'Cakupan ETL: '}
-          </span>
-          <span>{rangeLabel}</span>
-          {timezone ? (
-            <>
-              <span className="mx-1.5" aria-hidden="true">
-                ·
-              </span>
-              <span className="tabular-nums">{timezone}</span>
-            </>
-          ) : null}
-          <span className="mx-1.5" aria-hidden="true">
-            ·
-          </span>
-          <span className="tabular-nums">Terakhir diperbarui: {normalizedLastRefreshed}</span>
-        </div>
+    <div
+      data-freshness-bar="hairline"
+      className="flex flex-wrap items-center justify-between gap-2 border-y border-border/70 py-2 text-xs text-muted-foreground"
+    >
+      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+        <span
+          className={cn(
+            'font-medium',
+            isStale ? 'text-[var(--warning-text)]' : 'text-foreground',
+          )}
+        >
+          {isStale ? 'Data perlu diperbarui · ' : 'Periode data: '}
+        </span>
+        <span>{rangeLabel}</span>
+        {timezone ? (
+          <>
+            <span aria-hidden="true">·</span>
+            <span className="tabular-nums">{timezone}</span>
+          </>
+        ) : null}
+        <span aria-hidden="true">·</span>
+        <span className="tabular-nums">Terakhir diperbarui: {normalizedLastRefreshed}</span>
       </div>
       {onRefresh ? (
         <Button
@@ -53,7 +54,7 @@ export function FreshnessBanner({
           onClick={onRefresh}
           disabled={refreshDisabled}
         >
-          Perbarui analitik
+          Segarkan data
         </Button>
       ) : null}
     </div>

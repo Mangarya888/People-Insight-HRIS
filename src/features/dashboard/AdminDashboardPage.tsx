@@ -19,7 +19,7 @@ import {
 import { AppShell } from '@/app/layouts/AppShell';
 import { ChartCard } from '@/components/common/ChartCard';
 import { FreshnessBanner } from '@/components/common/FreshnessBanner';
-import { MetricCard } from '@/components/common/MetricCard';
+import { KpiStrip, MetricCard } from '@/components/common/MetricCard';
 import { PageHeader } from '@/components/common/PageHeader';
 import { RealtimeLiveBadge } from '@/components/common/RealtimeLiveBadge';
 import { Button } from '@/components/ui/button';
@@ -143,7 +143,7 @@ export function AdminDashboardPage() {
       <div className="space-y-6">
         <PageHeader
           title="Ringkasan SDM"
-          description={`${formatDateID(todayLocal)} · ${activeTimezone} — Ringkasan operasional dari database.`}
+          description={`${formatDateID(todayLocal)} · ${activeTimezone} — Pantauan kehadiran, izin, dan operasional hari ini.`}
           action={
             <div className="flex flex-wrap items-center gap-2.5">
               <RealtimeLiveBadge status={realtimeStatus} />
@@ -180,10 +180,10 @@ export function AdminDashboardPage() {
           </div>
         ) : null}
 
-        {/* Contextual Morning Status & Live Realtime Pulse Bar */}
+        {/* Contextual Morning Status Hairline Strip (single live dot remains in PageHeader) */}
         <div
           aria-label="Ringkasan status langsung hari ini"
-          className="flex flex-wrap items-center justify-between gap-2.5 rounded-[10px] border border-border bg-card px-4 py-2.5 text-xs"
+          className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3 text-xs"
         >
           <p className="text-foreground tabular-nums">
             <span className="font-semibold">Hari ini</span>
@@ -192,41 +192,20 @@ export function AdminDashboardPage() {
             karyawan tercatat hadir · <strong>{totalPendingCount}</strong> pengajuan menunggu
             tinjauan
           </p>
-          <div className="flex flex-wrap items-center gap-3">
-            {overdueSlaCount > 0 ? (
-              <Link
-                to="/admin/approval-monitoring"
-                className="inline-flex items-center gap-1 font-medium text-[var(--danger-text)] hover:underline"
-              >
-                <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{overdueSlaCount} melewati SLA</span>
-              </Link>
-            ) : null}
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
-              <span
-                aria-hidden="true"
-                className={
-                  realtimeStatus === 'live'
-                    ? 'h-2 w-2 rounded-full bg-[var(--success-accent)] motion-safe:animate-pulse'
-                    : 'h-2 w-2 rounded-full bg-muted-foreground/50'
-                }
-              />
-              <span>
-                {realtimeStatus === 'live'
-                  ? 'Realtime aktif'
-                  : realtimeStatus === 'connecting'
-                    ? 'Menghubungkan…'
-                    : 'Mode standar'}
-              </span>
-            </span>
-          </div>
+          {overdueSlaCount > 0 ? (
+            <Link
+              to="/admin/approval-monitoring"
+              className="inline-flex items-center gap-1 font-medium text-[var(--danger-text)] hover:underline"
+            >
+              <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{overdueSlaCount} melewati SLA</span>
+            </Link>
+          ) : null}
         </div>
 
-        <section
-          aria-label="Indikator utama hari ini"
-          className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
-        >
+        <KpiStrip columns={4} ariaLabel="Indikator utama hari ini">
           <MetricCard
+            variant="strip"
             label={activeHeadcount ? 'Individu unik aktif' : 'Karyawan aktif'}
             value={String(activeHeadcountCount)}
             helper={
@@ -238,6 +217,7 @@ export function AdminDashboardPage() {
             loading={loading}
           />
           <MetricCard
+            variant="strip"
             label="Hadir hari ini"
             value={String(todayAttendances.length)}
             helper="Check-in tercatat hari ini"
@@ -246,6 +226,7 @@ export function AdminDashboardPage() {
             loading={loading}
           />
           <MetricCard
+            variant="strip"
             label="Izin disetujui hari ini"
             value={String(approvedLeavesToday.length)}
             helper="Izin/cuti aktif hari ini"
@@ -253,6 +234,7 @@ export function AdminDashboardPage() {
             loading={loading}
           />
           <MetricCard
+            variant="strip"
             label="Pengajuan menunggu"
             value={String(totalPendingCount)}
             helper={pendingHelperText}
@@ -261,7 +243,7 @@ export function AdminDashboardPage() {
             to={pendingDrilldownTo}
             loading={loading}
           />
-        </section>
+        </KpiStrip>
 
         {canViewEmployees || canViewAttendance || canViewLeaves ? (
           <TodayAttendanceExceptionPanel
@@ -297,12 +279,12 @@ export function AdminDashboardPage() {
         {analytics ? (
           <section
             aria-label="Sorotan eksekutif SDM"
-            className="rounded-[10px] border border-[var(--info-border)] bg-[var(--info-bg)]/50 px-4 py-3.5"
+            className="border-l-2 border-primary pl-3.5 py-0.5"
           >
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-primary">
+            <h2 className="text-[11px] font-semibold uppercase tracking-[0.06em] text-primary">
               Sorotan Operasional
             </h2>
-            <p className="mt-1 text-sm text-foreground">
+            <p className="mt-0.5 text-sm text-foreground">
               Tingkat kehadiran periode berjalan tercatat{' '}
               <strong className="tabular-nums">
                 {formatPercent(analytics.kpis.present_days, analytics.kpis.expected_workdays)}

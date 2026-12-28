@@ -595,7 +595,7 @@ describe('v2.5 Sprint BI-2 — Executive Analytics, Group Drill-Down & Approval 
 
     // Average of 2h (approved) and 6h (rejected) = 4,0 jam; pending row ignored
     expect(screen.getByText('4,0 jam')).toBeInTheDocument();
-    expect(screen.getByText(/Dari 2 instance diputuskan/i)).toBeInTheDocument();
+    expect(screen.getByText(/Dari 2 pengajuan diputuskan/i)).toBeInTheDocument();
 
     // Bottleneck mini bar chart section rendered
     expect(screen.getByText('Distribusi Bottleneck Persetujuan per Modul')).toBeInTheDocument();
@@ -630,7 +630,7 @@ describe('v2.5 Sprint BI-2 — Executive Analytics, Group Drill-Down & Approval 
       expect(screen.getByText('Rata-rata Waktu Persetujuan (MTTA · Jam)')).toBeInTheDocument();
     });
 
-    expect(screen.getByText('Belum ada instance selesai')).toBeInTheDocument();
+    expect(screen.getByText('Belum ada pengajuan selesai')).toBeInTheDocument();
     expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(1);
   });
 

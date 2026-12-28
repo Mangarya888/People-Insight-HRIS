@@ -27,12 +27,20 @@ const TONE_ICONS: Record<StatusTone, React.ComponentType<{ className?: string }>
 
 export type StatusChipVariant = 'badge' | 'subtle';
 
-const SUBTLE_TONE_STYLES: Record<StatusTone, string> = {
-  success: 'text-[var(--success-text)]',
+const SUBTLE_TEXT_STYLES: Record<StatusTone, string> = {
+  success: 'text-foreground',
   warning: 'text-[var(--warning-text)]',
   danger: 'text-[var(--danger-text)]',
-  neutral: 'text-[var(--neutral-text)]',
-  info: 'text-[var(--info-text)]',
+  neutral: 'text-muted-foreground',
+  info: 'text-foreground',
+};
+
+const SUBTLE_DOT_STYLES: Record<StatusTone, string> = {
+  success: 'bg-[var(--success-accent)]',
+  warning: 'bg-[var(--warning-accent)]',
+  danger: 'bg-[var(--destructive)]',
+  neutral: 'bg-muted-foreground/60',
+  info: 'bg-primary',
 };
 
 interface StatusChipProps {
@@ -48,15 +56,32 @@ export function StatusChip({
   variant = 'badge',
   className,
 }: StatusChipProps) {
+  if (variant === 'subtle') {
+    return (
+      <span
+        data-chip-variant="subtle"
+        className={cn(
+          'inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap',
+          SUBTLE_TEXT_STYLES[tone],
+          className,
+        )}
+      >
+        <span
+          className={cn('h-1.5 w-1.5 shrink-0 rounded-full', SUBTLE_DOT_STYLES[tone])}
+          aria-hidden="true"
+        />
+        <span>{label}</span>
+      </span>
+    );
+  }
+
   const Icon = TONE_ICONS[tone];
   return (
     <span
-      data-chip-variant={variant}
+      data-chip-variant="badge"
       className={cn(
-        variant === 'subtle'
-          ? 'inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap'
-          : 'inline-flex items-center gap-1 rounded-[6px] border px-2 py-0.5 text-xs font-medium whitespace-nowrap',
-        variant === 'subtle' ? SUBTLE_TONE_STYLES[tone] : TONE_STYLES[tone],
+        'inline-flex items-center gap-1 rounded-[6px] border px-2 py-0.5 text-xs font-medium whitespace-nowrap',
+        TONE_STYLES[tone],
         className,
       )}
     >

@@ -201,19 +201,20 @@ export function EmployeesDirectoryTab({
                         <StatusChip
                           label={emp.status === 'active' ? 'Aktif' : 'Nonaktif'}
                           tone={emp.status === 'active' ? 'success' : 'neutral'}
+                          variant={emp.status === 'active' ? 'subtle' : 'badge'}
                         />
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex flex-wrap items-center gap-1">
                           {!hasAccount ? (
-                            <StatusChip label="Belum Ada Akun" tone="neutral" />
+                            <StatusChip label="Belum Ada Akun" tone="neutral" variant="badge" />
                           ) : isSuspended ? (
-                            <StatusChip label="Ditangguhkan" tone="danger" />
+                            <StatusChip label="Ditangguhkan" tone="danger" variant="badge" />
                           ) : (
-                            <StatusChip label="Aktif" tone="success" />
+                            <StatusChip label="Aktif" tone="success" variant="subtle" />
                           )}
                           {hasAccount && isAdminAccount ? (
-                            <StatusChip label="Admin" tone="info" />
+                            <StatusChip label="Admin" tone="info" variant="badge" />
                           ) : null}
                         </div>
                       </td>

@@ -19,7 +19,7 @@ import { AppShell } from '@/app/layouts/AppShell';
 import { ChartCard } from '@/components/common/ChartCard';
 import { ExportDropdown } from '@/components/common/ExportDropdown';
 import { FreshnessBanner } from '@/components/common/FreshnessBanner';
-import { MetricCard } from '@/components/common/MetricCard';
+import { KpiStrip, MetricCard } from '@/components/common/MetricCard';
 import { PageHeader } from '@/components/common/PageHeader';
 import { PageTabs } from '@/components/common/PageTabs';
 import { Input } from '@/components/ui/input';
@@ -262,7 +262,7 @@ export function AdminAnalyticsPage() {
         triggerXlsxDownload(`${baseName}.xlsx`, bytes);
       } else {
         triggerReportPdfDownload(`${baseName}.pdf`, {
-          title: 'Ringkasan Absensi (ETL Facts)',
+          title: 'Rekap Absensi Periode',
           subtitle: `Periode ${formatDateID(startDate)} – ${formatDateID(endDate)}`,
           companyLabel: `${activeCompany?.display_name ?? 'PeopleInsight'} (${activeCurrency})`,
           currency: activeCurrency,
@@ -500,16 +500,15 @@ export function AdminAnalyticsPage() {
           </div>
         ) : tab === 'overview' ? (
           <>
-            <section
-              aria-label="Ringkasan KPI analitik"
-              className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5"
-            >
+            <KpiStrip columns={5} ariaLabel="Ringkasan KPI analitik">
               <MetricCard
+                variant="strip"
                 label="Karyawan Aktif"
                 value={String(kpis.active_headcount)}
                 helper={`Per ${formatDateID(endDate)} · Total ${empAna?.total_employees ?? kpis.active_headcount}`}
               />
               <MetricCard
+                variant="strip"
                 label="Tingkat Kehadiran"
                 value={formatPercent(kpis.present_days, kpis.expected_workdays)}
                 helper={`${kpis.present_days} / ${kpis.expected_workdays} hari kerja`}
@@ -519,39 +518,44 @@ export function AdminAnalyticsPage() {
                 sparklineData={weeklyChartData.map((w) => w.hadirPct)}
               />
               <MetricCard
+                variant="strip"
                 label="Tingkat Keterlambatan"
                 value={formatPercent(kpis.late_days, kpis.present_days)}
                 helper={`${kpis.late_days} / ${kpis.present_days} hadir`}
                 target="Target <= 5%"
               />
               <MetricCard
+                variant="strip"
                 label="Tingkat Alpa"
                 value={formatPercent(kpis.absent_days, kpis.expected_workdays)}
                 helper={`${kpis.absent_days} / ${kpis.expected_workdays} hari kerja`}
                 target="Target <= 2%"
               />
               <MetricCard
+                variant="strip"
                 label="Hari Cuti"
                 value={String(kpis.leave_days)}
                 helper="Izin disetujui (hari kerja)"
               />
-            </section>
+            </KpiStrip>
 
-            {/* Executive Insight (SCR Flow: Insight before detailed charts) */}
+            {/* Executive Insight (SCR Flow: Editorial Left-Border Callout before detailed charts) */}
             <section
               aria-label="Ringkasan berbasis aturan"
-              className="rounded-[10px] border border-[var(--info-border)] bg-[var(--info-bg)]/50 p-4 md:p-5"
+              className="border-l-2 border-primary pl-3.5 py-0.5"
             >
-              <h2 className="text-sm font-semibold text-foreground">Ringkasan berbasis aturan</h2>
+              <h2 className="text-[11px] font-semibold uppercase tracking-[0.06em] text-primary">
+                Ringkasan berbasis aturan
+              </h2>
               {highestLateDept ? (
-                <p className="mt-1 text-sm text-muted-foreground">
+                <p className="mt-0.5 text-sm text-foreground">
                   Departemen <strong>{highestLateDept.departemen}</strong> memiliki tingkat
                   keterlambatan terbesar pada rentang ini ({highestLateDept.telat} terlambat dari{' '}
                   {highestLateDept.hadir} hari hadir ={' '}
                   {formatPercent(highestLateDept.telat, highestLateDept.hadir)}).
                 </p>
               ) : (
-                <p className="mt-1 text-sm text-muted-foreground">
+                <p className="mt-0.5 text-sm text-muted-foreground">
                   Tidak ada lonjakan keterlambatan signifikan per departemen pada rentang terpilih.
                   Lihat tab Cuti &amp; Lembur atau Analitik Tenaga Kerja untuk rincian operasional.
                 </p>
@@ -568,7 +572,7 @@ export function AdminAnalyticsPage() {
                   weeklyChartData.every((r) => r.hadirPct === 0)
                 }
                 emptyMessage="Belum ada data kehadiran mingguan pada rentang ini."
-                emptyDescription="Klik Perbarui analitik untuk menyinkronkan ringkasan kehadiran."
+                emptyDescription="Klik Segarkan data untuk menyinkronkan ringkasan kehadiran."
                 tableView={
                   <table className="w-full text-left text-sm">
                     <thead>
@@ -870,19 +874,20 @@ export function AdminAnalyticsPage() {
           </>
         ) : tab === 'organization' && empAna && wfDist ? (
           <div className="space-y-5">
-            <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
-              <MetricCard label="Total karyawan" value={String(empAna.total_employees)} helper="Seluruh status" />
-              <MetricCard label="Karyawan aktif" value={String(empAna.active_employees)} helper="Status active" />
-              <MetricCard label="Nonaktif" value={String(empAna.inactive_employees)} helper="Status inactive" />
-              <MetricCard label="Rekrutmen baru" value={String(empAna.new_hires)} helper="Masuk pada rentang ini" />
+            <KpiStrip columns={5} ariaLabel="Ringkasan karyawan dan organisasi">
+              <MetricCard variant="strip" label="Total karyawan" value={String(empAna.total_employees)} helper="Seluruh status" />
+              <MetricCard variant="strip" label="Karyawan aktif" value={String(empAna.active_employees)} helper="Status active" />
+              <MetricCard variant="strip" label="Nonaktif" value={String(empAna.inactive_employees)} helper="Status inactive" />
+              <MetricCard variant="strip" label="Rekrutmen baru" value={String(empAna.new_hires)} helper="Masuk pada rentang ini" />
               <MetricCard
+                variant="strip"
                 label="Turnover"
                 value={`${empAna.turnover_rate_pct}%`}
                 helper={`${empAna.turnover_count} keluar pada rentang ini`}
                 delta={turnoverDelta.label}
                 deltaTone={turnoverDelta.tone}
               />
-            </section>
+            </KpiStrip>
 
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
               <ChartCard
@@ -1062,11 +1067,9 @@ export function AdminAnalyticsPage() {
           </div>
         ) : tab === 'leave_overtime' ? (
           <div className="space-y-5">
-            <section
-              aria-label="Metrik detail kehadiran, cuti, dan lembur"
-              className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
-            >
+            <KpiStrip columns={4} ariaLabel="Metrik detail kehadiran, cuti, dan lembur">
               <MetricCard
+                variant="strip"
                 label="Pulang awal"
                 value={String(attAna?.early_leave ?? 0)}
                 helper="Check-out sebelum jam pulang"
@@ -1074,24 +1077,31 @@ export function AdminAnalyticsPage() {
                 deltaTone={earlyLeaveDelta.tone}
               />
               <MetricCard
+                variant="strip"
                 label="Absensi Belum Lengkap"
                 value={String(kpis.incomplete_days)}
                 helper="Check-in tanpa pulang"
               />
               <MetricCard
+                variant="strip"
                 label="Jam lembur disetujui"
                 value={`${(otAna?.approved_hours ?? 0).toLocaleString('id-ID', { maximumFractionDigits: 1 })} jam`}
                 helper={`${otAna?.approved ?? 0} pengajuan disetujui`}
               />
               {lvAna ? (
                 <MetricCard
+                  variant="strip"
                   label="Pengajuan cuti/izin"
                   value={String(lvAna.total_requests)}
                   helper={`Disetujui: ${lvAna.approved} · Pending: ${lvAna.pending} · Ditolak: ${lvAna.rejected}`}
                 />
               ) : null}
+            </KpiStrip>
+
+            <KpiStrip columns={3} ariaLabel="Metrik biaya dan rasio lembur">
               {otAna ? (
                 <MetricCard
+                  variant="strip"
                   label="Pengajuan lembur"
                   value={String(otAna.total_requests)}
                   helper={`Disetujui: ${otAna.approved} · Pending: ${otAna.pending} · Ditolak: ${otAna.rejected}`}
@@ -1099,6 +1109,7 @@ export function AdminAnalyticsPage() {
               ) : null}
               {otAna ? (
                 <MetricCard
+                  variant="strip"
                   label={`Biaya lembur (${activeCurrency})`}
                   value={formatCurrency(otAna.approved_cost, activeCurrency)}
                   helper="Terverifikasi pada rentang ini"
@@ -1107,6 +1118,7 @@ export function AdminAnalyticsPage() {
                 />
               ) : null}
               <MetricCard
+                variant="strip"
                 label="Rasio Biaya Lembur / Payroll"
                 value={overtimePayrollRatio.formatted}
                 helper={
@@ -1115,7 +1127,7 @@ export function AdminAnalyticsPage() {
                     : 'Belum ada payroll kotor final pada periode ini'
                 }
               />
-            </section>
+            </KpiStrip>
 
             {lvAna ? (
               <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
@@ -1146,9 +1158,9 @@ export function AdminAnalyticsPage() {
                 </div>
 
                 <div className="rounded-[10px] border border-border bg-card p-4 space-y-3">
-                  <h3 className="text-sm font-semibold text-foreground">Ringkasan Saldo Cuti (Ledger Aktif)</h3>
+                  <h3 className="text-sm font-semibold text-foreground">Ringkasan Saldo Cuti Aktif</h3>
                   {lvAna.balance_summary.length === 0 ? (
-                    <p className="text-xs text-muted-foreground">Belum ada saldo ledger cuti aktif.</p>
+                    <p className="text-xs text-muted-foreground">Belum ada saldo cuti aktif.</p>
                   ) : (
                     <table className="w-full text-left text-xs">
                       <thead>
@@ -1177,8 +1189,9 @@ export function AdminAnalyticsPage() {
           </div>
         ) : tab === 'payroll' && payAna ? (
           <div className="space-y-5">
-            <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <KpiStrip columns={4} ariaLabel="Ringkasan payroll final">
               <MetricCard
+                variant="strip"
                 label={`Gross payroll final (${payAna.currency})`}
                 value={formatCurrency(payAna.total_gross, payAna.currency)}
                 helper={`${payAna.finalized_periods_count} periode final (draft tidak dihitung)`}
@@ -1186,16 +1199,19 @@ export function AdminAnalyticsPage() {
                 deltaTone={grossPayrollDelta.tone}
               />
               <MetricCard
+                variant="strip"
                 label={`Total tunjangan (${payAna.currency})`}
                 value={formatCurrency(payAna.total_allowances, payAna.currency)}
                 helper="Tetap, makan, lembur & bonus"
               />
               <MetricCard
+                variant="strip"
                 label={`Total potongan (${payAna.currency})`}
                 value={formatCurrency(payAna.total_deductions, payAna.currency)}
                 helper="Statutory, komponen kustom & manual"
               />
               <MetricCard
+                variant="strip"
                 label={`Net payroll final (${payAna.currency})`}
                 value={formatCurrency(payAna.total_net, payAna.currency)}
                 helper={
@@ -1207,7 +1223,7 @@ export function AdminAnalyticsPage() {
                     : 'Belum ada periode final'
                 }
               />
-            </section>
+            </KpiStrip>
 
             <div className="rounded-[10px] border border-border bg-card overflow-hidden">
               <div className="border-b border-border px-4 py-3">

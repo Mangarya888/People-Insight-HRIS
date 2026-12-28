@@ -4,7 +4,6 @@ import {
   Check,
   Copy,
   Eye,
-  Info,
   KeyRound,
   RefreshCw,
   RotateCcw,
@@ -15,7 +14,7 @@ import {
 } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { EmptyState } from '@/components/common/EmptyState';
-import { MetricCard } from '@/components/common/MetricCard';
+import { KpiStrip, MetricCard } from '@/components/common/MetricCard';
 import { PageHeader } from '@/components/common/PageHeader';
 import { StatusChip } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
@@ -416,11 +415,9 @@ export function AdminIntegrationsPage() {
         ) : null}
 
         {/* System Health & Reliability KPI Row */}
-        <section
-          aria-label="Ringkasan kesehatan dan reliabilitas sistem"
-          className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
-        >
+        <KpiStrip columns={4} ariaLabel="Ringkasan kesehatan dan reliabilitas sistem">
           <MetricCard
+            variant="strip"
             label="Status reliabilitas"
             value={
               latestAudit
@@ -442,6 +439,7 @@ export function AdminIntegrationsPage() {
             loading={loading}
           />
           <MetricCard
+            variant="strip"
             label="Cakupan RLS"
             value={latestAudit ? `${Number(latestAudit.rls_coverage_pct).toFixed(2)}%` : '—'}
             helper={
@@ -452,6 +450,7 @@ export function AdminIntegrationsPage() {
             loading={loading}
           />
           <MetricCard
+            variant="strip"
             label="SECURITY DEFINER aman"
             value={latestAudit ? `${Number(latestAudit.secdef_safe_pct).toFixed(2)}%` : '—'}
             helper={
@@ -462,12 +461,13 @@ export function AdminIntegrationsPage() {
             loading={loading}
           />
           <MetricCard
+            variant="strip"
             label="Outbox / Dead-Letter"
             value={`${pendingCount} / ${dlqCount}`}
             helper={`Pending/Retry: ${pendingCount} · Dead-Letter: ${dlqCount}`}
             loading={loading}
           />
-        </section>
+        </KpiStrip>
 
         {latestAudit ? (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-4 py-2.5 text-xs text-muted-foreground">
@@ -543,15 +543,14 @@ export function AdminIntegrationsPage() {
           </div>
         ) : tab === 'outbox' ? (
           <div className="space-y-4">
-            <div className="flex items-start gap-2.5 rounded-lg border border-[var(--info-border)] bg-[var(--info-bg)]/55 px-4 py-2.5 text-xs text-[var(--info-text)]">
-              <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-              <p>
-                <strong>Transactional Outbox &amp; Dead-Letter Queue:</strong> Setiap kejadian
-                penting (seperti finalisasi payroll) dicatat aman dalam antrean sebelum dikirim;
-                jika gagal berulang kali, item masuk ke <code>dead_letter</code> agar dapat dikirim
-                ulang (replay) tanpa kehilangan data.
-              </p>
-            </div>
+            <p className="text-xs text-muted-foreground">
+              <strong className="font-medium text-foreground">
+                Transactional Outbox &amp; Dead-Letter Queue:
+              </strong>{' '}
+              Setiap kejadian penting (seperti finalisasi payroll) dicatat aman dalam antrean
+              sebelum dikirim; jika gagal berulang kali, item masuk ke <code>dead_letter</code> agar
+              dapat dikirim ulang (replay) tanpa kehilangan data.
+            </p>
             <form
               onSubmit={handleEmitEvent}
               className="flex flex-wrap items-end gap-3 rounded-[10px] border border-border bg-card p-4"
@@ -673,13 +672,11 @@ export function AdminIntegrationsPage() {
           </div>
         ) : tab === 'webhooks' ? (
           <div className="space-y-4">
-            <div className="flex items-start gap-2.5 rounded-lg border border-[var(--info-border)] bg-[var(--info-bg)]/55 px-4 py-2.5 text-xs text-[var(--info-text)]">
-              <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-              <p>
-                <strong>Webhook Endpoints:</strong> Daftarkan alamat URL sistem penerima agar
-                PeopleInsight dapat meneruskan notifikasi event otomatis secara aman melalui HTTPS.
-              </p>
-            </div>
+            <p className="text-xs text-muted-foreground">
+              <strong className="font-medium text-foreground">Webhook Endpoints:</strong> Daftarkan
+              alamat URL sistem penerima agar PeopleInsight dapat meneruskan notifikasi event
+              otomatis secara aman melalui HTTPS.
+            </p>
             <form
               onSubmit={handleSaveEndpoint}
               className="rounded-[10px] border border-border bg-card p-4 space-y-3"
@@ -804,14 +801,11 @@ export function AdminIntegrationsPage() {
           </div>
         ) : (
           <div className="space-y-4">
-            <div className="flex items-start gap-2.5 rounded-lg border border-[var(--info-border)] bg-[var(--info-bg)]/55 px-4 py-2.5 text-xs text-[var(--info-text)]">
-              <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-              <p>
-                <strong>Synthetic API Keys:</strong> Kunci akses simulasi berbatas izin (scoped) yang
-                hanya ditampilkan satu kali saat dibuat dan disimpan sebagai hash SHA-256 tanpa
-                teks asli di database.
-              </p>
-            </div>
+            <p className="text-xs text-muted-foreground">
+              <strong className="font-medium text-foreground">Synthetic API Keys:</strong> Kunci
+              akses simulasi berbatas izin (scoped) yang hanya ditampilkan satu kali saat dibuat dan
+              disimpan sebagai hash SHA-256 tanpa teks asli di database.
+            </p>
             {revealedKey ? (
               <div
                 role="status"

@@ -15,7 +15,7 @@ import { ArrowUpRight, RefreshCw } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { ChartCard } from '@/components/common/ChartCard';
 import { ExportDropdown } from '@/components/common/ExportDropdown';
-import { MetricCard } from '@/components/common/MetricCard';
+import { KpiStrip, MetricCard } from '@/components/common/MetricCard';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -544,14 +544,16 @@ export function AdminGroupDashboardPage() {
           </div>
         </div>
 
-        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <KpiStrip columns={4} ariaLabel="Indikator utama grup">
           <MetricCard
+            variant="strip"
             label="Total Perusahaan"
             value={String(dashboard?.total_companies ?? 0)}
             helper="Entitas aktif terotorisasi"
             loading={loading}
           />
           <MetricCard
+            variant="strip"
             label="Total Karyawan Aktif"
             value={String(dashboard?.total_active_employees ?? 0)}
             helper={
@@ -562,6 +564,7 @@ export function AdminGroupDashboardPage() {
             loading={loading}
           />
           <MetricCard
+            variant="strip"
             label="Kehadiran Grup"
             value={formatDecimalPercent(dashboard?.attendance_summary?.presence_rate_pct ?? 0, 1)}
             helper={`${dashboard?.attendance_summary?.present_days ?? 0} hadir / ${
@@ -572,47 +575,48 @@ export function AdminGroupDashboardPage() {
             loading={loading}
           />
           <MetricCard
+            variant="strip"
             label="Persetujuan Menunggu"
             value={String(dashboard?.pending_approvals ?? 0)}
             helper="Antrean Enterprise Approval"
             loading={loading}
           />
-        </section>
+        </KpiStrip>
 
-        <section
-          aria-label="Indikator eksekutif tambahan grup"
-          className="grid grid-cols-1 gap-4 sm:grid-cols-3"
-        >
+        <KpiStrip columns={3} ariaLabel="Indikator eksekutif tambahan grup">
           <MetricCard
+            variant="strip"
             label="Cuti Disetujui"
             value={`${dashboard?.leave_summary?.approved_working_days ?? 0} hr`}
             helper={`${dashboard?.leave_summary?.approved_requests ?? 0} pengajuan disetujui`}
             loading={loading}
           />
           <MetricCard
+            variant="strip"
             label="Rasio Lembur Grup"
             value={groupOvertimeRatio}
             helper="Rata-rata jam lembur disetujui per karyawan aktif"
             loading={loading}
           />
           <MetricCard
+            variant="strip"
             label="Tingkat Turnover Grup"
             value={groupTurnoverMetric.value}
             helper={groupTurnoverMetric.helper}
             loading={loading}
           />
-        </section>
+        </KpiStrip>
 
-        {/* ELEV-07: Executive Insight Callout (SCR Pattern) */}
+        {/* ELEV-07: Executive Insight Callout (Editorial Left-Border Pattern) */}
         {dashboard ? (
           <section
             aria-label="Sorotan eksekutif grup"
-            className="rounded-[10px] border border-[var(--info-border)] bg-[var(--info-bg)]/50 px-4 py-3.5"
+            className="border-l-2 border-primary pl-3.5 py-0.5"
           >
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-primary">
+            <h2 className="text-[11px] font-semibold uppercase tracking-[0.06em] text-primary">
               Sorotan Eksekutif Grup
             </h2>
-            <p className="mt-1 text-sm text-foreground">
+            <p className="mt-0.5 text-sm text-foreground">
               Konsolidasi{' '}
               <strong className="tabular-nums">{dashboard.total_companies}</strong> entitas aktif
               mencatat kehadiran{' '}

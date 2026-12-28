@@ -363,11 +363,11 @@ export function AdminAttendancePage() {
                           </td>
                           <td className="px-4 py-3">
                             {incomplete ? (
-                              <StatusChip label="Belum lengkap" tone="warning" />
+                              <StatusChip label="Belum lengkap" tone="warning" variant="badge" />
                             ) : rec.late_minutes > 0 ? (
-                              <StatusChip label="Terlambat" tone="warning" />
+                              <StatusChip label="Terlambat" tone="warning" variant="badge" />
                             ) : (
-                              <StatusChip label="Hadir" tone="success" />
+                              <StatusChip label="Hadir" tone="success" variant="subtle" />
                             )}
                           </td>
                           <td className="px-4 py-3 text-right tabular-nums">
