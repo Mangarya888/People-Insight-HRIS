@@ -922,9 +922,22 @@ export function AdminAnalyticsPage() {
                     <LineChart data={empAna.monthly_growth} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
                       <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
                       <XAxis dataKey="month" tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }} />
-                      <YAxis allowDecimals={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }} />
+                      <YAxis
+                        allowDecimals={false}
+                        domain={[0, 'dataMax + 2']}
+                        tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }}
+                      />
                       <Tooltip contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px', fontSize: '12px' }} />
-                      <Line type="monotone" dataKey="headcount" name="Karyawan Aktif" stroke="var(--chart-2)" strokeWidth={2.5} />
+                      <Line
+                        type="monotone"
+                        dataKey="headcount"
+                        name="Karyawan Aktif"
+                        stroke="var(--chart-2)"
+                        strokeWidth={2.5}
+                        isAnimationActive={false}
+                        dot={{ r: 4, fill: 'var(--chart-2)', strokeWidth: 2 }}
+                        activeDot={{ r: 6 }}
+                      />
                     </LineChart>
                   </ResponsiveContainer>
                 </div>

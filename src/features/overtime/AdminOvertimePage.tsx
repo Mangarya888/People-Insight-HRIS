@@ -43,6 +43,20 @@ export function AdminOvertimePage() {
 
   const queryMode: 'pending' | 'history' = approvalTab === 'history' ? 'history' : 'pending';
 
+  const activeTabCount = React.useMemo(() => {
+    if (approvalTab === 'pending_hr') {
+      return requests.filter((r) => r.status === 'pending' && r.approval_stage === 'hr').length;
+    }
+    if (approvalTab === 'pending_manager') {
+      return requests.filter(
+        (r) =>
+          r.status === 'pending' &&
+          (r.approval_stage === 'manager' || r.approval_stage === 'returned'),
+      ).length;
+    }
+    return requests.filter((r) => r.status !== 'pending').length;
+  }, [requests, approvalTab]);
+
   const loadAll = React.useCallback(
     async (silent = false) => {
       if (!silent) {
@@ -166,10 +180,10 @@ export function AdminOvertimePage() {
               canApprove={canApproveOvertime}
               onRefresh={() => loadAll(true)}
             />
-            {!loading ? (
+            {!loading && (activeTabCount > 0 || pageMeta.hasMore) ? (
               <AdminPaginationFooter
-                loadedCount={requests.length}
-                totalCount={pageMeta.totalCount}
+                loadedCount={activeTabCount}
+                totalCount={pageMeta.hasMore ? pageMeta.totalCount : activeTabCount}
                 hasMore={pageMeta.hasMore}
                 loadingMore={loadingMore}
                 onLoadMore={() => void handleLoadMore()}

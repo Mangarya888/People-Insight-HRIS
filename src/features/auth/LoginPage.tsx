@@ -289,6 +289,7 @@ export function LoginPage() {
     currentMinutes,
     peekZone ? peekZone.entityLabel : null,
     nowMs,
+    peekZone ? peekZone.offsetHours : undefined,
   );
   const echoCode: ZoneCode = peekZone ? peekZone.code : (localZoneCode ?? 'WITA');
   const echoZone = OFFICE_ZONES.find((z) => z.code === echoCode) ?? OFFICE_ZONES[1];

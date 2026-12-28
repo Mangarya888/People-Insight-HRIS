@@ -1,4 +1,4 @@
-import { ExternalLink, ShieldCheck } from 'lucide-react';
+import { ShieldCheck } from 'lucide-react';
 import { StatusChip } from '@/components/common/StatusChip';
 import {
   formatCalcModeLabel,
@@ -24,8 +24,9 @@ export function PayslipMobilePreview({
   currency,
   breakdown = null,
   lineItems = [],
-  blobUrl = null,
+  blobUrl: _blobUrl = null,
 }: PayslipMobilePreviewProps) {
+  void _blobUrl;
   const iso = (currency || 'IDR').toUpperCase();
   const periodCode = slip.period_start.slice(0, 7);
   const customEarnings = lineItems.filter((item) => item.category === 'earning');
@@ -41,8 +42,9 @@ export function PayslipMobilePreview({
   return (
     <div
       data-testid="mobile-payslip-preview"
-      className="block md:hidden h-full w-full overflow-y-auto bg-background p-4 space-y-4"
+      className="h-full w-full overflow-y-auto bg-background p-4 md:p-6"
     >
+      <div className="mx-auto max-w-2xl space-y-4">
       {/* Header Snapshot */}
       <section className="overflow-hidden rounded-xl border border-border bg-card">
         <div className="h-1.5 w-full bg-sidebar" aria-hidden="true" />
@@ -94,6 +96,7 @@ export function PayslipMobilePreview({
         </p>
       </section>
 
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:items-start">
       {/* Earnings (Pendapatan) */}
       <section className="rounded-xl border border-border bg-card p-4 space-y-3">
         <h4 className="text-xs font-semibold uppercase tracking-wider text-primary">
@@ -275,19 +278,7 @@ export function PayslipMobilePreview({
           </div>
         </dl>
       </section>
-
-      {/* Secondary Mobile Action: Open Blob PDF in New Tab */}
-      {blobUrl ? (
-        <a
-          href={blobUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg border border-border-strong bg-card px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >
-          <ExternalLink className="h-4 w-4 text-primary shrink-0" aria-hidden="true" />
-          <span>Buka PDF di Tab Baru</span>
-        </a>
-      ) : null}
+      </div>
 
       <p className="flex items-start gap-1.5 pb-2 text-[11px] leading-relaxed text-muted-foreground">
         <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
@@ -297,6 +288,7 @@ export function PayslipMobilePreview({
           A4 lengkap.
         </span>
       </p>
+      </div>
     </div>
   );
 }

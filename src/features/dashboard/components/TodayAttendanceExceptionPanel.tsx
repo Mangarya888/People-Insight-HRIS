@@ -86,6 +86,7 @@ function classifyTodayAttendance(input: {
   const late: ClassifiedAttendanceEntry[] = [];
 
   for (const [empId, att] of attByEmpId.entries()) {
+    if (!empById.has(empId)) continue;
     const emp = empById.get(empId);
     const entry: ClassifiedAttendanceEntry = {
       employeeId: empId,
@@ -107,6 +108,7 @@ function classifyTodayAttendance(input: {
 
   const onLeave: ClassifiedLeaveEntry[] = [];
   for (const [empId, lv] of leaveByEmpId.entries()) {
+    if (!empById.has(empId)) continue;
     const emp = empById.get(empId);
     onLeave.push({
       employeeId: empId,

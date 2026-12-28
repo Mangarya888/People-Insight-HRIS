@@ -158,10 +158,19 @@ export function getGreetingAndRhythm(
   minutes: number,
   peekEntityLabel: string | null,
   nowMs: number = Date.now(),
+  offsetHours?: number,
 ): { greeting: string; rhythm: string } {
   const phase = resolveSkyPhase(minutes);
-  const now = new Date(nowMs);
-  const dateLabel = `${DAYS_ID[now.getDay()]}, ${now.getDate()} ${MONTHS_ID[now.getMonth()]}`;
+  const dateLabel =
+    typeof offsetHours === 'number'
+      ? (() => {
+          const shifted = new Date(nowMs + offsetHours * 3_600_000);
+          return `${DAYS_ID[shifted.getUTCDay()]}, ${shifted.getUTCDate()} ${MONTHS_ID[shifted.getUTCMonth()]}`;
+        })()
+      : (() => {
+          const now = new Date(nowMs);
+          return `${DAYS_ID[now.getDay()]}, ${now.getDate()} ${MONTHS_ID[now.getMonth()]}`;
+        })();
   const place = peekEntityLabel ?? 'Waktu lokal Anda';
 
   if (phase === 'morning') return { greeting: 'Selamat pagi', rhythm: `${dateLabel} · ${place}` };

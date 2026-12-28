@@ -641,12 +641,16 @@ function AppShellInner({ role, pageTitle, children, isPersistent = false }: AppS
             collapsed ? (
               <span
                 data-collapsed-badge-dot="true"
+                title="Menunggu tindakan HR"
                 className="absolute right-2 top-1.5 h-1.5 w-1.5 rounded-full bg-[var(--brand-celadon)]"
               >
-                <span className="sr-only">{badgeText} menunggu</span>
+                <span className="sr-only">{badgeText} menunggu tindakan HR</span>
               </span>
             ) : (
-              <span className="inline-flex shrink-0 min-w-[20px] items-center justify-center rounded-full bg-sidebar-primary px-1.5 py-0.5 text-[10px] font-semibold leading-none text-white tabular-nums">
+              <span
+                title="Menunggu tindakan HR"
+                className="inline-flex shrink-0 min-w-[20px] items-center justify-center rounded-full bg-sidebar-primary px-1.5 py-0.5 text-[10px] font-semibold leading-none text-white tabular-nums"
+              >
                 {badgeText}
               </span>
             )

@@ -238,6 +238,7 @@ export function AdminDashboardPage() {
             label="Pengajuan menunggu"
             value={String(totalPendingCount)}
             helper={pendingHelperText}
+            target="(Atasan & HR)"
             delta={overdueSlaCount > 0 ? `${overdueSlaCount} melewati SLA` : undefined}
             deltaTone={overdueSlaCount > 0 ? 'negative' : 'neutral'}
             to={pendingDrilldownTo}

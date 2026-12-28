@@ -557,10 +557,10 @@ export function AdminAttendanceCorrectionsPage() {
             </tbody>
           </table>
         </div>
-        {!loading ? (
+        {!loading && (visible.length > 0 || pageMeta.hasMore) ? (
           <AdminPaginationFooter
-            loadedCount={items.length}
-            totalCount={pageMeta.totalCount}
+            loadedCount={visible.length}
+            totalCount={pageMeta.hasMore ? pageMeta.totalCount : visible.length}
             hasMore={pageMeta.hasMore}
             loadingMore={loadingMore}
             onLoadMore={() => void handleLoadMore()}

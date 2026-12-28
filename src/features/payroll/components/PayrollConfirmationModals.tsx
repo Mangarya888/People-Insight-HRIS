@@ -1,4 +1,4 @@
-import { Download } from 'lucide-react';
+import { Download, ExternalLink } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/ui/modal';
 import { toPayslipView } from '@/features/payroll/components/payrollHelpers';
@@ -133,44 +133,49 @@ export function PayrollConfirmationModals({
         size="3xl"
         closeButtonLabel="Tutup pratinjau PDF"
         panelClassName="flex h-[85vh] flex-col overflow-hidden p-0 sm:p-0"
-        headerClassName="items-center px-4 py-3"
+        headerClassName="flex-wrap items-center gap-2 px-4 py-3"
         bodyClassName="mt-0 min-h-0 flex-1 overflow-hidden"
         headerActions={
           selectedRecord && selectedPeriod ? (
-            <Button
-              size="sm"
-              onClick={() => {
-                const slip = toPayslipView(selectedRecord, selectedPeriod);
-                if (selectedLineItems.length > 0) {
-                  downloadPayslipPdf(slip, activeCurrency, selectedBreakdown, selectedLineItems);
-                } else if (selectedBreakdown) {
-                  downloadPayslipPdf(slip, activeCurrency, selectedBreakdown);
-                } else {
-                  downloadPayslipPdf(slip, activeCurrency);
-                }
-              }}
-            >
-              <Download className="h-3.5 w-3.5" aria-hidden="true" />
-              Unduh PDF
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              {previewUrl ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => window.open(previewUrl, '_blank', 'noopener')}
+                >
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                  Buka PDF di Tab Baru
+                </Button>
+              ) : null}
+              <Button
+                size="sm"
+                onClick={() => {
+                  const slip = toPayslipView(selectedRecord, selectedPeriod);
+                  if (selectedLineItems.length > 0) {
+                    downloadPayslipPdf(slip, activeCurrency, selectedBreakdown, selectedLineItems);
+                  } else if (selectedBreakdown) {
+                    downloadPayslipPdf(slip, activeCurrency, selectedBreakdown);
+                  } else {
+                    downloadPayslipPdf(slip, activeCurrency);
+                  }
+                }}
+              >
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                Unduh PDF
+              </Button>
+            </div>
           ) : undefined
         }
       >
         {previewUrl && selectedRecord && selectedPeriod ? (
-          <>
-            <iframe
-              title="Pratinjau Slip Gaji PDF"
-              src={previewUrl}
-              className="hidden md:block h-full w-full bg-card"
-            />
-            <PayslipMobilePreview
-              slip={toPayslipView(selectedRecord, selectedPeriod)}
-              currency={activeCurrency}
-              breakdown={selectedBreakdown}
-              lineItems={selectedLineItems}
-              blobUrl={previewUrl}
-            />
-          </>
+          <PayslipMobilePreview
+            slip={toPayslipView(selectedRecord, selectedPeriod)}
+            currency={activeCurrency}
+            breakdown={selectedBreakdown}
+            lineItems={selectedLineItems}
+            blobUrl={previewUrl}
+          />
         ) : null}
       </Modal>
     </>

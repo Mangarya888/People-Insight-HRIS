@@ -345,6 +345,7 @@ export function AdminPayrollPage() {
           hasSelectedPeriod={Boolean(selectedPeriod)}
           hasBreakdowns={breakdowns.length > 0}
           isFinalized={selectedPeriod?.status === 'finalized'}
+          currency={activeCurrency}
         />
 
         <PageTabs

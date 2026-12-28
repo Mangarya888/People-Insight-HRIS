@@ -168,18 +168,19 @@ function makeEmployeeAuth(): AuthState {
   } as AuthState;
 }
 
-describe('Mobile Payslip Preview (desktop iframe + mobile responsive HTML)', () => {
+describe('Responsive HTML Payslip Preview (desktop & mobile without iframe)', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
   });
 
-  it('EmployeePayrollPage renders desktop-only iframe and mobile itemized HTML preview with blob link', async () => {
+  it('EmployeePayrollPage renders HTML payslip preview across all viewports with Open-in-New-Tab & Download buttons', async () => {
     const previewUrl = 'blob:https://peopleinsight.test/emp-slip.pdf';
     vi.spyOn(payrollService, 'getMyPayslips').mockResolvedValue([SAMPLE_SLIP]);
     vi.spyOn(payrollService, 'getMyStatutoryBreakdown').mockResolvedValue(SAMPLE_BREAKDOWN);
     vi.spyOn(payrollService, 'getPayrollRecordLineItems').mockResolvedValue(SAMPLE_LINE_ITEMS);
     vi.spyOn(payslipPdf, 'createPayslipPdfPreviewUrl').mockReturnValue(previewUrl);
     const dlSpy = vi.spyOn(payslipPdf, 'downloadPayslipPdf').mockImplementation(() => {});
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
 
     render(
       <AuthContext.Provider value={makeEmployeeAuth()}>
@@ -200,32 +201,28 @@ describe('Mobile Payslip Preview (desktop iframe + mobile responsive HTML)', () 
     fireEvent.click(screen.getByRole('button', { name: /Pratinjau PDF/i }));
     const dialog = screen.getByRole('dialog');
 
-    const iframe = within(dialog).getByTitle('Pratinjau Slip Gaji PDF');
-    expect(iframe.className).toContain('hidden');
-    expect(iframe.className).toContain('md:block');
+    expect(within(dialog).queryByTitle('Pratinjau Slip Gaji PDF')).not.toBeInTheDocument();
+    expect(dialog.querySelector('iframe')).toBeNull();
 
-    const mobile = within(dialog).getByTestId('mobile-payslip-preview');
-    expect(mobile.className).toContain('block');
-    expect(mobile.className).toContain('md:hidden');
-    expect(within(mobile).getByText(/Periode 2026-07 · IDR/i)).toBeInTheDocument();
-    expect(within(mobile).getByText('Ayu Lestari')).toBeInTheDocument();
-    expect(within(mobile).getByText(/SIM-004 · Operations/i)).toBeInTheDocument();
-    expect(within(mobile).getByText('Tunjangan Jabatan')).toBeInTheDocument();
-    expect(within(mobile).getByText('Potongan Kasbon')).toBeInTheDocument();
-    expect(within(mobile).getByText(/PPh 21 TER/i)).toBeInTheDocument();
-    expect(within(mobile).getByText(/BPJS Kesehatan/i)).toBeInTheDocument();
-    expect(within(mobile).getByText(/Gaji Bersih Diterima \(IDR\)/i)).toBeInTheDocument();
+    const preview = within(dialog).getByTestId('mobile-payslip-preview');
+    expect(preview.className).not.toContain('md:hidden');
+    expect(within(preview).getByText(/Periode 2026-07 · IDR/i)).toBeInTheDocument();
+    expect(within(preview).getByText('Ayu Lestari')).toBeInTheDocument();
+    expect(within(preview).getByText(/SIM-004 · Operations/i)).toBeInTheDocument();
+    expect(within(preview).getByText('Tunjangan Jabatan')).toBeInTheDocument();
+    expect(within(preview).getByText('Potongan Kasbon')).toBeInTheDocument();
+    expect(within(preview).getByText(/PPh 21 TER/i)).toBeInTheDocument();
+    expect(within(preview).getByText(/BPJS Kesehatan/i)).toBeInTheDocument();
+    expect(within(preview).getByText(/Gaji Bersih Diterima \(IDR\)/i)).toBeInTheDocument();
 
-    const openLink = within(mobile).getByRole('link', { name: /Buka PDF di Tab Baru/i });
-    expect(openLink).toHaveAttribute('href', previewUrl);
-    expect(openLink).toHaveAttribute('target', '_blank');
-    expect(openLink).toHaveAttribute('rel', 'noopener noreferrer');
+    fireEvent.click(within(dialog).getByRole('button', { name: /Buka PDF di Tab Baru/i }));
+    expect(openSpy).toHaveBeenCalledWith(previewUrl, '_blank', 'noopener');
 
     fireEvent.click(within(dialog).getByRole('button', { name: /Unduh PDF/i }));
     expect(dlSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('PayrollConfirmationModals renders desktop-only iframe and mobile HTML preview for admin', () => {
+  it('PayrollConfirmationModals renders HTML preview across all viewports for admin without iframe', () => {
     const period: PayrollPeriod = {
       id: 'per-1',
       period_start: '2026-07-01',
@@ -282,18 +279,16 @@ describe('Mobile Payslip Preview (desktop iframe + mobile responsive HTML)', () 
       />,
     );
 
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
     const dialog = screen.getByRole('dialog', { name: /Pratinjau slip gaji PDF/i });
-    const iframe = within(dialog).getByTitle('Pratinjau Slip Gaji PDF');
-    expect(iframe.className).toContain('hidden');
-    expect(iframe.className).toContain('md:block');
+    expect(within(dialog).queryByTitle('Pratinjau Slip Gaji PDF')).not.toBeInTheDocument();
+    expect(dialog.querySelector('iframe')).toBeNull();
 
-    const mobile = within(dialog).getByTestId('mobile-payslip-preview');
-    expect(mobile.className).toContain('block');
-    expect(mobile.className).toContain('md:hidden');
-    expect(within(mobile).getByText('Potongan Kasbon')).toBeInTheDocument();
-    expect(within(mobile).getByRole('link', { name: /Buka PDF di Tab Baru/i })).toHaveAttribute(
-      'href',
-      blobUrl,
-    );
+    const preview = within(dialog).getByTestId('mobile-payslip-preview');
+    expect(preview.className).not.toContain('md:hidden');
+    expect(within(preview).getByText('Potongan Kasbon')).toBeInTheDocument();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: /Buka PDF di Tab Baru/i }));
+    expect(openSpy).toHaveBeenCalledWith(blobUrl, '_blank', 'noopener');
   });
 });

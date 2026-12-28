@@ -39,7 +39,9 @@ export function CorrectionAnalytics({ summary, patterns }: CorrectionAnalyticsPr
 
         {patterns.length === 0 ? (
           <p className="mt-3 text-xs text-[var(--muted-foreground)]">
-            Belum ada pengajuan koreksi absensi pada rentang tanggal ini.
+            {summary.total_corrections > 0
+              ? `Terdapat ${summary.total_corrections} pengajuan koreksi pada periode ini, namun belum ada karyawan dengan pola koreksi berulang (≥2 kali).`
+              : 'Belum ada pengajuan koreksi absensi pada rentang tanggal ini.'}
           </p>
         ) : (
           <div className="mt-3 overflow-x-auto">

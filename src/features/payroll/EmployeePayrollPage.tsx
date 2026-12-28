@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { Link } from 'react-router-dom';
-import { Calculator, Download, Eye, Layers, ShieldCheck, UserX, Wallet } from 'lucide-react';
+import { Calculator, Download, ExternalLink, Eye, Layers, ShieldCheck, UserX, Wallet } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { PageHeader } from '@/components/common/PageHeader';
 import { StatusChip } from '@/components/common/StatusChip';
@@ -468,30 +468,35 @@ export function EmployeePayrollPage() {
           size="3xl"
           closeButtonLabel="Tutup pratinjau PDF"
           headerActions={
-            <Button size="sm" onClick={handleDownload}>
-              <Download className="h-3.5 w-3.5" aria-hidden="true" />
-              Unduh PDF
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              {previewUrl ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => window.open(previewUrl, '_blank', 'noopener')}
+                >
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                  Buka PDF di Tab Baru
+                </Button>
+              ) : null}
+              <Button size="sm" onClick={handleDownload}>
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                Unduh PDF
+              </Button>
+            </div>
           }
           panelClassName="flex h-[85vh] flex-col overflow-hidden p-0 sm:p-0"
-          headerClassName="px-4 py-3"
+          headerClassName="flex-wrap items-center gap-2 px-4 py-3"
           bodyClassName="mt-0 min-h-0 flex-1 overflow-hidden"
         >
           {previewUrl && selected ? (
-            <>
-              <iframe
-                title="Pratinjau Slip Gaji PDF"
-                src={previewUrl}
-                className="hidden md:block h-full w-full bg-card"
-              />
-              <PayslipMobilePreview
-                slip={selected}
-                currency={activeCurrency}
-                breakdown={breakdown}
-                lineItems={lineItems}
-                blobUrl={previewUrl}
-              />
-            </>
+            <PayslipMobilePreview
+              slip={selected}
+              currency={activeCurrency}
+              breakdown={breakdown}
+              lineItems={lineItems}
+              blobUrl={previewUrl}
+            />
           ) : null}
         </Modal>
       </div>

@@ -5,6 +5,7 @@ interface PayrollWorkflowStepperProps {
   hasSelectedPeriod: boolean;
   hasBreakdowns: boolean;
   isFinalized: boolean;
+  currency?: string;
 }
 
 export function PayrollWorkflowStepper({
@@ -12,13 +13,15 @@ export function PayrollWorkflowStepper({
   hasSelectedPeriod,
   hasBreakdowns,
   isFinalized,
+  currency = 'IDR',
 }: PayrollWorkflowStepperProps) {
+  const isSgd = currency.toUpperCase() === 'SGD';
   const steps = [
     {
       step: 1,
       title: 'Komponen & Pajak',
       done: hasComponents,
-      desc: 'Isi gaji pokok & profil PTKP',
+      desc: isSgd ? 'Isi gaji pokok & profil CPF' : 'Isi gaji pokok & profil PTKP',
     },
     {
       step: 2,
@@ -28,7 +31,7 @@ export function PayrollWorkflowStepper({
     },
     {
       step: 3,
-      title: 'Hitung PPh 21 TER & BPJS',
+      title: isSgd ? 'Hitung CPF & Statutory SG' : 'Hitung PPh 21 TER & BPJS',
       done: hasBreakdowns,
       desc: 'Kalkulasi prorata & potongan resmi',
     },
