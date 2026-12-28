@@ -83,6 +83,43 @@ async function extractFunctionErrorMessage(error: unknown, fallback: string): Pr
   return mapFriendlyError(error, fallback);
 }
 
+const SESSION_REFRESH_BUFFER_SECONDS = 60;
+
+function isUnauthorizedFunctionError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const statusDirect = 'status' in error ? (error as { status?: unknown }).status : undefined;
+  if (statusDirect === 401) return true;
+  if ('context' in error) {
+    const ctx = (error as { context?: unknown }).context;
+    if (ctx && typeof ctx === 'object' && 'status' in ctx) {
+      if ((ctx as { status?: unknown }).status === 401) return true;
+    }
+  }
+  const message = 'message' in error && typeof (error as { message?: unknown }).message === 'string'
+    ? (error as { message: string }).message
+    : '';
+  return /\b401\b|unauthorized|invalid jwt|kedaluwarsa/i.test(message);
+}
+
+async function ensureFreshSessionForEdgeFunction(
+  client: ReturnType<typeof requireSupabaseClient>,
+): Promise<void> {
+  if (typeof client.auth?.getSession !== 'function') return;
+  try {
+    const { data } = await client.auth.getSession();
+    const expiresAt = data?.session?.expires_at;
+    if (typeof expiresAt !== 'number') return;
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (expiresAt - nowSec <= SESSION_REFRESH_BUFFER_SECONDS) {
+      if (typeof client.auth?.refreshSession === 'function') {
+        await client.auth.refreshSession();
+      }
+    }
+  } catch {
+    // Non-fatal: proceed to invoke and let 401 retry handle refresh if needed
+  }
+}
+
 async function invokeAccountLifecycle<T>(
   body: Record<string, unknown>,
   fallbackError: string,
@@ -92,7 +129,24 @@ async function invokeAccountLifecycle<T>(
     throw new Error('Layanan Edge Function akun belum tersedia.');
   }
 
-  const { data, error } = await client.functions.invoke('admin-account-lifecycle', { body });
+  await ensureFreshSessionForEdgeFunction(client);
+
+  let { data, error } = await client.functions.invoke('admin-account-lifecycle', { body });
+
+  if (
+    error &&
+    isUnauthorizedFunctionError(error) &&
+    typeof client.auth?.refreshSession === 'function'
+  ) {
+    try {
+      await client.auth.refreshSession();
+    } catch {
+      // Proceed to retry once even if refresh throws
+    }
+    const retryRes = await client.functions.invoke('admin-account-lifecycle', { body });
+    data = retryRes.data;
+    error = retryRes.error;
+  }
 
   if (error) {
     const msg = await extractFunctionErrorMessage(error, fallbackError);

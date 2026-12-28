@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { RefreshCw } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { PageHeader } from '@/components/common/PageHeader';
@@ -51,6 +52,19 @@ import type {
   PermissionDelegationRow,
 } from '@/types/domain';
 
+const VALID_QUEUE_DOMAINS: ReadonlySet<QueueDomain> = new Set([
+  'engine',
+  'leave',
+  'overtime',
+  'correction',
+  'history',
+]);
+
+function parseQueueDomainParam(raw: string | null): QueueDomain | null {
+  if (!raw) return null;
+  return VALID_QUEUE_DOMAINS.has(raw as QueueDomain) ? (raw as QueueDomain) : null;
+}
+
 export function DelegatedApprovalsPage() {
   const {
     context,
@@ -60,11 +74,18 @@ export function DelegatedApprovalsPage() {
     activeCompanyId,
     companySwitchNonce,
   } = useAuth();
+  const [searchParams] = useSearchParams();
+  const explicitTab = parseQueueDomainParam(searchParams.get('tab'));
   const activeCompany = (companies ?? []).find((c) => c.id === activeCompanyId) ?? null;
   const activeTimezone = activeCompany?.timezone ?? 'Asia/Makassar';
   const tzLabel = getTimezoneShortLabel(activeTimezone);
 
-  const [tab, setTab] = React.useState<QueueDomain>('leave');
+  const [tab, setTab] = React.useState<QueueDomain>(explicitTab ?? 'engine');
+  const userSelectedTabRef = React.useRef(false);
+  const handleSelectTab = React.useCallback((next: QueueDomain) => {
+    userSelectedTabRef.current = true;
+    setTab(next);
+  }, []);
   const [loading, setLoading] = React.useState(true);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
   const [successMsg, setSuccessMsg] = React.useState<string | null>(null);
@@ -136,12 +157,21 @@ export function DelegatedApprovalsPage() {
       setOvertimeQueue(overtimes);
       setCorrectionQueue(corrections);
       setIncomingDelegations(dels);
+
+      if (
+        !explicitTab &&
+        !userSelectedTabRef.current &&
+        inbox.length === 0 &&
+        leaves.some((x) => x.status === 'pending' && x.approval_stage === 'manager')
+      ) {
+        setTab('leave');
+      }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Gagal memuat antrean persetujuan tim.');
     } finally {
       setLoading(false);
     }
-  }, [activeCompanyId, context?.user_id]);
+  }, [activeCompanyId, context?.user_id, explicitTab]);
 
   React.useEffect(() => {
     void loadAll();
@@ -305,7 +335,7 @@ export function DelegatedApprovalsPage() {
             { id: 'history', label: 'Riwayat Keputusan', count: approvalHistory.length },
           ]}
           value={tab}
-          onChange={setTab}
+          onChange={handleSelectTab}
           ariaLabel="Tab persetujuan tim"
         />
 

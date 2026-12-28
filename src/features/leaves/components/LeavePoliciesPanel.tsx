@@ -42,6 +42,8 @@ function getPolicyLifecycleStatus(
   return { label: 'Berlaku Saat Ini', tone: 'success' };
 }
 
+const DEFAULT_CREATE_ELIGIBILITY_TYPES: EmploymentType[] = ['permanent', 'contract'];
+
 export function LeavePoliciesPanel({
   policies,
   leaveTypes,
@@ -71,7 +73,7 @@ export function LeavePoliciesPanel({
   const [expiryMonths, setExpiryMonths] = React.useState('');
   const [isActive, setIsActive] = React.useState(true);
 
-  const [empTypes, setEmpTypes] = React.useState<EmploymentType[]>(['permanent']);
+  const [empTypes, setEmpTypes] = React.useState<EmploymentType[]>(DEFAULT_CREATE_ELIGIBILITY_TYPES);
   const [minTenure, setMinTenure] = React.useState('0');
   const [deptId, setDeptId] = React.useState('');
 
@@ -95,7 +97,7 @@ export function LeavePoliciesPanel({
     setMaxCarryForward('0');
     setExpiryMonths('');
     setIsActive(true);
-    setEmpTypes(['permanent']);
+    setEmpTypes([...DEFAULT_CREATE_ELIGIBILITY_TYPES]);
     setMinTenure('0');
     setDeptId('');
     setFormError(null);
