@@ -308,6 +308,12 @@ export function EmployeeAttendancePage() {
     });
   }, [history, historyMonthFilter, historyStatusFilter]);
 
+  const formatClockColon = React.useCallback(
+    (isoTimestamp: string | null | undefined) =>
+      formatTimeInTimezone(isoTimestamp, activeTimezone).replace(/(\d{2})\.(\d{2})/, '$1:$2'),
+    [activeTimezone],
+  );
+
   const hasHistoryFilters = historyMonthFilter !== 'all' || historyStatusFilter !== 'all';
 
   return (
@@ -372,8 +378,8 @@ export function EmployeeAttendancePage() {
                         : 'Absensi masuk berhasil tercatat'}
                     </p>
                     <p className="mt-1 text-xs tabular-nums">
-                      Masuk: {formatTimeInTimezone(todayRecord?.check_in_at, activeTimezone)} · Pulang:{' '}
-                      {formatTimeInTimezone(todayRecord?.check_out_at, activeTimezone)}
+                      Masuk: {formatClockColon(todayRecord?.check_in_at)} · Pulang:{' '}
+                      {formatClockColon(todayRecord?.check_out_at)}
                     </p>
                   </div>
                 </div>
@@ -399,7 +405,11 @@ export function EmployeeAttendancePage() {
                     <p className="text-xs text-muted-foreground">
                       Radius {office.radius_m} m ·{' '}
                       {todaySchedule && !todaySchedule.is_day_off && todaySchedule.shift
-                        ? `Shift ${todaySchedule.shift.name}: ${todaySchedule.shift.start_time.slice(0, 5)}–${todaySchedule.shift.end_time.slice(0, 5)} ${tzLabel}`
+                        ? `${
+                            todaySchedule.shift.name.trim().toLowerCase().startsWith('shift ')
+                              ? todaySchedule.shift.name.trim()
+                              : `Shift ${todaySchedule.shift.name.trim()}`
+                          }: ${todaySchedule.shift.start_time.slice(0, 5)}–${todaySchedule.shift.end_time.slice(0, 5)} ${tzLabel}`
                         : `Jadwal ${office.work_start.slice(0, 5)}–${office.work_end.slice(0, 5)} ${tzLabel}`}
                     </p>
                   </div>
@@ -669,13 +679,13 @@ export function EmployeeAttendancePage() {
                           <div>
                             <p className="text-muted-foreground">Masuk</p>
                             <p className="mt-0.5 font-medium text-foreground tabular-nums">
-                              {formatTimeInTimezone(row.check_in_at, activeTimezone)}
+                              {formatClockColon(row.check_in_at)}
                             </p>
                           </div>
                           <div>
                             <p className="text-muted-foreground">Pulang</p>
                             <p className="mt-0.5 font-medium text-foreground tabular-nums">
-                              {formatTimeInTimezone(row.check_out_at, activeTimezone)}
+                              {formatClockColon(row.check_out_at)}
                             </p>
                           </div>
                         </div>
@@ -726,10 +736,10 @@ export function EmployeeAttendancePage() {
                                 {formatDateID(row.work_date)}
                               </td>
                               <td className="px-4 py-3 tabular-nums">
-                                {formatTimeInTimezone(row.check_in_at, activeTimezone)}
+                                {formatClockColon(row.check_in_at)}
                               </td>
                               <td className="px-4 py-3 tabular-nums">
-                                {formatTimeInTimezone(row.check_out_at, activeTimezone)}
+                                {formatClockColon(row.check_out_at)}
                               </td>
                               <td className="px-4 py-3">
                                 <StatusChip label={badge.label} tone={badge.tone} />

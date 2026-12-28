@@ -14,6 +14,7 @@ import type {
 interface PayslipMobilePreviewProps {
   slip: EmployeePayslip;
   currency: string;
+  entityName?: string;
   breakdown?: PayrollStatutoryBreakdown | null;
   lineItems?: PayrollRecordLineItem[];
   blobUrl?: string | null;
@@ -22,6 +23,7 @@ interface PayslipMobilePreviewProps {
 export function PayslipMobilePreview({
   slip,
   currency,
+  entityName,
   breakdown = null,
   lineItems = [],
   blobUrl: _blobUrl = null,
@@ -51,6 +53,11 @@ export function PayslipMobilePreview({
         <div className="p-4 space-y-3">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="min-w-0 space-y-0.5">
+              {entityName ? (
+                <p className="text-xs font-semibold text-foreground break-words">
+                  {entityName}
+                </p>
+              ) : null}
               <p className="text-[11px] font-semibold uppercase tracking-wider text-primary tabular-nums">
                 Periode {periodCode} · {iso}
               </p>

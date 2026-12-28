@@ -878,6 +878,8 @@ export function AdminGroupDashboardPage() {
                       label={{
                         value: 'Target 95%',
                         position: 'insideTopRight',
+                        offset: 8,
+                        dy: -16,
                         fontSize: 11,
                         fill: 'var(--muted-foreground)',
                       }}

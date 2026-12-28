@@ -164,6 +164,7 @@ export function GroupAttendanceComparisonChart({
                 label={{
                   value: 'Target 95%',
                   position: 'top',
+                  offset: 8,
                   fontSize: 11,
                   fill: 'var(--muted-foreground)',
                 }}

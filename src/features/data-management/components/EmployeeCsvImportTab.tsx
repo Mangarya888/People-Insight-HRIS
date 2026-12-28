@@ -155,7 +155,7 @@ export function EmployeeCsvImportTab({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-semibold text-foreground">
-              Pipeline A — Import CSV master karyawan
+              Pipeline A — Impor CSV master karyawan
             </h2>
             <p className="text-xs text-muted-foreground">
               Header wajib: <code>{IMPORT_REQUIRED_HEADERS.join(', ')}</code> · Maks 1 MB / 1.000

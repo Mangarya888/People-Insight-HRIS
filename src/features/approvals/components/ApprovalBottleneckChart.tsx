@@ -86,12 +86,14 @@ export function ApprovalBottleneckChart({ data }: ApprovalBottleneckChartProps) 
                 name="Menunggu"
                 fill="var(--chart-1)"
                 radius={[4, 4, 0, 0]}
+                maxBarSize={48}
               />
               <Bar
                 dataKey="melewatiSla"
                 name="Melewati SLA"
                 fill="var(--destructive)"
                 radius={[4, 4, 0, 0]}
+                maxBarSize={48}
               />
             </BarChart>
           </ResponsiveContainer>

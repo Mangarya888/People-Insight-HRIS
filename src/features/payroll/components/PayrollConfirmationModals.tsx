@@ -24,6 +24,7 @@ interface PayrollConfirmationModalsProps {
   recordsCount: number;
   totalNet: number;
   activeCurrency: string;
+  entityName?: string;
   onCancelFinalize: () => void;
   onConfirmFinalize: () => void;
   previewUrl: string | null;
@@ -45,6 +46,7 @@ export function PayrollConfirmationModals({
   recordsCount,
   totalNet,
   activeCurrency,
+  entityName,
   onCancelFinalize,
   onConfirmFinalize,
   previewUrl,
@@ -172,6 +174,7 @@ export function PayrollConfirmationModals({
           <PayslipMobilePreview
             slip={toPayslipView(selectedRecord, selectedPeriod)}
             currency={activeCurrency}
+            entityName={entityName}
             breakdown={selectedBreakdown}
             lineItems={selectedLineItems}
             blobUrl={previewUrl}

@@ -493,6 +493,7 @@ export function EmployeePayrollPage() {
             <PayslipMobilePreview
               slip={selected}
               currency={activeCurrency}
+              entityName={activeCompany?.display_name}
               breakdown={breakdown}
               lineItems={lineItems}
               blobUrl={previewUrl}

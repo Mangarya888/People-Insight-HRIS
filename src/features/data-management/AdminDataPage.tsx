@@ -153,7 +153,7 @@ export function AdminDataPage() {
           onChange={handleTabChange}
           ariaLabel="Tab manajemen data"
           items={[
-            ...(canImport ? ([{ id: 'import', label: 'Import CSV' }] as PageTabItem<DataManagementTab>[]) : []),
+            ...(canImport ? ([{ id: 'import', label: 'Impor CSV' }] as PageTabItem<DataManagementTab>[]) : []),
             ...(canRunEtl
               ? ([
                   { id: 'import-attendance', label: 'Impor Absensi' },

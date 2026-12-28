@@ -590,7 +590,7 @@ describe('v2.5 Sprint BI-2 — Executive Analytics, Group Drill-Down & Approval 
     );
 
     await waitFor(() => {
-      expect(screen.getByText('Rata-rata Waktu Persetujuan (MTTA · Jam)')).toBeInTheDocument();
+      expect(screen.getByText('Rata-rata MTTA (Jam)')).toBeInTheDocument();
     });
 
     // Average of 2h (approved) and 6h (rejected) = 4,0 jam; pending row ignored
@@ -627,7 +627,7 @@ describe('v2.5 Sprint BI-2 — Executive Analytics, Group Drill-Down & Approval 
     );
 
     await waitFor(() => {
-      expect(screen.getByText('Rata-rata Waktu Persetujuan (MTTA · Jam)')).toBeInTheDocument();
+      expect(screen.getByText('Rata-rata MTTA (Jam)')).toBeInTheDocument();
     });
 
     expect(screen.getByText('Belum ada pengajuan selesai')).toBeInTheDocument();

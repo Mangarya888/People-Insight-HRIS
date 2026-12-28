@@ -884,7 +884,12 @@ function AppShellInner({ role, pageTitle, children, isPersistent = false }: AppS
         </nav>
 
         {/* Interactive Profile Footer */}
-        <div className="relative shrink-0 border-t border-sidebar-border p-2.5">
+        <div
+          className={cn(
+            'relative shrink-0 border-t border-sidebar-border p-2.5',
+            role === 'employee' && 'pb-5',
+          )}
+        >
           {profileMenuOpen ? (
             <div
               role="menu"

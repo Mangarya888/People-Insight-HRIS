@@ -373,6 +373,7 @@ export function AdminPayrollPage() {
             hasComponents={components.length > 0}
             activeCurrency={activeCurrency}
             activeTimezone={activeTimezone}
+            activeCompanyName={activeCompany?.display_name}
             canManagePayroll={canManagePayroll}
             canApprovePayroll={canApprovePayroll}
             kpiStrip={periodKpiStrip}

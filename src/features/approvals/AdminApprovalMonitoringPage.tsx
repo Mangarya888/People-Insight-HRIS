@@ -287,7 +287,7 @@ export function AdminApprovalMonitoringPage() {
           <MetricCard variant="strip" label="Pernah Dieskalasi" value={String(escalatedCount)} helper="Tercatat di log audit" />
           <MetricCard
             variant="strip"
-            label="Rata-rata Waktu Persetujuan (MTTA · Jam)"
+            label="Rata-rata MTTA (Jam)"
             value={mtta.formatted}
             helper={
               mtta.decidedCount > 0

@@ -51,6 +51,7 @@ import {
   formatCurrency,
   formatCurrencyCompact,
   formatDateID,
+  formatDecimalPercent,
   formatPercent,
 } from '@/lib/format';
 import { formatTimeInTimezone, getTodayInTimezoneISO } from '@/lib/geo';
@@ -882,7 +883,7 @@ export function AdminAnalyticsPage() {
               <MetricCard
                 variant="strip"
                 label="Turnover"
-                value={`${empAna.turnover_rate_pct}%`}
+                value={formatDecimalPercent(empAna.turnover_rate_pct, 1)}
                 helper={`${empAna.turnover_count} keluar pada rentang ini`}
                 delta={turnoverDelta.label}
                 deltaTone={turnoverDelta.tone}
@@ -1068,7 +1069,7 @@ export function AdminAnalyticsPage() {
                         <td className="p-3 text-right tabular-nums">
                           {di.present_days} / {di.expected_days}
                         </td>
-                        <td className="p-3 text-right tabular-nums">{di.presence_rate_pct}%</td>
+                        <td className="p-3 text-right tabular-nums">{formatDecimalPercent(di.presence_rate_pct, 1)}</td>
                         <td className="p-3 text-right tabular-nums">{di.late_days}</td>
                         <td className="p-3 text-right tabular-nums">{di.overtime_hours}</td>
                       </tr>

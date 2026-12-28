@@ -33,6 +33,7 @@ interface PayrollPeriodsTabProps {
   hasComponents: boolean;
   activeCurrency: string;
   activeTimezone: string;
+  activeCompanyName?: string;
   canManagePayroll: boolean;
   canApprovePayroll: boolean;
   kpiStrip: React.ReactNode;
@@ -56,6 +57,7 @@ export function PayrollPeriodsTab({
   hasComponents,
   activeCurrency,
   activeTimezone,
+  activeCompanyName,
   canManagePayroll,
   canApprovePayroll,
   kpiStrip,
@@ -662,6 +664,7 @@ export function PayrollPeriodsTab({
         recordsCount={records.length}
         totalNet={totalNet}
         activeCurrency={activeCurrency}
+        entityName={activeCompanyName}
         onCancelFinalize={() => setShowFinalizeConfirm(false)}
         onConfirmFinalize={() => void handleFinalize()}
         previewUrl={previewUrl}

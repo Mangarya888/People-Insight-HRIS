@@ -206,6 +206,7 @@ describe('Responsive HTML Payslip Preview (desktop & mobile without iframe)', ()
 
     const preview = within(dialog).getByTestId('mobile-payslip-preview');
     expect(preview.className).not.toContain('md:hidden');
+    expect(within(preview).getByText('PeopleInsight HQ')).toBeInTheDocument();
     expect(within(preview).getByText(/Periode 2026-07 · IDR/i)).toBeInTheDocument();
     expect(within(preview).getByText('Ayu Lestari')).toBeInTheDocument();
     expect(within(preview).getByText(/SIM-004 · Operations/i)).toBeInTheDocument();
@@ -269,6 +270,7 @@ describe('Responsive HTML Payslip Preview (desktop & mobile without iframe)', ()
         recordsCount={1}
         totalNet={8_350_000}
         activeCurrency="IDR"
+        entityName="PeopleInsight HQ"
         onCancelFinalize={vi.fn()}
         onConfirmFinalize={vi.fn()}
         previewUrl={blobUrl}
@@ -286,6 +288,7 @@ describe('Responsive HTML Payslip Preview (desktop & mobile without iframe)', ()
 
     const preview = within(dialog).getByTestId('mobile-payslip-preview');
     expect(preview.className).not.toContain('md:hidden');
+    expect(within(preview).getByText('PeopleInsight HQ')).toBeInTheDocument();
     expect(within(preview).getByText('Potongan Kasbon')).toBeInTheDocument();
 
     fireEvent.click(within(dialog).getByRole('button', { name: /Buka PDF di Tab Baru/i }));
