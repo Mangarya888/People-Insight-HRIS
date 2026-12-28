@@ -56,7 +56,7 @@ export function ApprovalBottleneckChart({ data }: ApprovalBottleneckChartProps) 
       tableView={tableContent}
     >
       {canRenderChart ? (
-        <div className="h-[210px] w-full">
+        <div className="h-[210px] w-full min-w-0 overflow-hidden">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={data} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
               <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />

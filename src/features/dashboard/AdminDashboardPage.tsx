@@ -319,7 +319,7 @@ export function AdminDashboardPage() {
               emptyMessage="Belum ada fakta kehadiran mingguan pada periode berjalan."
               tableView={<WeeklyTrendTableView rows={weeklyTrendData} />}
             >
-              <div className="h-[260px] w-full">
+              <div className="h-[260px] w-full min-w-0 overflow-hidden">
                 <ResponsiveContainer width="100%" height="100%">
                   <ComposedChart
                     data={weeklyTrendData}
@@ -415,7 +415,7 @@ export function AdminDashboardPage() {
               }
             >
               <div className="space-y-3">
-                <div className="h-[180px] w-full">
+                <div className="h-[180px] w-full min-w-0 overflow-hidden">
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
                       <Pie

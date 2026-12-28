@@ -98,20 +98,22 @@ export function OvertimeAnalytics({
           }
         >
           {trends.length === 0 ? (
-            <div className="flex h-full items-center justify-center text-sm text-[var(--muted-foreground)]">
+            <div className="flex h-[280px] items-center justify-center text-sm text-[var(--muted-foreground)]">
               Belum ada lembur disetujui pada periode ini.
             </div>
           ) : (
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={trends}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                <XAxis dataKey="month" tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
-                <YAxis tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
-                <Tooltip contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px', fontSize: '12px' }} />
-                <Bar dataKey="weekday_hours" name="Hari kerja (jam)" stackId="ot" fill="var(--chart-1)" />
-                <Bar dataKey="holiday_hours" name="Hari libur (jam)" stackId="ot" fill="var(--chart-6)" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
+            <div className="h-[280px] w-full min-w-0 overflow-hidden">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={trends}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                  <XAxis dataKey="month" tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
+                  <YAxis tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
+                  <Tooltip contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px', fontSize: '12px' }} />
+                  <Bar dataKey="weekday_hours" name="Hari kerja (jam)" stackId="ot" fill="var(--chart-1)" />
+                  <Bar dataKey="holiday_hours" name="Hari libur (jam)" stackId="ot" fill="var(--chart-6)" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
           )}
         </ChartCard>
 
@@ -151,19 +153,21 @@ export function OvertimeAnalytics({
           }
         >
           {departments.length === 0 ? (
-            <div className="flex h-full items-center justify-center text-sm text-[var(--muted-foreground)]">
+            <div className="flex h-[280px] items-center justify-center text-sm text-[var(--muted-foreground)]">
               Belum ada data departemen.
             </div>
           ) : (
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={departments}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                <XAxis dataKey="department_name" tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
-                <YAxis tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
-                <Tooltip contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px', fontSize: '12px' }} />
-                <Bar dataKey="overtime_hours" name="Jam lembur" fill="var(--chart-2)" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
+            <div className="h-[280px] w-full min-w-0 overflow-hidden">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={departments}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                  <XAxis dataKey="department_name" tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
+                  <YAxis tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
+                  <Tooltip contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px', fontSize: '12px' }} />
+                  <Bar dataKey="overtime_hours" name="Jam lembur" fill="var(--chart-2)" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
           )}
         </ChartCard>
       </div>

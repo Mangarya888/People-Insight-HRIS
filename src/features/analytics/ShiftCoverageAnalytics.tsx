@@ -102,20 +102,22 @@ export function ShiftCoverageAnalytics({
           }
         >
           {departments.length === 0 ? (
-            <div className="flex h-full items-center justify-center text-sm text-[var(--muted-foreground)]">
+            <div className="flex h-[280px] items-center justify-center text-sm text-[var(--muted-foreground)]">
               Belum ada jadwal shift pada rentang ini.
             </div>
           ) : (
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={departments}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                <XAxis dataKey="department_name" tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
-                <Tooltip contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px', fontSize: '12px' }} />
-                <Bar dataKey="scheduled_shifts" name="Shift terjadwal" fill="var(--chart-6)" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="filled_shifts" name="Shift terisi" fill="var(--chart-1)" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
+            <div className="h-[280px] w-full min-w-0 overflow-hidden">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={departments}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                  <XAxis dataKey="department_name" tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
+                  <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
+                  <Tooltip contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px', fontSize: '12px' }} />
+                  <Bar dataKey="scheduled_shifts" name="Shift terjadwal" fill="var(--chart-6)" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="filled_shifts" name="Shift terisi" fill="var(--chart-1)" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
           )}
         </ChartCard>
 
@@ -155,20 +157,22 @@ export function ShiftCoverageAnalytics({
           }
         >
           {departments.length === 0 ? (
-            <div className="flex h-full items-center justify-center text-sm text-[var(--muted-foreground)]">
+            <div className="flex h-[280px] items-center justify-center text-sm text-[var(--muted-foreground)]">
               Belum ada data departemen.
             </div>
           ) : (
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={deptChartRows}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                <XAxis dataKey="department_name" tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
-                <YAxis tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
-                <Tooltip contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px', fontSize: '12px' }} />
-                <Bar dataKey="scheduled_hours_num" name="Jam terjadwal" fill="var(--chart-6)" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="actual_hours_num" name="Jam aktual" fill="var(--chart-2)" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
+            <div className="h-[280px] w-full min-w-0 overflow-hidden">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={deptChartRows}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                  <XAxis dataKey="department_name" tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
+                  <YAxis tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
+                  <Tooltip contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px', fontSize: '12px' }} />
+                  <Bar dataKey="scheduled_hours_num" name="Jam terjadwal" fill="var(--chart-6)" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="actual_hours_num" name="Jam aktual" fill="var(--chart-2)" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
           )}
         </ChartCard>
       </div>

@@ -124,7 +124,7 @@ export function GroupAttendanceComparisonChart({
       tableView={tableContent}
     >
       {canRenderChart ? (
-        <div style={{ height: `${chartHeight}px` }} className="w-full">
+        <div style={{ height: `${chartHeight}px` }} className="w-full min-w-0 overflow-hidden">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart
               layout="vertical"

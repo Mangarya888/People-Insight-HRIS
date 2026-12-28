@@ -594,7 +594,7 @@ export function AdminAnalyticsPage() {
                   </table>
                 }
               >
-                <div className="h-[260px] md:h-[300px] w-full">
+                <div className="h-[260px] md:h-[300px] w-full min-w-0 overflow-hidden">
                   <ResponsiveContainer width="100%" height="100%">
                     <LineChart data={weeklyChartData} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
                       <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
@@ -646,7 +646,7 @@ export function AdminAnalyticsPage() {
                   </table>
                 }
               >
-                <div className="h-[260px] w-full">
+                <div className="h-[260px] w-full min-w-0 overflow-hidden">
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
                       <Pie
@@ -695,7 +695,7 @@ export function AdminAnalyticsPage() {
                   </table>
                 }
               >
-                <div className="h-[240px] w-full">
+                <div className="h-[240px] w-full min-w-0 overflow-hidden">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={analytics.headcount_by_department} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
                       <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
@@ -743,7 +743,7 @@ export function AdminAnalyticsPage() {
                 }
               >
                 <div className="space-y-3">
-                  <div className="h-[220px] w-full">
+                  <div className="h-[220px] w-full min-w-0 overflow-hidden">
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart data={analytics.late_by_department} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
                         <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
@@ -839,7 +839,7 @@ export function AdminAnalyticsPage() {
                   </table>
                 }
               >
-                <div className="h-[240px] w-full">
+                <div className="h-[240px] w-full min-w-0 overflow-hidden">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={analytics.monthly_payroll} margin={{ top: 8, right: 12, left: 4, bottom: 0 }}>
                       <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
@@ -917,7 +917,7 @@ export function AdminAnalyticsPage() {
                   </table>
                 }
               >
-                <div className="h-[240px] w-full">
+                <div className="h-[240px] w-full min-w-0 overflow-hidden">
                   <ResponsiveContainer width="100%" height="100%">
                     <LineChart data={empAna.monthly_growth} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
                       <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
