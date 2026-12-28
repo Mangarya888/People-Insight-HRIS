@@ -45,8 +45,16 @@ describe('v2.8.0 Atmospheric Glass Atelier Login', () => {
       </AuthContext.Provider>,
     );
 
-    expect(screen.getAllByText('PeopleInsight')).toHaveLength(1);
-    expect(screen.getByText('HRIS')).toBeInTheDocument();
+    // 1 desktop wordmark in left column + 1 compact md:hidden wordmark inside card for mobile (<= 767px)
+    const desktopLeft = container.querySelector('.pi-at-left') as HTMLElement;
+    const card = container.querySelector('[data-testid="login-card"]') as HTMLElement;
+    expect(within(desktopLeft).getAllByText('PeopleInsight')).toHaveLength(1);
+    expect(within(desktopLeft).getByText('HRIS')).toBeInTheDocument();
+    const mobileBrand = card.querySelector('.pi-at-card-mobile-brand') as HTMLElement;
+    expect(mobileBrand).toBeTruthy();
+    expect(mobileBrand.className).toContain('md:hidden');
+    expect(within(mobileBrand).getByText('PeopleInsight')).toBeInTheDocument();
+    expect(within(mobileBrand).getByText('HRIS')).toBeInTheDocument();
     expect(screen.getByText('Portal Autentikasi')).toBeInTheDocument();
     expect(screen.getByText('Admin HR')).toBeInTheDocument();
     expect(screen.getByText('Karyawan')).toBeInTheDocument();

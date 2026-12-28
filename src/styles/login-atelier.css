@@ -873,6 +873,15 @@
 .pi-at-tick-bl { bottom: 12px; left: 12px; border-bottom-width: 1px; border-left-width: 1px; border-bottom-left-radius: 3px; }
 .pi-at-tick-br { bottom: 12px; right: 12px; border-bottom-width: 1px; border-right-width: 1px; border-bottom-right-radius: 3px; }
 
+.pi-at-card-mobile-brand {
+  position: relative;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
 .pi-at-eyebrow-row {
   position: relative;
   z-index: 3;
@@ -1292,12 +1301,19 @@
   .pi-at-slot-clock { font-size: 62px; }
 }
 
-@media (max-width: 640px) {
+@media (min-width: 768px) {
+  .pi-at-card-mobile-brand { display: none; }
+}
+
+@media (max-width: 767px) {
+  .pi-at-viewport { padding: 56px 16px 32px; }
+  .pi-at-split-grid { grid-template-columns: 1fr; gap: 0; max-width: 400px; }
+  .pi-at-left { display: none; }
+  .pi-at-card-stage { padding-top: 0; width: 100%; }
+  .pi-at-glass-card { padding: 26px 22px 24px; }
   .pi-at-input { font-size: 16px; }
-  .pi-at-viewport { padding: 72px 16px 40px; }
-  .pi-at-glass-card { padding: 26px 20px 24px; }
   .pi-at-phase-trigger { top: 16px; right: 16px; width: 44px; height: 44px; }
-  .pi-at-fireflies-canvas { top: -42px; right: -18px; width: 220px; height: 180px; }
+  .pi-at-fireflies-canvas { top: -50px; right: -18px; width: 210px; height: 170px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

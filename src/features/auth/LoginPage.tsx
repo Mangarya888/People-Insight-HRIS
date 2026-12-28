@@ -569,6 +569,19 @@ export function LoginPage() {
                 emailRatio={emailRatio}
               />
 
+              <div className="pi-at-card-mobile-brand md:hidden">
+                <BrandLogo
+                  variant={lighting.isDarkUI ? 'light' : 'dark'}
+                  size="sm"
+                  showWordmark={false}
+                />
+                <span className="pi-at-brand-name">
+                  PeopleInsight
+                  <span className="pi-at-brand-dot" aria-hidden="true" />
+                </span>
+                <span className="pi-at-brand-tag">HRIS</span>
+              </div>
+
               <div className="pi-at-eyebrow-row pi-at-dimmable">
                 <span className="pi-at-eyebrow-label">Portal Autentikasi</span>
                 <span className="pi-at-entity-echo" aria-live="polite">
