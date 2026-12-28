@@ -188,3 +188,64 @@ export async function createAttendancePhotoSignedUrl(path: string): Promise<stri
   }
   return data.signedUrl;
 }
+
+export type AttendanceImportMode = 'skip' | 'overwrite';
+
+export interface AttendanceImportRowPayload {
+  employee_code: string;
+  work_date: string;
+  check_in: string;
+  check_out: string | null;
+  notes: string | null;
+}
+
+export interface AttendanceImportServerError {
+  row_index: number;
+  employee_code: string;
+  work_date: string;
+  reason: string;
+}
+
+export interface AttendanceImportResult {
+  inserted_count: number;
+  updated_count: number;
+  skipped_count: number;
+  failed_count: number;
+  present_count?: number;
+  late_count?: number;
+  incomplete_count?: number;
+  facts_refreshed?: boolean;
+  range_start?: string | null;
+  range_end?: string | null;
+  errors: AttendanceImportServerError[];
+}
+
+export async function importAttendancesBulk(input: {
+  rows: AttendanceImportRowPayload[];
+  mode: AttendanceImportMode;
+  companyId?: string | null;
+}): Promise<AttendanceImportResult> {
+  const client = requireSupabaseClient();
+  const { data, error } = await client.rpc('admin_import_attendances', {
+    p_rows: input.rows,
+    p_mode: input.mode,
+    p_company_id: input.companyId ?? null,
+  });
+  if (error) {
+    throw new Error(mapFriendlyError(error, 'Gagal mengimpor data absensi massal.'));
+  }
+  const parsed = (data ?? {}) as Partial<AttendanceImportResult>;
+  return {
+    inserted_count: parsed.inserted_count ?? 0,
+    updated_count: parsed.updated_count ?? 0,
+    skipped_count: parsed.skipped_count ?? 0,
+    failed_count: parsed.failed_count ?? 0,
+    present_count: parsed.present_count,
+    late_count: parsed.late_count,
+    incomplete_count: parsed.incomplete_count,
+    facts_refreshed: parsed.facts_refreshed,
+    range_start: parsed.range_start ?? null,
+    range_end: parsed.range_end ?? null,
+    errors: Array.isArray(parsed.errors) ? parsed.errors : [],
+  };
+}

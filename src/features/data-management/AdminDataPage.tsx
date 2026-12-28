@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { AppShell } from '@/app/layouts/AppShell';
 import { PageHeader } from '@/components/common/PageHeader';
 import { type PageTabItem, PageTabs } from '@/components/common/PageTabs';
@@ -9,6 +10,7 @@ import {
   type ReportExportLog,
 } from '@/features/analytics/analyticsService';
 import { useAuth } from '@/features/auth/useAuth';
+import { AttendanceImportTab } from '@/features/data-management/components/AttendanceImportTab';
 import { EmployeeCsvImportTab } from '@/features/data-management/components/EmployeeCsvImportTab';
 import { EtlPipelineTab } from '@/features/data-management/components/EtlPipelineTab';
 import { ReportsExportTab } from '@/features/data-management/components/ReportsExportTab';
@@ -17,10 +19,24 @@ import { usePermission } from '@/features/rbac/usePermission';
 import { getTodayInTimezoneISO } from '@/lib/geo';
 import type { Department, Employee } from '@/types/domain';
 
-type DataManagementTab = 'import' | 'etl' | 'reports';
+type DataManagementTab = 'import' | 'import-attendance' | 'etl' | 'reports';
+
+function resolveInitialTab(
+  param: string | null,
+  perms: { canImport: boolean; canManageAttendance: boolean; canExportReports: boolean },
+): DataManagementTab {
+  if (param === 'import-attendance' && perms.canManageAttendance) return 'import-attendance';
+  if (param === 'etl' && perms.canManageAttendance) return 'etl';
+  if (param === 'reports' && perms.canExportReports) return 'reports';
+  if (param === 'import' && perms.canImport) return 'import';
+  if (perms.canImport) return 'import';
+  if (perms.canManageAttendance) return 'import-attendance';
+  return 'reports';
+}
 
 export function AdminDataPage() {
   const { activeCompanyId, companies } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
   const activeCompany = (companies ?? []).find((c) => c.id === activeCompanyId);
   const activeCurrency = activeCompany?.currency ?? 'IDR';
   const activeTimezone = activeCompany?.timezone ?? 'Asia/Makassar';
@@ -43,9 +59,32 @@ export function AdminDataPage() {
   const canReportManagement = usePermission('reports.view', 'any').allowed;
 
   const todayIso = getTodayInTimezoneISO(activeTimezone);
-  const [tab, setTab] = React.useState<DataManagementTab>(
-    canImport ? 'import' : canRunEtl ? 'etl' : 'reports',
+  const urlTabParam = searchParams.get('tab');
+  const [tab, setTab] = React.useState<DataManagementTab>(() =>
+    resolveInitialTab(urlTabParam, {
+      canImport,
+      canManageAttendance: canRunEtl,
+      canExportReports,
+    }),
   );
+
+  React.useEffect(() => {
+    if (!urlTabParam) return;
+    const next = resolveInitialTab(urlTabParam, {
+      canImport,
+      canManageAttendance: canRunEtl,
+      canExportReports,
+    });
+    setTab(next);
+  }, [urlTabParam, canImport, canRunEtl, canExportReports]);
+
+  const handleTabChange = (next: DataManagementTab) => {
+    setTab(next);
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.set('tab', next);
+    setSearchParams(nextParams, { replace: true });
+  };
+
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
   const [toastMsg, setToastMsg] = React.useState<string | null>(null);
 
@@ -60,7 +99,9 @@ export function AdminDataPage() {
         canImport || canExportReports
           ? listDepartments().catch(() => [] as Department[])
           : Promise.resolve([] as Department[]),
-        canImport ? listEmployees(activeCompanyId) : Promise.resolve([] as Employee[]),
+        canImport || canRunEtl
+          ? listEmployees(activeCompanyId).catch(() => [] as Employee[])
+          : Promise.resolve([] as Employee[]),
         canRunEtl ? listEtlRuns() : Promise.resolve([] as EtlRun[]),
         canExportReports
           ? listReportExportLogs().catch(() => [] as ReportExportLog[])
@@ -86,7 +127,7 @@ export function AdminDataPage() {
       <div className="space-y-5">
         <PageHeader
           title="Manajemen Data"
-          description="Pipeline impor CSV master karyawan, monitoring ETL fakta harian, dan pusat ekspor laporan (CSV, Excel .xlsx, PDF)."
+          description="Pipeline impor massal karyawan & absensi (CSV/Excel), monitoring ETL fakta harian, dan pusat ekspor laporan (CSV, Excel .xlsx, PDF)."
         />
 
         {errorMsg ? (
@@ -109,12 +150,13 @@ export function AdminDataPage() {
 
         <PageTabs<DataManagementTab>
           value={tab}
-          onChange={setTab}
+          onChange={handleTabChange}
           ariaLabel="Tab manajemen data"
           items={[
             ...(canImport ? ([{ id: 'import', label: 'Import CSV' }] as PageTabItem<DataManagementTab>[]) : []),
             ...(canRunEtl
               ? ([
+                  { id: 'import-attendance', label: 'Impor Absensi' },
                   { id: 'etl', label: `Pipeline ETL (${etlRuns.length})` },
                 ] as PageTabItem<DataManagementTab>[])
               : []),
@@ -129,6 +171,15 @@ export function AdminDataPage() {
         {tab === 'import' ? (
           <EmployeeCsvImportTab
             departments={departments}
+            employees={employees}
+            onImported={loadMetaAndRuns}
+            onError={setErrorMsg}
+            onToast={setToastMsg}
+          />
+        ) : tab === 'import-attendance' ? (
+          <AttendanceImportTab
+            activeCompanyId={activeCompanyId}
+            activeTimezone={activeTimezone}
             employees={employees}
             onImported={loadMetaAndRuns}
             onError={setErrorMsg}

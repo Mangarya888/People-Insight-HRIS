@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Clock } from 'lucide-react';
+import { Clock, Upload } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { PageHeader } from '@/components/common/PageHeader';
 import { RealtimeLiveBadge } from '@/components/common/RealtimeLiveBadge';
@@ -13,6 +13,7 @@ import {
   listAdminAttendances,
 } from '@/features/attendance/attendanceService';
 import { useAuth } from '@/features/auth/useAuth';
+import { usePermission } from '@/features/rbac/usePermission';
 import { useCompanyRealtimeSync } from '@/hooks/useCompanyRealtimeSync';
 import { mapFriendlyError } from '@/lib/friendlyErrors';
 import { formatDateID } from '@/lib/format';
@@ -52,6 +53,7 @@ export function AdminAttendancePage() {
   const [searchParams] = useSearchParams();
   const activeCompany = (companies ?? []).find((c) => c.id === activeCompanyId) ?? null;
   const activeTimezone = activeCompany?.timezone ?? 'Asia/Makassar';
+  const canManageAttendance = usePermission('attendance.manage', 'any').allowed;
   const urlDateParam = parseIsoDateParam(searchParams.get('date'));
   const urlStatusParam = parseAttendanceStatusParam(searchParams.get('status'));
   const [dateFilter, setDateFilter] = React.useState(
@@ -154,8 +156,10 @@ export function AdminAttendancePage() {
     setInPhotoUrl(null);
     setOutPhotoUrl(null);
     try {
-      const inUrl = await createAttendancePhotoSignedUrl(rec.in_photo_path);
-      setInPhotoUrl(inUrl);
+      if (rec.in_photo_path) {
+        const inUrl = await createAttendancePhotoSignedUrl(rec.in_photo_path);
+        setInPhotoUrl(inUrl);
+      }
       if (rec.out_photo_path) {
         const outUrl = await createAttendancePhotoSignedUrl(rec.out_photo_path);
         setOutPhotoUrl(outUrl);
@@ -171,7 +175,19 @@ export function AdminAttendancePage() {
         <PageHeader
           title="Absensi"
           description="Pantau waktu server, keterlambatan, dan bukti foto di penyimpanan aman."
-          action={<RealtimeLiveBadge status={realtimeStatus} />}
+          action={
+            <div className="flex flex-wrap items-center gap-2">
+              <RealtimeLiveBadge status={realtimeStatus} />
+              {canManageAttendance ? (
+                <Link to="/admin/data?tab=import-attendance">
+                  <Button variant="outline" size="sm">
+                    <Upload className="h-4 w-4" aria-hidden="true" />
+                    Impor Absensi
+                  </Button>
+                </Link>
+              ) : null}
+            </div>
+          }
         />
 
         <div className="flex flex-wrap items-end gap-3">
@@ -397,18 +413,26 @@ export function AdminAttendancePage() {
                 <p className="text-xs font-semibold text-foreground">
                   Foto Masuk ({formatTimeInTimezone(selected.check_in_at, activeTimezone)})
                 </p>
-                <p className="text-xs text-muted-foreground tabular-nums">
-                  Jarak: {Math.round(selected.in_distance_m)} m · Akurasi:{' '}
-                  {Math.round(selected.in_accuracy_m)} m
-                </p>
-                {inPhotoUrl ? (
-                  <img
-                    src={inPhotoUrl}
-                    alt="Foto check-in"
-                    className="max-h-60 w-full rounded-lg border border-border object-contain bg-secondary"
-                  />
+                {selected.in_photo_path ? (
+                  <>
+                    <p className="text-xs text-muted-foreground tabular-nums">
+                      Jarak: {Math.round(selected.in_distance_m ?? 0)} m · Akurasi:{' '}
+                      {Math.round(selected.in_accuracy_m ?? 0)} m
+                    </p>
+                    {inPhotoUrl ? (
+                      <img
+                        src={inPhotoUrl}
+                        alt="Foto check-in"
+                        className="max-h-60 w-full rounded-lg border border-border object-contain bg-secondary"
+                      />
+                    ) : (
+                      <p className="text-xs text-muted-foreground">Memuat tautan privat…</p>
+                    )}
+                  </>
                 ) : (
-                  <p className="text-xs text-muted-foreground">Memuat tautan privat…</p>
+                  <p className="text-xs text-muted-foreground">
+                    Catatan absensi dari impor massal / koreksi manual (tanpa foto GPS).
+                  </p>
                 )}
               </div>
 
@@ -417,18 +441,32 @@ export function AdminAttendancePage() {
                   <p className="text-xs font-semibold text-foreground">
                     Foto Pulang ({formatTimeInTimezone(selected.check_out_at, activeTimezone)})
                   </p>
-                  <p className="text-xs text-muted-foreground tabular-nums">
-                    Jarak: {selected.out_distance_m !== null ? `${Math.round(selected.out_distance_m)} m` : '—'} · Akurasi:{' '}
-                    {selected.out_accuracy_m !== null ? `${Math.round(selected.out_accuracy_m)} m` : '—'}
-                  </p>
-                  {outPhotoUrl ? (
-                    <img
-                      src={outPhotoUrl}
-                      alt="Foto check-out"
-                      className="max-h-60 w-full rounded-lg border border-border object-contain bg-secondary"
-                    />
+                  {selected.out_photo_path ? (
+                    <>
+                      <p className="text-xs text-muted-foreground tabular-nums">
+                        Jarak:{' '}
+                        {selected.out_distance_m !== null
+                          ? `${Math.round(selected.out_distance_m)} m`
+                          : '—'}{' '}
+                        · Akurasi:{' '}
+                        {selected.out_accuracy_m !== null
+                          ? `${Math.round(selected.out_accuracy_m)} m`
+                          : '—'}
+                      </p>
+                      {outPhotoUrl ? (
+                        <img
+                          src={outPhotoUrl}
+                          alt="Foto check-out"
+                          className="max-h-60 w-full rounded-lg border border-border object-contain bg-secondary"
+                        />
+                      ) : (
+                        <p className="text-xs text-muted-foreground">Memuat tautan privat…</p>
+                      )}
+                    </>
                   ) : (
-                    <p className="text-xs text-muted-foreground">Memuat tautan privat…</p>
+                    <p className="text-xs text-muted-foreground">
+                      Catatan pulang dari impor massal / koreksi manual (tanpa foto GPS).
+                    </p>
                   )}
                 </div>
               ) : null}

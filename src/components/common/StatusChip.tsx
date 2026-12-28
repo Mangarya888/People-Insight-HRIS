@@ -25,19 +25,38 @@ const TONE_ICONS: Record<StatusTone, React.ComponentType<{ className?: string }>
   info: Info,
 };
 
+export type StatusChipVariant = 'badge' | 'subtle';
+
+const SUBTLE_TONE_STYLES: Record<StatusTone, string> = {
+  success: 'text-[var(--success-text)]',
+  warning: 'text-[var(--warning-text)]',
+  danger: 'text-[var(--danger-text)]',
+  neutral: 'text-[var(--neutral-text)]',
+  info: 'text-[var(--info-text)]',
+};
+
 interface StatusChipProps {
   label: string;
   tone: StatusTone;
+  variant?: StatusChipVariant;
   className?: string;
 }
 
-export function StatusChip({ label, tone, className }: StatusChipProps) {
+export function StatusChip({
+  label,
+  tone,
+  variant = 'badge',
+  className,
+}: StatusChipProps) {
   const Icon = TONE_ICONS[tone];
   return (
     <span
+      data-chip-variant={variant}
       className={cn(
-        'inline-flex items-center gap-1 rounded-[6px] border px-2 py-0.5 text-xs font-medium whitespace-nowrap',
-        TONE_STYLES[tone],
+        variant === 'subtle'
+          ? 'inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap'
+          : 'inline-flex items-center gap-1 rounded-[6px] border px-2 py-0.5 text-xs font-medium whitespace-nowrap',
+        variant === 'subtle' ? SUBTLE_TONE_STYLES[tone] : TONE_STYLES[tone],
         className,
       )}
     >
