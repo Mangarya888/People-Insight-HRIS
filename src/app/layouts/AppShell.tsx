@@ -29,6 +29,7 @@ import {
   SIDEBAR_COLLAPSE_STORAGE_KEY,
 } from '@/app/layouts/navigationConfig';
 import { BrandLogo } from '@/components/common/BrandLogo';
+import { ErrorBoundary } from '@/components/common/ErrorBoundary';
 import { QuickJumpPalette, type QuickJumpItem } from '@/components/common/QuickJumpPalette';
 import { MembershipRevokedGate } from '@/features/auth/ProtectedRoute';
 import { useAuth } from '@/features/auth/useAuth';
@@ -257,11 +258,13 @@ export function PersistentAppShell({ role }: { role: UserRole }) {
   return (
     <AppShellInner role={role} pageTitle={resolvedTitle} isPersistent>
       <PersistentShellContext.Provider value={contextValue}>
-        <React.Suspense fallback={<MainContentSkeleton />}>
-          <div key={location.pathname} className="pi-fade-in">
-            <Outlet />
-          </div>
-        </React.Suspense>
+        <ErrorBoundary variant="section" resetKey={location.pathname}>
+          <React.Suspense fallback={<MainContentSkeleton />}>
+            <div key={location.pathname} className="pi-fade-in">
+              <Outlet />
+            </div>
+          </React.Suspense>
+        </ErrorBoundary>
       </PersistentShellContext.Provider>
     </AppShellInner>
   );
@@ -1150,7 +1153,12 @@ function AppShellInner({ role, pageTitle, children, isPersistent = false }: AppS
           {isPersistent ? (
             children
           ) : (
-            <React.Fragment key={companySwitchNonce ?? 0}>{children}</React.Fragment>
+            <ErrorBoundary
+              variant="section"
+              resetKey={`${location.pathname}-${companySwitchNonce ?? 0}`}
+            >
+              <React.Fragment key={companySwitchNonce ?? 0}>{children}</React.Fragment>
+            </ErrorBoundary>
           )}
         </main>
       </div>

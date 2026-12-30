@@ -67,7 +67,6 @@ interface RoleAssignmentRow {
 const DEFAULT_PI_HQ_COMPANY_ID = '00000000-0000-4000-8000-000000000010';
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-const VERCEL_PREVIEW_ORIGIN_REGEX = /^https:\/\/people-?insight(?:-[a-z0-9-]+)?\.vercel\.app$/i;
 
 const STATIC_ALLOWED_ORIGINS = new Set<string>([
   'https://peopleinsight.vercel.app',
@@ -97,8 +96,7 @@ function getConfiguredAllowedOrigins(): Set<string> {
 function isAllowedOrigin(origin: string | null): origin is string {
   if (!origin) return false;
   if (STATIC_ALLOWED_ORIGINS.has(origin)) return true;
-  if (getConfiguredAllowedOrigins().has(origin)) return true;
-  return VERCEL_PREVIEW_ORIGIN_REGEX.test(origin);
+  return getConfiguredAllowedOrigins().has(origin);
 }
 
 function isUserBanned(bannedUntil: unknown, nowMs = Date.now()): boolean {

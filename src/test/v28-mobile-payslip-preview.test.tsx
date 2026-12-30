@@ -217,7 +217,7 @@ describe('Responsive HTML Payslip Preview (desktop & mobile without iframe)', ()
     expect(within(preview).getByText(/Gaji Bersih Diterima \(IDR\)/i)).toBeInTheDocument();
 
     fireEvent.click(within(dialog).getByRole('button', { name: /Buka PDF di Tab Baru/i }));
-    expect(openSpy).toHaveBeenCalledWith(previewUrl, '_blank', 'noopener');
+    expect(openSpy).toHaveBeenCalledWith(previewUrl, '_blank', 'noopener,noreferrer');
 
     fireEvent.click(within(dialog).getByRole('button', { name: /Unduh PDF/i }));
     expect(dlSpy).toHaveBeenCalledTimes(1);
@@ -292,6 +292,6 @@ describe('Responsive HTML Payslip Preview (desktop & mobile without iframe)', ()
     expect(within(preview).getByText('Potongan Kasbon')).toBeInTheDocument();
 
     fireEvent.click(within(dialog).getByRole('button', { name: /Buka PDF di Tab Baru/i }));
-    expect(openSpy).toHaveBeenCalledWith(blobUrl, '_blank', 'noopener');
+    expect(openSpy).toHaveBeenCalledWith(blobUrl, '_blank', 'noopener,noreferrer');
   });
 });

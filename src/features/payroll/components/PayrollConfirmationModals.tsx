@@ -144,7 +144,7 @@ export function PayrollConfirmationModals({
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => window.open(previewUrl, '_blank', 'noopener')}
+                  onClick={() => window.open(previewUrl, '_blank', 'noopener,noreferrer')}
                 >
                   <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                   Buka PDF di Tab Baru

@@ -18,10 +18,30 @@ function extractFunctionBody(source: string, fnName: string): string {
   return source.slice(start, end);
 }
 
-function extractVercelPreviewRegex(source: string): RegExp {
-  const match = /const VERCEL_PREVIEW_ORIGIN_REGEX\s*=\s*\/(.+)\/([a-z]*);/.exec(source);
-  expect(match, 'VERCEL_PREVIEW_ORIGIN_REGEX declaration must exist').not.toBeNull();
-  return new RegExp(match![1], match![2]);
+function extractIsAllowedOriginBody(source: string): string {
+  const start = source.indexOf('function isAllowedOrigin(');
+  expect(start, 'Function isAllowedOrigin must exist').toBeGreaterThan(-1);
+  const nextFn = source.indexOf('\nfunction ', start + 1);
+  return source.slice(start, nextFn > start ? nextFn : source.length);
+}
+
+// Mirrors the exact strict CORS allowlist enforced in admin-account-lifecycle/index.ts
+const STATIC_ALLOWED_ORIGINS = new Set<string>([
+  'https://peopleinsight.vercel.app',
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+]);
+
+function isStrictAllowedOrigin(origin: string | null, envAllowedOrigins = ''): boolean {
+  if (!origin) return false;
+  if (STATIC_ALLOWED_ORIGINS.has(origin)) return true;
+  const configured = new Set(
+    envAllowedOrigins
+      .split(',')
+      .map((part) => part.trim())
+      .filter((part) => part.length > 0 && part !== '*'),
+  );
+  return configured.has(origin);
 }
 
 // Mirrors the exact suspension predicate enforced in admin-account-lifecycle/index.ts
@@ -137,35 +157,42 @@ describe('v2.9.0 Wave 1 — admin-account-lifecycle Edge Function Security Harde
     });
   });
 
-  describe('P0-2: Strict project-scoped Vercel preview CORS regex & ALLOWED_ORIGINS', () => {
-    it('allows only PeopleInsight Vercel deployments and rejects arbitrary *.vercel.app origins', () => {
-      const regex = extractVercelPreviewRegex(EDGE_FN_SOURCE);
+  describe('P0-2 / v2.9.1: Strict static & ALLOWED_ORIGINS CORS allowlist (zero wildcard Vercel regex)', () => {
+    it('removes VERCEL_PREVIEW_ORIGIN_REGEX so third-party peopleinsight-*.vercel.app origins cannot bypass CORS', () => {
+      expect(EDGE_FN_SOURCE).not.toContain('VERCEL_PREVIEW_ORIGIN_REGEX');
+      expect(EDGE_FN_SOURCE).not.toMatch(/\.vercel\.app\$\//i);
 
-      const allowedOrigins = [
-        'https://peopleinsight.vercel.app',
-        'https://people-insight.vercel.app',
-        'https://peopleinsight-git-feat-v290-team.vercel.app',
-        'https://people-insight-pr-123-demo.vercel.app',
-        'https://PeopleInsight-Preview01.vercel.app',
-      ];
-      for (const origin of allowedOrigins) {
-        expect(regex.test(origin), `Expected allowed origin: ${origin}`).toBe(true);
-      }
+      const fnBody = extractIsAllowedOriginBody(EDGE_FN_SOURCE);
+      expect(fnBody).toContain('STATIC_ALLOWED_ORIGINS.has(origin)');
+      expect(fnBody).toContain('getConfiguredAllowedOrigins().has(origin)');
+      expect(fnBody).not.toContain('.test(');
 
+      // Static production & local dev origins allowed
+      expect(isStrictAllowedOrigin('https://peopleinsight.vercel.app')).toBe(true);
+      expect(isStrictAllowedOrigin('http://localhost:5173')).toBe(true);
+      expect(isStrictAllowedOrigin('http://127.0.0.1:5173')).toBe(true);
+
+      // Third-party & unconfigured Vercel preview deployments strictly blocked
       const blockedOrigins = [
+        'https://peopleinsight-attacker.vercel.app',
+        'https://people-insight-pr-123.vercel.app',
         'https://evil.vercel.app',
-        'https://attacker-peopleinsight.vercel.app',
-        'https://peopleinsightevil.vercel.app',
-        'https://peopleinsight2.vercel.app',
         'https://peopleinsight.vercel.app.evil.com',
-        'http://peopleinsight-preview.vercel.app',
-        'https://random-app-123.vercel.app',
-        'https://peopleinsight.evil.com',
+        'http://peopleinsight.vercel.app',
         '',
       ];
       for (const origin of blockedOrigins) {
-        expect(regex.test(origin), `Expected blocked origin: ${origin}`).toBe(false);
+        expect(isStrictAllowedOrigin(origin), `Expected blocked origin: ${origin}`).toBe(false);
       }
+
+      // Explicit ALLOWED_ORIGINS env entries are honored while wildcard '*' is ignored
+      const explicitEnv = 'https://staging.peopleinsight.example, *, https://preview.example';
+      expect(isStrictAllowedOrigin('https://staging.peopleinsight.example', explicitEnv)).toBe(true);
+      expect(isStrictAllowedOrigin('https://preview.example', explicitEnv)).toBe(true);
+      expect(isStrictAllowedOrigin('https://peopleinsight-attacker.vercel.app', explicitEnv)).toBe(
+        false,
+      );
+      expect(isStrictAllowedOrigin('*', explicitEnv)).toBe(false);
     });
 
     it('preserves static production/local-dev origins and parses ALLOWED_ORIGINS env safely', () => {
