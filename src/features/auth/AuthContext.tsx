@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { AuthContext, type AuthState } from '@/features/auth/useAuth';
 import { canAccessAdminPortal } from '@/features/rbac/usePermission';
-import { isSupabaseConfigured, supabase } from '@/lib/supabase';
+import { isSupabaseConfigured, requireSupabaseClient } from '@/lib/supabase';
 import type {
   CompanySummary,
   MyCompaniesResponse,
@@ -44,6 +44,15 @@ function isTransientNetworkError(err: unknown): boolean {
   );
 }
 
+function getSupabaseClientOrNull() {
+  if (!isSupabaseConfigured) return null;
+  try {
+    return requireSupabaseClient();
+  } catch {
+    return null;
+  }
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = React.useState(true);
   const [permissionsLoading, setPermissionsLoading] = React.useState(false);
@@ -84,7 +93,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const fetchCompaniesSafe = React.useCallback(async () => {
-    if (!supabase || !isSupabaseConfigured) {
+    const client = getSupabaseClientOrNull();
+    if (!client) {
       activeCompanyIdRef.current = null;
       companiesLoadedRef.current = false;
       setCompanies([]);
@@ -93,7 +103,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     try {
-      const { data, error } = await supabase.rpc('get_my_companies');
+      const { data, error } = await client.rpc('get_my_companies');
       if (error || !data) {
         activeCompanyIdRef.current = null;
         companiesLoadedRef.current = false;
@@ -121,7 +131,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const fetchPermissionsSafe = React.useCallback(
     async (options?: { manageLoading?: boolean }): Promise<MyPermissionsResponse | null> => {
       const manageLoading = options?.manageLoading ?? true;
-      if (!supabase || !isSupabaseConfigured) {
+      const client = getSupabaseClientOrNull();
+      if (!client) {
         permissionsRef.current = null;
         setPermissions(null);
         setPermissionsError(null);
@@ -130,7 +141,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       if (manageLoading) setPermissionsLoading(true);
       try {
-        const { data, error } = await supabase.rpc('get_my_permissions');
+        const { data, error } = await client.rpc('get_my_permissions');
         if (error || !data) {
           // Additive & backward-compatible if migration 0013 is not applied yet
           permissionsRef.current = null;
@@ -159,8 +170,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const loadSessionContext = React.useCallback(
     async (options?: { force?: boolean }): Promise<SessionContext | null> => {
-      const client = supabase;
-      if (!client || !isSupabaseConfigured) {
+      const client = getSupabaseClientOrNull();
+      if (!client) {
         contextRef.current = null;
         setContext(null);
         setPermissionsLoading(false);
@@ -306,9 +317,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     let mounted = true;
     void loadSessionContext();
 
-    if (!supabase) return;
+    const client = getSupabaseClientOrNull();
+    if (!client) return;
 
-    const { data: subscription } = supabase.auth.onAuthStateChange((event) => {
+    const { data: subscription } = client.auth.onAuthStateChange((event) => {
       if (!mounted) return;
       if (event === 'SIGNED_OUT') {
         contextRef.current = null;
@@ -336,7 +348,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signIn = React.useCallback(
     async (email: string, password: string) => {
-      if (!supabase || !isSupabaseConfigured) {
+      const client = getSupabaseClientOrNull();
+      if (!client) {
         return {
           ok: false,
           error:
@@ -348,7 +361,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setAuthNotice(null);
       signInCycleRef.current = { resolved: false, context: null };
       try {
-        const { error } = await supabase.auth.signInWithPassword({
+        const { error } = await client.auth.signInWithPassword({
           email: email.trim(),
           password,
         });
@@ -388,22 +401,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const signOut = React.useCallback(async () => {
-    if (supabase) {
-      await supabase.auth.signOut();
+    const client = getSupabaseClientOrNull();
+    if (client) {
+      await client.auth.signOut();
     }
     clearSessionState(null);
   }, [clearSessionState]);
 
   const switchCompany = React.useCallback(
     async (companyId: string) => {
-      if (!supabase || !isSupabaseConfigured) {
+      const client = getSupabaseClientOrNull();
+      if (!client) {
         return { ok: false, error: 'Supabase belum dikonfigurasi.' };
       }
       const seq = ++switchSeqRef.current;
       setSwitchingCompany(true);
       setPermissionsLoading(true);
       try {
-        const { error } = await supabase.rpc('switch_active_company', {
+        const { error } = await client.rpc('switch_active_company', {
           p_company_id: companyId,
         });
         // Discard stale response if another switch started after this one
@@ -423,7 +438,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           return { ok: false, error: 'Permintaan perpindahan perusahaan tergantikan.' };
         }
         if (loadedPerms?.is_suspended === true) {
-          await supabase.auth.signOut();
+          await client.auth.signOut();
           clearSessionState(SUSPENDED_ACCOUNT_NOTICE);
           return { ok: false, error: SUSPENDED_ACCOUNT_NOTICE };
         }
@@ -450,8 +465,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const refreshPermissions = React.useCallback(async () => {
     const loadedPerms = await fetchPermissionsSafe({ manageLoading: true });
-    if (loadedPerms?.is_suspended === true && supabase) {
-      await supabase.auth.signOut();
+    if (loadedPerms?.is_suspended === true) {
+      const client = getSupabaseClientOrNull();
+      if (client) {
+        await client.auth.signOut();
+      }
       clearSessionState(SUSPENDED_ACCOUNT_NOTICE);
     }
   }, [clearSessionState, fetchPermissionsSafe]);

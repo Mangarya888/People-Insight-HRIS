@@ -4,7 +4,7 @@ import {
   getMyApprovalInbox,
 } from '@/features/approvals/approvalEngineService';
 import { useCompanyRealtimeSync } from '@/hooks/useCompanyRealtimeSync';
-import { isSupabaseConfigured, supabase } from '@/lib/supabase';
+import { isSupabaseConfigured, requireSupabaseClient } from '@/lib/supabase';
 import type { UserRole } from '@/types/domain';
 
 interface UseSidebarPendingCountsOptions {
@@ -28,8 +28,14 @@ async function countDomainPendingHr(
   table: 'leave_requests' | 'attendance_correction_requests' | 'overtime_requests',
   companyId: string,
 ): Promise<number | null> {
-  if (!supabase || typeof supabase.from !== 'function') return null;
-  const { count, error } = await supabase
+  let client;
+  try {
+    client = requireSupabaseClient();
+  } catch {
+    return null;
+  }
+  if (!client || typeof client.from !== 'function') return null;
+  const { count, error } = await client
     .from(table)
     .select('id', { count: 'exact', head: true })
     .eq('company_id', companyId)

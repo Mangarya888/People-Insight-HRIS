@@ -294,7 +294,9 @@ describe('G15-B.1 Payroll Management Frontend Audit & Remediation', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Pratinjau PDF/i }));
     expect(previewUrlMock).toHaveBeenCalledWith(slip, 'SGD');
-    expect(screen.getByTitle('Pratinjau Slip Gaji PDF')).toBeInTheDocument();
+    expect(screen.queryByTitle('Pratinjau Slip Gaji PDF')).not.toBeInTheDocument();
+    expect(screen.getByTestId('mobile-payslip-preview')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Buka PDF di Tab Baru/i })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Unduh slip PDF/i }));
     expect(downloadPdfMock).toHaveBeenCalledWith(slip, 'SGD');

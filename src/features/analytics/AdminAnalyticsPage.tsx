@@ -597,9 +597,9 @@ export function AdminAnalyticsPage() {
               >
                 <div className="h-[260px] md:h-[300px] w-full min-w-0 overflow-hidden">
                   <ResponsiveContainer width="100%" height="100%">
-                    <LineChart data={weeklyChartData} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
+                    <LineChart data={weeklyChartData} margin={{ top: 8, right: 12, left: -4, bottom: 6 }}>
                       <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
-                      <XAxis dataKey="minggu" tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} axisLine={{ stroke: 'var(--border)' }} tickLine={false} />
+                      <XAxis dataKey="minggu" tickMargin={8} padding={{ left: 8, right: 8 }} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} axisLine={{ stroke: 'var(--border)' }} tickLine={false} />
                       <YAxis domain={[0, 100]} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} axisLine={false} tickLine={false} unit="%" />
                       <Tooltip contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px', fontSize: '12px' }} />
                       <ReferenceLine

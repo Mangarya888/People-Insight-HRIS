@@ -57,7 +57,7 @@ export function EmployeeDashboardPage() {
       try {
         const [sumRes, attRes] = await Promise.all([
           getMySummary(),
-          getMyTodayAttendance(context.employee_id),
+          getMyTodayAttendance(context.employee_id, activeTimezone),
         ]);
         if (active) {
           setSummary(sumRes);
@@ -73,7 +73,7 @@ export function EmployeeDashboardPage() {
     return () => {
       active = false;
     };
-  }, [context?.employee_id]);
+  }, [context?.employee_id, activeTimezone]);
 
   const quickActions = [
     {

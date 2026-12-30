@@ -328,6 +328,10 @@ export function AppRouter() {
             }
           >
             <Route path="/admin/group-dashboard" element={<AdminGroupDashboardPage />} />
+            <Route
+              path="/admin/group"
+              element={<Navigate to="/admin/group-dashboard" replace />}
+            />
           </Route>
 
           <Route

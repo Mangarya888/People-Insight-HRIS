@@ -324,11 +324,12 @@ export function AdminDashboardPage() {
                 <ResponsiveContainer width="100%" height="100%">
                   <ComposedChart
                     data={weeklyTrendData}
-                    margin={{ top: 8, right: 12, left: -16, bottom: 0 }}
+                    margin={{ top: 8, right: 12, left: -4, bottom: 6 }}
                   >
                     <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
                     <XAxis
                       dataKey="minggu"
+                      tickMargin={8}
                       tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }}
                       axisLine={{ stroke: 'var(--border)' }}
                       tickLine={false}

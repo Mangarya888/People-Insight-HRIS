@@ -62,6 +62,7 @@ export function ProtectedRoute({
   const {
     loading,
     permissionsLoading,
+    switchingCompany,
     context,
     permissions,
     activeCompanyId,
@@ -69,8 +70,13 @@ export function ProtectedRoute({
     companySwitchNonce,
   } = useAuth();
   const companyOutletKey = `${activeCompanyId ?? 'default'}-${companySwitchNonce ?? 0}`;
+  const requiresPermissions = Boolean(requiredPermissions && requiredPermissions.length > 0);
 
-  if (loading || (permissionsLoading && !permissions)) {
+  if (
+    loading ||
+    switchingCompany ||
+    (permissionsLoading && (!permissions || requiresPermissions))
+  ) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background p-6">
         <div className="space-y-2 text-center" aria-busy="true">
@@ -89,7 +95,7 @@ export function ProtectedRoute({
     return <MembershipRevokedGate />;
   }
 
-  if (requiredPermissions && requiredPermissions.length > 0) {
+  if (requiresPermissions && requiredPermissions) {
     const allowed = evaluateOperationalPermissions(
       permissions,
       context.role,

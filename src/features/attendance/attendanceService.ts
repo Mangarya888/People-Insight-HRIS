@@ -1,5 +1,5 @@
 import { mapFriendlyError } from '@/lib/friendlyErrors';
-import { getTodayWitaISO } from '@/lib/geo';
+import { getTodayInTimezoneISO } from '@/lib/geo';
 import { requireSupabaseClient } from '@/lib/supabase';
 import type { AttendanceRecord, LeaveRequest, OfficeLocation } from '@/types/domain';
 
@@ -44,11 +44,12 @@ export async function adminSetOffice(input: {
 
 export async function getMyTodayApprovedLeave(
   employeeId: string | null | undefined,
+  timezone?: string,
 ): Promise<LeaveRequest | null> {
   const normalizedId = typeof employeeId === 'string' ? employeeId.trim() : '';
   if (!normalizedId) return null;
   const client = requireSupabaseClient();
-  const today = getTodayWitaISO();
+  const today = getTodayInTimezoneISO(timezone);
   const { data, error } = await client
     .from('leave_requests')
     .select('*')
@@ -65,11 +66,12 @@ export async function getMyTodayApprovedLeave(
 
 export async function getMyTodayAttendance(
   employeeId: string | null | undefined,
+  timezone?: string,
 ): Promise<AttendanceRecord | null> {
   const normalizedId = typeof employeeId === 'string' ? employeeId.trim() : '';
   if (!normalizedId) return null;
   const client = requireSupabaseClient();
-  const today = getTodayWitaISO();
+  const today = getTodayInTimezoneISO(timezone);
   const prevDate = new Date(Date.parse(`${today}T00:00:00Z`) - 86_400_000)
     .toISOString()
     .slice(0, 10);

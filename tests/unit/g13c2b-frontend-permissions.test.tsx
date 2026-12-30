@@ -339,7 +339,7 @@ describe('G13C.2B — Frontend Operational Permission & Delegated Queue Alignmen
       </AuthContext.Provider>,
     );
 
-    expect(screen.queryByRole('tab', { name: /Import CSV/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: /Impor CSV/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: /Pipeline ETL/i })).not.toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /Laporan CSV/i })).toBeInTheDocument();
     expect(screen.getByText('Laporan Payroll Final (Simulasi)')).toBeInTheDocument();

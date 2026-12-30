@@ -30,7 +30,7 @@ export function EtlPipelineTab({
   onToast,
 }: EtlPipelineTabProps) {
   const [etlMode, setEtlMode] = React.useState<'incremental' | 'full'>('incremental');
-  const [etlStart, setEtlStart] = React.useState('2026-11-01');
+  const [etlStart, setEtlStart] = React.useState(() => `${todayIso.slice(0, 7)}-01`);
   const [etlEnd, setEtlEnd] = React.useState(todayIso);
   const [runningEtl, setRunningEtl] = React.useState(false);
   const [retryingRunId, setRetryingRunId] = React.useState<string | null>(null);

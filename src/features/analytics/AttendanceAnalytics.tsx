@@ -91,9 +91,9 @@ export function AttendanceAnalytics({
           ) : (
             <div className="h-[280px] w-full min-w-0 overflow-hidden">
               <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={trends}>
+                <LineChart data={trends} margin={{ top: 8, right: 12, left: 0, bottom: 6 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                  <XAxis dataKey="week" tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
+                  <XAxis dataKey="week" tickMargin={8} padding={{ left: 8, right: 8 }} tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
                   <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} />
                   <Tooltip contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px', fontSize: '12px' }} />
                   <Line type="monotone" dataKey="present" name="Hadir" stroke="var(--chart-1)" strokeWidth={2} />

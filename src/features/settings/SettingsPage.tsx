@@ -11,7 +11,7 @@ import { changePasswordSchema } from '@/features/employees/employeeSchemas';
 import { resolveActiveCompanyRoleLabel } from '@/lib/format';
 import { mapFriendlyError } from '@/lib/friendlyErrors';
 import { requestBrowserLocation } from '@/lib/geo';
-import { supabase } from '@/lib/supabase';
+import { requireSupabaseClient } from '@/lib/supabase';
 import type { UserRole } from '@/types/domain';
 
 interface SettingsPageProps {
@@ -180,13 +180,16 @@ export function SettingsPage({ role }: SettingsPageProps) {
       return;
     }
 
-    if (!supabase) {
+    let client;
+    try {
+      client = requireSupabaseClient();
+    } catch {
       setErrorMsg('Koneksi Supabase belum tersedia.');
       return;
     }
 
     setSubmitting(true);
-    const { error } = await supabase.auth.updateUser({
+    const { error } = await client.auth.updateUser({
       password: parsed.data.new_password,
       data: { must_change_password: false },
     });

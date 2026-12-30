@@ -136,8 +136,8 @@ export function EmployeeAttendancePage() {
     try {
       const [off, todayRec, approvedLv, hist, scheds] = await Promise.all([
         getActiveOffice(),
-        getMyTodayAttendance(employeeId),
-        getMyTodayApprovedLeave(employeeId),
+        getMyTodayAttendance(employeeId, activeTimezone),
+        getMyTodayApprovedLeave(employeeId, activeTimezone),
         listMyAttendances(employeeId),
         listEmployeeSchedules({ startDate: today, endDate: endRange }).catch(
           () => [] as EmployeeSchedule[],

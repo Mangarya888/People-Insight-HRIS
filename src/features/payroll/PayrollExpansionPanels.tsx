@@ -59,7 +59,7 @@ export function PayrollOffcyclePanel({
   const activeTimezone = activeCompany?.timezone ?? 'Asia/Makassar';
   const [selectedRun, setSelectedRun] = React.useState<PayrollOffcycleRun | null>(null);
   const [items, setItems] = React.useState<PayrollOffcycleItem[]>([]);
-  const [thrDate, setThrDate] = React.useState('2026-12-20');
+  const [thrDate, setThrDate] = React.useState(() => getTodayInTimezoneISO(activeTimezone));
   const [thrIdemKey, setThrIdemKey] = React.useState(
     () => `THR-${getTodayInTimezoneISO(activeTimezone)}`,
   );

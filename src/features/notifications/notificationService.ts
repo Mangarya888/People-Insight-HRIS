@@ -1,13 +1,13 @@
 import { mapFriendlyError } from '@/lib/friendlyErrors';
-import { supabase } from '@/lib/supabase';
+import { requireSupabaseClient } from '@/lib/supabase';
 import type { NotificationsResponse } from '@/types/domain';
 
 export async function getMyNotifications(
   unreadOnly = false,
   limit = 30,
 ): Promise<NotificationsResponse> {
-  if (!supabase) return { unread_count: 0, items: [] };
-  const { data, error } = await supabase.rpc('get_my_notifications', {
+  const client = requireSupabaseClient();
+  const { data, error } = await client.rpc('get_my_notifications', {
     p_unread_only: unreadOnly,
     p_limit: limit,
   });
@@ -20,15 +20,15 @@ export async function getMyNotifications(
 }
 
 export async function markNotificationRead(notificationId: string): Promise<void> {
-  if (!supabase) return;
-  const { error } = await supabase.rpc('mark_notification_read', {
+  const client = requireSupabaseClient();
+  const { error } = await client.rpc('mark_notification_read', {
     p_notification_id: notificationId,
   });
   if (error) throw new Error(mapFriendlyError(error));
 }
 
 export async function markAllNotificationsRead(): Promise<void> {
-  if (!supabase) return;
-  const { error } = await supabase.rpc('mark_all_notifications_read');
+  const client = requireSupabaseClient();
+  const { error } = await client.rpc('mark_all_notifications_read');
   if (error) throw new Error(mapFriendlyError(error));
 }
