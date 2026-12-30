@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import {
   ArrowUpRight,
   CalendarClock,
+  CalendarHeart,
   CalendarOff,
   Check,
   CheckCircle2,
@@ -25,6 +26,7 @@ import {
 } from '@/features/dashboard/components/todayAttendanceHelpers';
 import type {
   AttendanceRecord,
+  CompanyHoliday,
   Employee,
   EmployeeSchedule,
   LeaveRequest,
@@ -35,6 +37,7 @@ interface TodayAttendanceExceptionPanelProps {
   todayAttendances: AttendanceRecord[];
   approvedLeavesToday: LeaveRequest[];
   todaySchedules?: EmployeeSchedule[];
+  todayHoliday?: CompanyHoliday | null;
   nowLocalTimeHHMM?: string;
   canManageSchedules?: boolean;
   todayIso: string;
@@ -47,12 +50,14 @@ export function TodayAttendanceExceptionPanel({
   todayAttendances,
   approvedLeavesToday,
   todaySchedules,
+  todayHoliday = null,
   nowLocalTimeHHMM,
   canManageSchedules = true,
   todayIso,
   activeTimezone,
   loading = false,
 }: TodayAttendanceExceptionPanelProps) {
+  const isCompanyHolidayToday = Boolean(todayHoliday && todayHoliday.is_active !== false);
   const effectiveNowHHMM = React.useMemo(
     () => nowLocalTimeHHMM ?? getNowHHMMInTimezone(activeTimezone),
     [nowLocalTimeHHMM, activeTimezone],
@@ -78,8 +83,9 @@ export function TodayAttendanceExceptionPanel({
     ],
   );
 
-  const defaultTab: TodayExceptionTab =
-    classified.notCheckedIn.length > 0 || classified.upcomingShift.length > 0
+  const defaultTab: TodayExceptionTab = isCompanyHolidayToday
+    ? 'present'
+    : classified.notCheckedIn.length > 0 || classified.upcomingShift.length > 0
       ? 'not_present'
       : classified.late.length > 0
         ? 'late'
@@ -157,7 +163,12 @@ export function TodayAttendanceExceptionPanel({
     count: number;
     icon: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
   }> = [
-    { id: 'not_present', label: 'Belum Hadir', count: classified.notCheckedIn.length, icon: UserX },
+    {
+      id: 'not_present',
+      label: 'Belum Hadir',
+      count: isCompanyHolidayToday ? 0 : classified.notCheckedIn.length,
+      icon: UserX,
+    },
     { id: 'late', label: 'Terlambat', count: classified.late.length, icon: ClockAlert },
     { id: 'on_leave', label: 'Sedang Izin/Cuti', count: classified.onLeave.length, icon: CalendarOff },
     { id: 'present', label: 'Sudah Hadir', count: classified.present.length, icon: CheckCircle2 },
@@ -238,6 +249,25 @@ export function TodayAttendanceExceptionPanel({
         </Link>
       </div>
 
+      {isCompanyHolidayToday && todayHoliday ? (
+        <div
+          role="status"
+          data-testid="company-holiday-banner"
+          className="flex items-start gap-2.5 rounded-lg border border-[var(--info-border)] bg-[var(--info-bg)]/60 px-4 py-3 text-xs text-[var(--info-text)]"
+        >
+          <CalendarHeart className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <div>
+            <p className="font-semibold">
+              Hari Libur Perusahaan: {todayHoliday.name}
+            </p>
+            <p className="mt-0.5">
+              Hari ini ({formatDateID(todayIso)}) terdaftar sebagai hari libur aktif perusahaan.
+              Karyawan tidak ditandai sebagai Belum Hadir dan tidak memotong kuota cuti tahunan.
+            </p>
+          </div>
+        </div>
+      ) : null}
+
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div
           role="tablist"
@@ -302,9 +332,14 @@ export function TodayAttendanceExceptionPanel({
       ) : (
         <div className="max-h-[380px] overflow-y-auto divide-y divide-border rounded-lg border border-border">
           {activeTab === 'not_present' ? (
-            filteredOverdue.length === 0 &&
-            filteredUpcoming.length === 0 &&
-            filteredDayOff.length === 0 ? (
+            isCompanyHolidayToday && todayHoliday ? (
+              <p className="px-4 py-6 text-center text-xs text-muted-foreground">
+                Tidak ada peringatan Belum Hadir karena hari ini adalah Hari Libur Perusahaan (
+                {todayHoliday.name}).
+              </p>
+            ) : filteredOverdue.length === 0 &&
+              filteredUpcoming.length === 0 &&
+              filteredDayOff.length === 0 ? (
               <p className="px-4 py-6 text-center text-xs text-muted-foreground">
                 {classified.notCheckedIn.length === 0 &&
                 classified.upcomingShift.length === 0 &&

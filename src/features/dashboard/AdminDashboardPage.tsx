@@ -88,6 +88,7 @@ export function AdminDashboardPage() {
     totalEmployees,
     todayAttendances,
     todaySchedules,
+    todayHoliday,
     pendingLeaves,
     approvedLeavesToday,
     pendingOvertimeCount,
@@ -259,6 +260,7 @@ export function AdminDashboardPage() {
             todayAttendances={todayAttendances}
             approvedLeavesToday={approvedLeavesToday}
             todaySchedules={todaySchedules}
+            todayHoliday={todayHoliday}
             canManageSchedules={canManageAttendance}
             todayIso={todayLocal}
             activeTimezone={activeTimezone}

@@ -23,8 +23,13 @@ import {
   computeApprovalMttaHours,
 } from '@/features/approvals/approvalMonitoringHelpers';
 import { ApprovalBottleneckChart } from '@/features/approvals/components/ApprovalBottleneckChart';
+import { UnifiedHrActionQueueTab } from '@/features/approvals/components/UnifiedHrActionQueueTab';
+import { buildUnifiedHrActionQueue } from '@/features/approvals/components/unifiedHrQueueHelpers';
+import * as attendanceCorrectionService from '@/features/attendance/attendanceCorrectionService';
 import { useAuth } from '@/features/auth/useAuth';
-import { listDepartments } from '@/features/employees/employeeService';
+import * as employeeService from '@/features/employees/employeeService';
+import * as leaveService from '@/features/leaves/leaveService';
+import * as overtimeService from '@/features/overtime/overtimeService';
 import { usePermission } from '@/features/rbac/usePermission';
 import { buildSafeCsv, triggerCsvDownload } from '@/lib/csv';
 import { formatDateID } from '@/lib/format';
@@ -35,8 +40,12 @@ import type {
   ApprovalModuleType,
   ApprovalMonitoringRow,
   ApprovalStepDecisionRow,
+  AttendanceCorrectionRequest,
   Department,
+  Employee,
+  LeaveRequest,
   MyApprovalHistoryRow,
+  OvertimeRequest,
 } from '@/types/domain';
 
 export function AdminApprovalMonitoringPage() {
@@ -46,15 +55,24 @@ export function AdminApprovalMonitoringPage() {
   const canEscalateAccess = usePermission('access_control.manage', 'any').allowed;
   const canEscalateLeave = usePermission('leave.manage', 'any').allowed;
   const canEscalateAttendance = usePermission('attendance.manage', 'any').allowed;
+  const canManageOvertime = usePermission('overtime.manage', 'any').allowed;
+  const canViewEmployees = usePermission('employee.view', 'any').allowed;
   const canEscalatePayroll = usePermission('payroll.approve', 'any').allowed;
   const canEscalate =
     canEscalateAccess || canEscalateLeave || canEscalateAttendance || canEscalatePayroll;
 
-  const [activeTab, setActiveTab] = React.useState<'monitoring' | 'inbox' | 'history'>('monitoring');
+  const [activeTab, setActiveTab] = React.useState<
+    'monitoring' | 'hr_queue' | 'inbox' | 'history'
+  >('monitoring');
   const [rows, setRows] = React.useState<ApprovalMonitoringRow[]>([]);
   const [inboxRows, setInboxRows] = React.useState<ApprovalInboxItem[]>([]);
   const [myHistoryRows, setMyHistoryRows] = React.useState<MyApprovalHistoryRow[]>([]);
   const [departments, setDepartments] = React.useState<Department[]>([]);
+  const [hrLeaves, setHrLeaves] = React.useState<LeaveRequest[]>([]);
+  const [hrOvertimes, setHrOvertimes] = React.useState<OvertimeRequest[]>([]);
+  const [hrCorrections, setHrCorrections] = React.useState<AttendanceCorrectionRequest[]>([]);
+  const [employees, setEmployees] = React.useState<Employee[]>([]);
+  const [hrQueueLoading, setHrQueueLoading] = React.useState(false);
   const [moduleFilter, setModuleFilter] = React.useState<ApprovalModuleType | ''>('');
   const [statusFilter, setStatusFilter] = React.useState('');
   const [departmentFilter, setDepartmentFilter] = React.useState('');
@@ -78,9 +96,69 @@ export function AdminApprovalMonitoringPage() {
   const [historyLoading, setHistoryLoading] = React.useState(false);
   const [historyRows, setHistoryRows] = React.useState<ApprovalStepDecisionRow[]>([]);
 
+  const loadUnifiedHrQueue = React.useCallback(async () => {
+    setHrQueueLoading(true);
+    const safeOpt = async <T,>(enabled: boolean, run: () => Promise<T>, fallback: T): Promise<T> => {
+      if (!enabled) return fallback;
+      try {
+        return await run();
+      } catch {
+        return fallback;
+      }
+    };
+    try {
+      const [leavesData, otData, corrData, empData] = await Promise.all([
+        safeOpt(
+          canEscalateLeave,
+          () => leaveService.listAdminLeaves({ page: 1, pageSize: 100 }),
+          [] as LeaveRequest[],
+        ),
+        safeOpt(
+          canManageOvertime || canEscalateAttendance,
+          () =>
+            overtimeService.listAdminOvertimeRequests({
+              status: 'pending',
+              page: 1,
+              pageSize: 100,
+            }),
+          [] as OvertimeRequest[],
+        ),
+        safeOpt(
+          canEscalateAttendance,
+          () =>
+            attendanceCorrectionService.listAdminAttendanceCorrections({
+              status: 'pending',
+              page: 1,
+              pageSize: 100,
+            }),
+          [] as AttendanceCorrectionRequest[],
+        ),
+        safeOpt(
+          canViewEmployees,
+          () => employeeService.listEmployees(activeCompanyId, { page: 1, pageSize: 200 }),
+          [] as Employee[],
+        ),
+      ]);
+      setHrLeaves(leavesData ?? []);
+      setHrOvertimes(otData ?? []);
+      setHrCorrections(corrData ?? []);
+      setEmployees(empData ?? []);
+    } finally {
+      setHrQueueLoading(false);
+    }
+  }, [
+    activeCompanyId,
+    canEscalateAttendance,
+    canEscalateLeave,
+    canManageOvertime,
+    canViewEmployees,
+  ]);
+
   const loadMonitoring = React.useCallback(async () => {
     setLoading(true);
     setErrorMsg(null);
+    // Load unified HR domain queues in parallel without blocking primary SLA/MTTA table
+    void loadUnifiedHrQueue();
     try {
       const [data, depts, inbox, myHist] = await Promise.all([
         getApprovalMonitoring({
@@ -89,7 +167,7 @@ export function AdminApprovalMonitoringPage() {
           onlyOverdue,
           departmentId: departmentFilter || null,
         }),
-        Promise.resolve(listDepartments()).catch(() => [] as Department[]),
+        Promise.resolve(employeeService.listDepartments()).catch(() => [] as Department[]),
         Promise.resolve(getMyApprovalInbox()).catch(() => [] as ApprovalInboxItem[]),
         Promise.resolve(getMyApprovalHistory(50)).catch(() => [] as MyApprovalHistoryRow[]),
       ]);
@@ -104,7 +182,7 @@ export function AdminApprovalMonitoringPage() {
     } finally {
       setLoading(false);
     }
-  }, [moduleFilter, statusFilter, onlyOverdue, departmentFilter]);
+  }, [moduleFilter, statusFilter, onlyOverdue, departmentFilter, loadUnifiedHrQueue]);
 
   React.useEffect(() => {
     void loadMonitoring();
@@ -177,6 +255,17 @@ export function AdminApprovalMonitoringPage() {
   const pendingCount = rows.filter((r) => r.overall_status === 'pending').length;
   const overdueCount = rows.filter((r) => r.is_overdue).length;
   const escalatedCount = rows.filter((r) => r.escalated_count > 0).length;
+  const unifiedHrQueueItems = React.useMemo(
+    () =>
+      buildUnifiedHrActionQueue({
+        leaves: hrLeaves,
+        overtimes: hrOvertimes,
+        corrections: hrCorrections,
+        employees,
+        departments,
+      }),
+    [hrLeaves, hrOvertimes, hrCorrections, employees, departments],
+  );
   const mtta = React.useMemo(() => computeApprovalMttaHours(rows), [rows]);
   const bottleneckData = React.useMemo(() => buildApprovalBottleneckByModule(rows), [rows]);
   const activeCompanyName =
@@ -314,6 +403,19 @@ export function AdminApprovalMonitoringPage() {
           <button
             type="button"
             role="tab"
+            aria-selected={activeTab === 'hr_queue'}
+            onClick={() => setActiveTab('hr_queue')}
+            className={`border-b-2 pb-2.5 text-sm font-medium ${
+              activeTab === 'hr_queue'
+                ? 'border-primary text-foreground'
+                : 'border-transparent text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            Antrean Tindakan HR ({unifiedHrQueueItems.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
             aria-selected={activeTab === 'inbox'}
             onClick={() => setActiveTab('inbox')}
             className={`border-b-2 pb-2.5 text-sm font-medium ${
@@ -339,7 +441,15 @@ export function AdminApprovalMonitoringPage() {
           </button>
         </div>
 
-        {activeTab === 'inbox' ? (
+        {activeTab === 'hr_queue' ? (
+          <UnifiedHrActionQueueTab
+            items={unifiedHrQueueItems}
+            loading={hrQueueLoading}
+            onChanged={loadMonitoring}
+            onError={setErrorMsg}
+            onToast={setToastMsg}
+          />
+        ) : activeTab === 'inbox' ? (
           inboxRows.length === 0 ? (
             <div className="rounded-[10px] border border-border bg-card p-8 text-center text-sm text-muted-foreground">
               Tidak ada pengajuan yang menunggu tindakan Anda pada perusahaan aktif.

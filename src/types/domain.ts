@@ -410,6 +410,15 @@ export interface Shift {
   is_active: boolean;
 }
 
+export interface CompanyHoliday {
+  id: string;
+  company_id: string;
+  holiday_date: string;
+  name: string;
+  is_active: boolean;
+  created_at: string;
+}
+
 export interface ShiftTemplateSlot {
   id: string;
   template_id: string;

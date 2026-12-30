@@ -120,11 +120,11 @@ describe('v2.9.1 — ErrorBoundary Resilience, HSTS/CSP, Robots/Meta & Consisten
     expect(html).toMatch(/<meta\s+name="description"\s+content="[^"]{20,}"/i);
     expect(html).not.toContain('fonts.googleapis.com');
 
-    // package.json version
+    // package.json version (semver >= 2.9.1; bumped to 3.0.0 in v3.0.0 Wave C)
     const pkg = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8')) as {
       version: string;
     };
-    expect(pkg.version).toBe('2.9.1');
+    expect(pkg.version).toBe('3.0.0');
 
     // window.open noopener,noreferrer consistency
     const empPayrollSrc = readFileSync(

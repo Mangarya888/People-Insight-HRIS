@@ -14,13 +14,20 @@ import { listEmployees } from '@/features/employees/employeeService';
 import { listAdminLeaves } from '@/features/leaves/leaveService';
 import { listAdminOvertimeRequests } from '@/features/overtime/overtimeService';
 import * as payrollService from '@/features/payroll/payrollService';
+import * as companyHolidayService from '@/features/workforce/companyHolidayService';
 import * as workforceService from '@/features/workforce/workforceService';
 import { useCompanyRealtimeSync } from '@/hooks/useCompanyRealtimeSync';
 import { formatDateID } from '@/lib/format';
 import { mapFriendlyError } from '@/lib/friendlyErrors';
 import { getTodayInTimezoneISO } from '@/lib/geo';
 import { isSupabaseConfigured } from '@/lib/supabase';
-import type { AttendanceRecord, Employee, EmployeeSchedule, LeaveRequest } from '@/types/domain';
+import type {
+  AttendanceRecord,
+  CompanyHoliday,
+  Employee,
+  EmployeeSchedule,
+  LeaveRequest,
+} from '@/types/domain';
 
 export interface QuickStartMilestones {
   hasOffice: boolean;
@@ -84,6 +91,7 @@ export function useAdminDashboardData(
   const [totalEmployees, setTotalEmployees] = React.useState(0);
   const [todayAttendances, setTodayAttendances] = React.useState<AttendanceRecord[]>([]);
   const [todaySchedules, setTodaySchedules] = React.useState<EmployeeSchedule[]>([]);
+  const [todayHoliday, setTodayHoliday] = React.useState<CompanyHoliday | null>(null);
   const [hasOfficeConfigured, setHasOfficeConfigured] = React.useState(hasCompanyWorkHours);
   const [hasSalaryComponents, setHasSalaryComponents] = React.useState(false);
   const [hasPayrollPeriods, setHasPayrollPeriods] = React.useState(false);
@@ -130,7 +138,7 @@ export function useAdminDashboardData(
   // Non-blocking fail-silent loader for cross-module pending counts & SLA alerts
   const loadCrossModulePending = React.useCallback(async () => {
     if (!isSupabaseConfigured) return;
-    const [otRes, corrRes, slaRes, schedRes, officeRes, salRes, payPerRes] =
+    const [otRes, corrRes, slaRes, schedRes, officeRes, salRes, payPerRes, holRes] =
       await Promise.allSettled([
         safeOptionalCall(
           canViewOvertime,
@@ -171,6 +179,15 @@ export function useAdminDashboardData(
           () => payrollService.listPayrollPeriods(),
           [],
         ),
+        safeOptionalCall(
+          canViewAttendance || canViewLeaves,
+          () =>
+            companyHolidayService.listCompanyHolidays({
+              dateIso: todayLocal,
+              onlyActive: true,
+            }),
+          [] as CompanyHoliday[],
+        ),
       ]);
 
     if (otRes.status === 'fulfilled') {
@@ -194,11 +211,15 @@ export function useAdminDashboardData(
     if (payPerRes.status === 'fulfilled') {
       setHasPayrollPeriods(Array.isArray(payPerRes.value) && payPerRes.value.length > 0);
     }
+    if (holRes.status === 'fulfilled') {
+      setTodayHoliday(Array.isArray(holRes.value) ? (holRes.value[0] ?? null) : null);
+    }
   }, [
     canViewOvertime,
     canViewCorrections,
     canViewMonitoring,
     canViewAttendance,
+    canViewLeaves,
     canViewPayroll,
     hasCompanyWorkHours,
     todayLocal,
@@ -353,6 +374,7 @@ export function useAdminDashboardData(
     totalEmployees,
     todayAttendances,
     todaySchedules,
+    todayHoliday,
     pendingLeaves,
     approvedLeavesToday,
     pendingOvertimeCount,

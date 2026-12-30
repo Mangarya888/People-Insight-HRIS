@@ -6,8 +6,14 @@ import { Button } from '@/components/ui/button';
 import { useAuth } from '@/features/auth/useAuth';
 import { listDepartments } from '@/features/employees/employeeService';
 import { AdminShiftsPage } from '@/features/workforce/AdminShiftsPage';
+import * as companyHolidayService from '@/features/workforce/companyHolidayService';
 import { BulkShiftAssignModal } from '@/features/workforce/components/BulkShiftAssignModal';
+import { CompanyHolidaysTab } from '@/features/workforce/components/CompanyHolidaysTab';
 import { CopyScheduleModal } from '@/features/workforce/components/CopyScheduleModal';
+import {
+  getMondayOfIsoWeek,
+  shiftIsoDateDays,
+} from '@/features/workforce/components/rosterMatrixHelpers';
 import { ScheduleCalendar } from '@/features/workforce/ScheduleCalendar';
 import { ShiftTemplateManager } from '@/features/workforce/ShiftTemplateManager';
 import {
@@ -21,6 +27,7 @@ import {
 import { formatDateID } from '@/lib/format';
 import { getTodayInTimezoneISO } from '@/lib/geo';
 import type {
+  CompanyHoliday,
   Department,
   Employee,
   EmployeeSchedule,
@@ -30,20 +37,27 @@ import type {
   WorkforcePolicy,
 } from '@/types/domain';
 
-type SchedulingTab = 'calendar' | 'shifts' | 'templates' | 'history';
+type SchedulingTab = 'calendar' | 'shifts' | 'templates' | 'holidays' | 'history';
 
 function getDateWindow(anchor: string, mode: 'week' | 'month'): { startDate: string; endDate: string } {
   const base = new Date(`${anchor}T00:00:00Z`);
   if (Number.isNaN(base.getTime())) return { startDate: anchor, endDate: anchor };
   if (mode === 'week') {
-    const end = new Date(base.getTime() + 6 * 86_400_000);
-    return { startDate: anchor, endDate: end.toISOString().slice(0, 10) };
+    const mondayIso = getMondayOfIsoWeek(anchor);
+    // Include Sunday before Monday so standby replacement fatigue check sees yesterday's night shift on Monday
+    return {
+      startDate: shiftIsoDateDays(mondayIso, -1),
+      endDate: shiftIsoDateDays(mondayIso, 6),
+    };
   }
   const y = base.getUTCFullYear();
   const m = base.getUTCMonth();
   const first = new Date(Date.UTC(y, m, 1));
   const last = new Date(Date.UTC(y, m + 1, 0));
-  return { startDate: first.toISOString().slice(0, 10), endDate: last.toISOString().slice(0, 10) };
+  return {
+    startDate: shiftIsoDateDays(first.toISOString().slice(0, 10), -1),
+    endDate: last.toISOString().slice(0, 10),
+  };
 }
 
 export function AdminSchedulingPage() {
@@ -68,6 +82,7 @@ export function AdminSchedulingPage() {
   const [logs, setLogs] = React.useState<ScheduleChangeLog[]>([]);
   const [employees, setEmployees] = React.useState<Employee[]>([]);
   const [departments, setDepartments] = React.useState<Department[]>([]);
+  const [holidays, setHolidays] = React.useState<CompanyHoliday[]>([]);
 
   React.useEffect(() => {
     setAnchorDate(getTodayInTimezoneISO(activeTimezone));
@@ -78,8 +93,15 @@ export function AdminSchedulingPage() {
     setLoading(true);
     setErrorMsg(null);
     const { startDate, endDate } = getDateWindow(anchorDate, viewMode);
+    const loadHolidaysSafe = async (): Promise<CompanyHoliday[]> => {
+      try {
+        return await companyHolidayService.listCompanyHolidays();
+      } catch {
+        return [];
+      }
+    };
     try {
-      const [pols, shs, tpls, scheds, chLogs, emps, depts] = await Promise.all([
+      const [pols, shs, tpls, scheds, chLogs, emps, depts, hols] = await Promise.all([
         listWorkforcePolicies(),
         listShifts(),
         listShiftTemplates(),
@@ -91,6 +113,7 @@ export function AdminSchedulingPage() {
         listScheduleChangeLogs(),
         listAllActiveEmployeesForScheduling(activeCompanyId),
         listDepartments(),
+        loadHolidaysSafe(),
       ]);
       setPolicies(pols);
       setShifts(shs);
@@ -99,6 +122,7 @@ export function AdminSchedulingPage() {
       setLogs(chLogs);
       setEmployees(emps);
       setDepartments(depts);
+      setHolidays(hols);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Gagal memuat data penjadwalan.');
     } finally {
@@ -145,6 +169,10 @@ export function AdminSchedulingPage() {
               { id: 'calendar', label: 'Kalender Jadwal' },
               { id: 'shifts', label: 'Shift & Kebijakan' },
               { id: 'templates', label: 'Template Rotasi' },
+              {
+                id: 'holidays',
+                label: `Hari Libur Perusahaan (${holidays.filter((h) => h.is_active).length})`,
+              },
               { id: 'history', label: `Riwayat Perubahan (${logs.length})` },
             ] as const
           ).map((item) => (
@@ -170,6 +198,7 @@ export function AdminSchedulingPage() {
             schedules={schedules}
             employees={employees}
             departments={departments}
+            holidays={holidays}
             departmentFilter={deptFilter}
             onDepartmentFilterChange={setDeptFilter}
             shifts={shifts}
@@ -194,6 +223,13 @@ export function AdminSchedulingPage() {
             shifts={shifts}
             employees={employees}
             departments={departments}
+            loading={loading}
+            onRefresh={loadAll}
+          />
+        ) : tab === 'holidays' ? (
+          <CompanyHolidaysTab
+            holidays={holidays}
+            defaultYear={Number(todayLocalISO.slice(0, 4)) || new Date().getFullYear()}
             loading={loading}
             onRefresh={loadAll}
           />
