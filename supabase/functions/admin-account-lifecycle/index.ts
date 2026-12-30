@@ -67,7 +67,7 @@ interface RoleAssignmentRow {
 const DEFAULT_PI_HQ_COMPANY_ID = '00000000-0000-4000-8000-000000000010';
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-const VERCEL_PREVIEW_ORIGIN_REGEX = /^https:\/\/[a-z0-9-]+(?:-[a-z0-9-]+)*\.vercel\.app$/i;
+const VERCEL_PREVIEW_ORIGIN_REGEX = /^https:\/\/people-?insight(?:-[a-z0-9-]+)?\.vercel\.app$/i;
 
 const STATIC_ALLOWED_ORIGINS = new Set<string>([
   'https://peopleinsight.vercel.app',
@@ -82,10 +82,31 @@ const DIGIT_CHARS = '23456789';
 const SYMBOL_CHARS = '!@#$%&*';
 const ALL_PASSWORD_CHARS = `${UPPER_CHARS}${LOWER_CHARS}${DIGIT_CHARS}${SYMBOL_CHARS}`;
 
+function getConfiguredAllowedOrigins(): Set<string> {
+  const raw = Deno.env.get('ALLOWED_ORIGINS') ?? '';
+  const origins = new Set<string>();
+  for (const part of raw.split(',')) {
+    const trimmed = part.trim();
+    if (trimmed && trimmed !== '*') {
+      origins.add(trimmed);
+    }
+  }
+  return origins;
+}
+
 function isAllowedOrigin(origin: string | null): origin is string {
   if (!origin) return false;
   if (STATIC_ALLOWED_ORIGINS.has(origin)) return true;
+  if (getConfiguredAllowedOrigins().has(origin)) return true;
   return VERCEL_PREVIEW_ORIGIN_REGEX.test(origin);
+}
+
+function isUserBanned(bannedUntil: unknown, nowMs = Date.now()): boolean {
+  if (typeof bannedUntil !== 'string' || bannedUntil.trim().length === 0) {
+    return false;
+  }
+  const parsedMs = Date.parse(bannedUntil);
+  return Number.isFinite(parsedMs) && parsedMs > nowMs;
 }
 
 function buildCorsHeaders(req: Request): Record<string, string> {
@@ -815,7 +836,7 @@ async function handleResetPassword(
     });
   }
 
-  if (callerTier === 'company_admin') {
+  if (callerTier === 'company_admin' || callerTier === 'group_admin') {
     const elevated = await hasProtectedElevatedPrivilege(
       supabaseAdmin,
       targetUserId,
@@ -824,7 +845,10 @@ async function handleResetPassword(
     );
     if (elevated) {
       return jsonResponse(req, 403, {
-        error: 'Admin Perusahaan tidak diperbolehkan mereset kata sandi akun Group/Super Admin.',
+        error:
+          callerTier === 'group_admin'
+            ? 'Admin Grup tidak diperbolehkan mereset kata sandi akun Global Super Admin atau sesama Admin Grup.'
+            : 'Admin Perusahaan tidak diperbolehkan mereset kata sandi akun Group/Super Admin.',
       });
     }
   }
@@ -888,7 +912,7 @@ async function handleSetAccountStatus(
     });
   }
 
-  if (callerTier === 'company_admin') {
+  if (callerTier === 'company_admin' || callerTier === 'group_admin') {
     const elevated = await hasProtectedElevatedPrivilege(
       supabaseAdmin,
       targetUserId,
@@ -897,7 +921,10 @@ async function handleSetAccountStatus(
     );
     if (elevated) {
       return jsonResponse(req, 403, {
-        error: 'Admin Perusahaan tidak diperbolehkan mengubah status akun Group/Super Admin.',
+        error:
+          callerTier === 'group_admin'
+            ? 'Admin Grup tidak diperbolehkan mengubah status akun Global Super Admin atau sesama Admin Grup.'
+            : 'Admin Perusahaan tidak diperbolehkan mengubah status akun Group/Super Admin.',
       });
     }
   }
@@ -1055,6 +1082,12 @@ Deno.serve(async (req: Request): Promise<Response> => {
   if (authErr || !userData.user) {
     return jsonResponse(req, 401, { error: 'Sesi login tidak valid atau telah kedaluwarsa.' });
   }
+  if (isUserBanned(userData.user.banned_until)) {
+    return jsonResponse(req, 403, {
+      code: 'ACCOUNT_SUSPENDED',
+      error: 'Akun Anda sedang ditangguhkan oleh admin. Hubungi HR untuk informasi lebih lanjut.',
+    });
+  }
   const callerId = userData.user.id;
 
   // 3. Parse request JSON payload
@@ -1083,13 +1116,27 @@ Deno.serve(async (req: Request): Promise<Response> => {
   });
 
   try {
-    const company = await getActiveCompany(supabaseAdmin, companyId);
+    const [adminCallerRes, company, roleMap] = await Promise.all([
+      supabaseAdmin.auth.admin.getUserById(callerId),
+      getActiveCompany(supabaseAdmin, companyId),
+      getRoleMap(supabaseAdmin),
+    ]);
+    if (adminCallerRes.error || !adminCallerRes.data.user) {
+      return jsonResponse(req, 401, {
+        error: 'Sesi login tidak valid atau telah kedaluwarsa.',
+      });
+    }
+    if (isUserBanned(adminCallerRes.data.user.banned_until)) {
+      return jsonResponse(req, 403, {
+        code: 'ACCOUNT_SUSPENDED',
+        error: 'Akun Anda sedang ditangguhkan oleh admin. Hubungi HR untuk informasi lebih lanjut.',
+      });
+    }
     if (!company) {
       return jsonResponse(req, 404, { error: 'Perusahaan tidak ditemukan atau tidak aktif.' });
     }
 
     const todayIso = getTodayWitaISO();
-    const roleMap = await getRoleMap(supabaseAdmin);
 
     const callerTier = await verifyCallerAdminTier(
       supabaseAdmin,
