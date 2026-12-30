@@ -73,6 +73,10 @@ export function AdminDashboardPage() {
     { scope: 'company' },
   ).allowed;
   const canViewReports = usePermission('reports.view', 'company').allowed;
+  const canViewPayroll = useAnyPermission(
+    ['payroll.view', 'payroll.manage', 'payroll.approve'],
+    { scope: 'any' },
+  ).allowed;
 
   const {
     todayLocal,
@@ -83,6 +87,7 @@ export function AdminDashboardPage() {
     activeEmployeesList,
     totalEmployees,
     todayAttendances,
+    todaySchedules,
     pendingLeaves,
     approvedLeavesToday,
     pendingOvertimeCount,
@@ -107,6 +112,8 @@ export function AdminDashboardPage() {
     canViewCorrections,
     canViewMonitoring,
     canViewReports,
+    canViewPayroll,
+    hasCompanyWorkHours: Boolean(activeCompany?.default_work_start),
   });
 
   const statusCompositionData = React.useMemo(
@@ -251,6 +258,8 @@ export function AdminDashboardPage() {
             activeEmployees={activeEmployeesList}
             todayAttendances={todayAttendances}
             approvedLeavesToday={approvedLeavesToday}
+            todaySchedules={todaySchedules}
+            canManageSchedules={canManageAttendance}
             todayIso={todayLocal}
             activeTimezone={activeTimezone}
             loading={loading}

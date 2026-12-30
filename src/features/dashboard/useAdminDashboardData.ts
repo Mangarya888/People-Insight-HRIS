@@ -8,16 +8,30 @@ import {
 } from '@/features/analytics/analyticsService';
 import { getApprovalMonitoring } from '@/features/approvals/approvalEngineService';
 import { listAdminAttendanceCorrections } from '@/features/attendance/attendanceCorrectionService';
+import * as attendanceService from '@/features/attendance/attendanceService';
 import { listAdminAttendances } from '@/features/attendance/attendanceService';
 import { listEmployees } from '@/features/employees/employeeService';
 import { listAdminLeaves } from '@/features/leaves/leaveService';
 import { listAdminOvertimeRequests } from '@/features/overtime/overtimeService';
+import * as payrollService from '@/features/payroll/payrollService';
+import * as workforceService from '@/features/workforce/workforceService';
 import { useCompanyRealtimeSync } from '@/hooks/useCompanyRealtimeSync';
 import { formatDateID } from '@/lib/format';
 import { mapFriendlyError } from '@/lib/friendlyErrors';
 import { getTodayInTimezoneISO } from '@/lib/geo';
 import { isSupabaseConfigured } from '@/lib/supabase';
-import type { AttendanceRecord, Employee, LeaveRequest } from '@/types/domain';
+import type { AttendanceRecord, Employee, EmployeeSchedule, LeaveRequest } from '@/types/domain';
+
+export interface QuickStartMilestones {
+  hasOffice: boolean;
+  hasEmployees: boolean;
+  hasSalaryComponents: boolean;
+  hasPayrollOrAnalytics: boolean;
+}
+
+export function areAllQuickStartMilestonesComplete(m: QuickStartMilestones): boolean {
+  return Boolean(m.hasOffice && m.hasEmployees && m.hasSalaryComponents && m.hasPayrollOrAnalytics);
+}
 
 function readGuidePref(key: string): '0' | '1' | null {
   try {
@@ -37,6 +51,8 @@ export interface AdminDashboardPermissions {
   canViewCorrections: boolean;
   canViewMonitoring: boolean;
   canViewReports: boolean;
+  canViewPayroll?: boolean;
+  hasCompanyWorkHours?: boolean;
 }
 
 export function useAdminDashboardData(
@@ -53,6 +69,8 @@ export function useAdminDashboardData(
     canViewCorrections,
     canViewMonitoring,
     canViewReports,
+    canViewPayroll = false,
+    hasCompanyWorkHours = false,
   } = perms;
 
   const todayLocal = React.useMemo(() => getTodayInTimezoneISO(activeTimezone), [activeTimezone]);
@@ -65,6 +83,10 @@ export function useAdminDashboardData(
   const [activeEmployeesList, setActiveEmployeesList] = React.useState<Employee[]>([]);
   const [totalEmployees, setTotalEmployees] = React.useState(0);
   const [todayAttendances, setTodayAttendances] = React.useState<AttendanceRecord[]>([]);
+  const [todaySchedules, setTodaySchedules] = React.useState<EmployeeSchedule[]>([]);
+  const [hasOfficeConfigured, setHasOfficeConfigured] = React.useState(hasCompanyWorkHours);
+  const [hasSalaryComponents, setHasSalaryComponents] = React.useState(false);
+  const [hasPayrollPeriods, setHasPayrollPeriods] = React.useState(false);
   const [pendingLeaves, setPendingLeaves] = React.useState<LeaveRequest[]>([]);
   const [approvedLeavesToday, setApprovedLeavesToday] = React.useState<LeaveRequest[]>([]);
   const [pendingOvertimeCount, setPendingOvertimeCount] = React.useState(0);
@@ -92,20 +114,64 @@ export function useAdminDashboardData(
     }
   };
 
+  async function safeOptionalCall<T>(
+    enabled: boolean,
+    run: () => Promise<T>,
+    fallback: T,
+  ): Promise<T> {
+    if (!enabled) return fallback;
+    try {
+      return await run();
+    } catch {
+      return fallback;
+    }
+  }
+
   // Non-blocking fail-silent loader for cross-module pending counts & SLA alerts
   const loadCrossModulePending = React.useCallback(async () => {
     if (!isSupabaseConfigured) return;
-    const [otRes, corrRes, slaRes] = await Promise.allSettled([
-      canViewOvertime
-        ? listAdminOvertimeRequests({ status: 'pending' }).catch(() => [])
-        : Promise.resolve([]),
-      canViewCorrections
-        ? listAdminAttendanceCorrections({ status: 'pending' }).catch(() => [])
-        : Promise.resolve([]),
-      canViewMonitoring
-        ? getApprovalMonitoring({ status: 'pending', onlyOverdue: true }).catch(() => [])
-        : Promise.resolve([]),
-    ]);
+    const [otRes, corrRes, slaRes, schedRes, officeRes, salRes, payPerRes] =
+      await Promise.allSettled([
+        safeOptionalCall(
+          canViewOvertime,
+          () => listAdminOvertimeRequests({ status: 'pending' }),
+          [],
+        ),
+        safeOptionalCall(
+          canViewCorrections,
+          () => listAdminAttendanceCorrections({ status: 'pending' }),
+          [],
+        ),
+        safeOptionalCall(
+          canViewMonitoring,
+          () => getApprovalMonitoring({ status: 'pending', onlyOverdue: true }),
+          [],
+        ),
+        safeOptionalCall(
+          canViewAttendance,
+          () =>
+            workforceService.listEmployeeSchedules({
+              startDate: todayLocal,
+              endDate: todayLocal,
+            }),
+          [] as EmployeeSchedule[],
+        ),
+        safeOptionalCall(
+          canViewAttendance,
+          () => attendanceService.getActiveOffice(),
+          null,
+        ),
+        safeOptionalCall(
+          canViewPayroll,
+          () => payrollService.listSalaryComponents(),
+          [],
+        ),
+        safeOptionalCall(
+          canViewPayroll,
+          () => payrollService.listPayrollPeriods(),
+          [],
+        ),
+      ]);
 
     if (otRes.status === 'fulfilled') {
       setPendingOvertimeCount(otRes.value.filter((o) => o.status === 'pending').length);
@@ -116,7 +182,27 @@ export function useAdminDashboardData(
     if (slaRes.status === 'fulfilled') {
       setOverdueSlaCount(slaRes.value.filter((row) => row.is_overdue).length);
     }
-  }, [canViewOvertime, canViewCorrections, canViewMonitoring]);
+    if (schedRes.status === 'fulfilled') {
+      setTodaySchedules(Array.isArray(schedRes.value) ? schedRes.value : []);
+    }
+    if (officeRes.status === 'fulfilled') {
+      setHasOfficeConfigured(Boolean(officeRes.value) || hasCompanyWorkHours);
+    }
+    if (salRes.status === 'fulfilled') {
+      setHasSalaryComponents(Array.isArray(salRes.value) && salRes.value.length > 0);
+    }
+    if (payPerRes.status === 'fulfilled') {
+      setHasPayrollPeriods(Array.isArray(payPerRes.value) && payPerRes.value.length > 0);
+    }
+  }, [
+    canViewOvertime,
+    canViewCorrections,
+    canViewMonitoring,
+    canViewAttendance,
+    canViewPayroll,
+    hasCompanyWorkHours,
+    todayLocal,
+  ]);
 
   const loadAll = React.useCallback(
     async (silent = false) => {
@@ -239,8 +325,19 @@ export function useAdminDashboardData(
     [weeklyTrendData],
   );
 
+  const milestonesComplete = areAllQuickStartMilestonesComplete({
+    hasOffice: hasOfficeConfigured || hasCompanyWorkHours,
+    hasEmployees: activeEmployeesList.length > 0,
+    hasSalaryComponents,
+    hasPayrollOrAnalytics:
+      hasPayrollPeriods ||
+      (analytics?.kpis.present_days ?? 0) > 0 ||
+      todayAttendances.length > 0,
+  });
+
   const autoCollapseGuide =
-    !loading && activeEmployeesList.length > 0 && todayAttendances.length > 0;
+    !loading &&
+    (milestonesComplete || (activeEmployeesList.length > 0 && todayAttendances.length > 0));
   const isGuideCollapsed = guidePref === '1' || (guidePref === null && autoCollapseGuide);
 
   const totalPendingCount =
@@ -255,6 +352,7 @@ export function useAdminDashboardData(
     activeEmployeesList,
     totalEmployees,
     todayAttendances,
+    todaySchedules,
     pendingLeaves,
     approvedLeavesToday,
     pendingOvertimeCount,

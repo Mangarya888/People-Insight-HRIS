@@ -27,6 +27,12 @@ import {
   requestBrowserLocation,
 } from '@/lib/geo';
 import { captureAndCompressVideoFrame } from '@/lib/image';
+import {
+  type AttendanceHistoryStatus,
+  getAttendanceHistoryStatus,
+  getAttendanceStatusBadge,
+  GPS_WARMUP_DELAY_MS,
+} from '@/features/attendance/attendanceStatusHelpers';
 import type {
   AttendanceRecord,
   EmployeeSchedule,
@@ -35,21 +41,6 @@ import type {
 } from '@/types/domain';
 
 type StepPhase = 'idle' | 'locating' | 'location_ready' | 'camera' | 'preview' | 'submitting' | 'done';
-
-type AttendanceHistoryStatus = 'hadir' | 'terlambat' | 'alpa';
-
-function getAttendanceHistoryStatus(row: AttendanceRecord): AttendanceHistoryStatus {
-  const rawStatus = (row as { status?: string }).status;
-  if (rawStatus === 'absent' || !row.check_in_at) return 'alpa';
-  if (row.late_minutes > 0) return 'terlambat';
-  return 'hadir';
-}
-
-function getAttendanceStatusBadge(status: AttendanceHistoryStatus) {
-  if (status === 'alpa') return { label: 'Alpa', tone: 'danger' as const };
-  if (status === 'terlambat') return { label: 'Terlambat', tone: 'warning' as const };
-  return { label: 'Hadir', tone: 'success' as const };
-}
 
 function formatLiveClockInTimezone(date: Date, timeZone: string): string {
   try {
@@ -98,6 +89,9 @@ export function EmployeeAttendancePage() {
   const [position, setPosition] = React.useState<BrowserPositionResult | null>(null);
   const [distanceM, setDistanceM] = React.useState<number | null>(null);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
+  const [isGpsError, setIsGpsError] = React.useState(false);
+  const [gpsWarmingUp, setGpsWarmingUp] = React.useState(false);
+  const [confirmOvernightCheckout, setConfirmOvernightCheckout] = React.useState(false);
 
   const [photoBlob, setPhotoBlob] = React.useState<Blob | null>(null);
   const [photoPreviewUrl, setPhotoPreviewUrl] = React.useState<string | null>(null);
@@ -161,6 +155,13 @@ export function EmployeeAttendancePage() {
 
   const todayIso = getTodayInTimezoneISO(activeTimezone);
   const todaySchedule = schedules.find((s) => s.work_date === todayIso) ?? null;
+  const isPastUnclosedSession = Boolean(
+    todayRecord && !todayRecord.check_out_at && todayRecord.work_date < todayIso,
+  );
+
+  React.useEffect(() => {
+    setConfirmOvernightCheckout(false);
+  }, [todayRecord?.id]);
 
   const attendanceMode: 'check_in' | 'check_out' | 'completed' = !todayRecord
     ? 'check_in'
@@ -170,13 +171,33 @@ export function EmployeeAttendancePage() {
 
   const handleCheckLocation = async () => {
     if (!office) {
+      setIsGpsError(false);
       setErrorMsg('Lokasi kantor belum dikonfigurasi oleh HR.');
       return;
     }
     setErrorMsg(null);
+    setIsGpsError(false);
+    setGpsWarmingUp(false);
     setPhase('locating');
     try {
-      const pos = await requestBrowserLocation();
+      let pos = await requestBrowserLocation();
+      if (pos.accuracy > 50) {
+        setGpsWarmingUp(true);
+        await new Promise<void>((resolve) => {
+          window.setTimeout(resolve, GPS_WARMUP_DELAY_MS);
+        });
+        try {
+          const retryPos = await requestBrowserLocation();
+          if (retryPos.accuracy <= pos.accuracy) {
+            pos = retryPos;
+          }
+        } catch {
+          // Retain initial reading if warm-up retry fails
+        } finally {
+          setGpsWarmingUp(false);
+        }
+      }
+
       const dist = calculateHaversineMeters(
         pos.latitude,
         pos.longitude,
@@ -187,6 +208,7 @@ export function EmployeeAttendancePage() {
       setDistanceM(dist);
 
       if (pos.accuracy > 50) {
+        setIsGpsError(true);
         setErrorMsg(
           `Sinyal GPS perangkat belum cukup akurat (${Math.round(pos.accuracy)} m; syarat maksimal akurasi GPS 50 m — berbeda dengan radius kantor ${office.radius_m} m). Gunakan HP dengan GPS aktif di area terbuka atau dekat jendela lalu coba lagi.`,
         );
@@ -194,6 +216,7 @@ export function EmployeeAttendancePage() {
         return;
       }
       if (dist > office.radius_m) {
+        setIsGpsError(true);
         setErrorMsg(
           `Lokasi Anda berada di luar radius absensi kantor (jarak ${Math.round(dist)} m / batas ${office.radius_m} m).`,
         );
@@ -203,6 +226,8 @@ export function EmployeeAttendancePage() {
 
       setPhase('location_ready');
     } catch (err) {
+      setGpsWarmingUp(false);
+      setIsGpsError(true);
       setErrorMsg(err instanceof Error ? err.message : 'Gagal memeriksa lokasi.');
       setPhase('idle');
     }
@@ -210,6 +235,7 @@ export function EmployeeAttendancePage() {
 
   const handleOpenCamera = async () => {
     setErrorMsg(null);
+    setIsGpsError(false);
     if (!navigator.mediaDevices?.getUserMedia) {
       setErrorMsg('Browser Anda tidak mendukung akses kamera.');
       return;
@@ -301,12 +327,15 @@ export function EmployeeAttendancePage() {
       if (historyMonthFilter !== 'all' && !row.work_date.startsWith(historyMonthFilter)) {
         return false;
       }
-      if (historyStatusFilter !== 'all' && getAttendanceHistoryStatus(row) !== historyStatusFilter) {
+      if (
+        historyStatusFilter !== 'all' &&
+        getAttendanceHistoryStatus(row, todayIso) !== historyStatusFilter
+      ) {
         return false;
       }
       return true;
     });
-  }, [history, historyMonthFilter, historyStatusFilter]);
+  }, [history, historyMonthFilter, historyStatusFilter, todayIso]);
 
   const formatClockColon = React.useCallback(
     (isoTimestamp: string | null | undefined) =>
@@ -414,10 +443,60 @@ export function EmployeeAttendancePage() {
                     </p>
                   </div>
                   <StatusChip
-                    label={attendanceMode === 'check_in' ? 'Check-in' : 'Check-out'}
-                    tone="info"
+                    label={
+                      isPastUnclosedSession
+                        ? 'Belum Check-out'
+                        : attendanceMode === 'check_in'
+                          ? 'Check-in'
+                          : 'Check-out'
+                    }
+                    tone={isPastUnclosedSession ? 'warning' : 'info'}
                   />
                 </div>
+
+                {isPastUnclosedSession && todayRecord ? (
+                  <div
+                    role="status"
+                    data-testid="past-unclosed-banner"
+                    className="rounded-lg border border-[var(--warning-border)] bg-[var(--warning-bg)] p-3.5 text-xs text-[var(--warning-text)] space-y-3"
+                  >
+                    <div className="flex items-start gap-2">
+                      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                      <div className="space-y-0.5">
+                        <p className="font-semibold">
+                          Sesi kemarin ({formatDateID(todayRecord.work_date)}) belum check-out
+                        </p>
+                        <p>
+                          Tercatat masuk pukul {formatClockColon(todayRecord.check_in_at)}. Jika
+                          Anda baru menyelesaikan shift malam, lanjutkan check-out; jika lupa
+                          check-out kemarin, ajukan koreksi.
+                        </p>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        className="min-h-[44px] w-full font-semibold"
+                        disabled={phase === 'locating'}
+                        onClick={() => {
+                          setConfirmOvernightCheckout(true);
+                          void handleCheckLocation();
+                        }}
+                      >
+                        <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                        Check-out Shift Malam
+                      </Button>
+                      <Link
+                        to={`/employee/corrections?date=${todayRecord.work_date}&type=missing_checkout`}
+                        className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-3 py-2 text-xs font-medium text-foreground transition-colors hover:border-primary hover:bg-accent"
+                      >
+                        <FileCheck2 className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
+                        <span>Lupa Check-out Kemarin → Ajukan Koreksi</span>
+                      </Link>
+                    </div>
+                  </div>
+                ) : null}
 
                 {/* ELEV-10: Live local clock & clear geofence radius status */}
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-secondary/50 px-3.5 py-2.5">
@@ -451,16 +530,28 @@ export function EmployeeAttendancePage() {
                 </div>
 
                 {errorMsg ? (
-                  <div
-                    role="alert"
-                    className="flex items-start gap-2 rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] p-3 text-xs text-[var(--danger-text)]"
-                  >
-                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>{errorMsg}</span>
+                  <div className="space-y-2">
+                    <div
+                      role="alert"
+                      className="flex items-start gap-2 rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] p-3 text-xs text-[var(--danger-text)]"
+                    >
+                      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>{errorMsg}</span>
+                    </div>
+                    {isGpsError ? (
+                      <Link
+                        to={`/employee/corrections?date=${todayIso}`}
+                        className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-3 py-2 text-xs font-medium text-primary transition-colors hover:border-primary hover:bg-accent"
+                      >
+                        <FileCheck2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span>Kendala GPS di gedung? Ajukan Koreksi Absensi</span>
+                      </Link>
+                    ) : null}
                   </div>
                 ) : null}
 
-                {phase === 'idle' || phase === 'locating' ? (
+                {(phase === 'idle' || phase === 'locating') &&
+                (!isPastUnclosedSession || confirmOvernightCheckout || phase === 'locating') ? (
                   <Button
                     size="lg"
                     className="min-h-[48px] w-full text-sm font-semibold"
@@ -469,7 +560,9 @@ export function EmployeeAttendancePage() {
                   >
                     <MapPin className="h-4 w-4" aria-hidden="true" />
                     {phase === 'locating'
-                      ? 'Memeriksa lokasi…'
+                      ? gpsWarmingUp
+                        ? 'Menstabilkan sinyal GPS…'
+                        : 'Memeriksa lokasi…'
                       : attendanceMode === 'check_in'
                         ? 'Periksa lokasi & Check-in'
                         : 'Periksa lokasi & Check-out'}
@@ -613,6 +706,7 @@ export function EmployeeAttendancePage() {
                   <option value="all">Semua status</option>
                   <option value="hadir">Hadir</option>
                   <option value="terlambat">Terlambat</option>
+                  <option value="belum_pulang">Belum Check-out</option>
                   <option value="alpa">Alpa</option>
                 </select>
               </div>
@@ -661,9 +755,14 @@ export function EmployeeAttendancePage() {
                 {/* Mobile stacked cards (< 640px) — zero horizontal overflow on 390px */}
                 <div data-testid="mobile-attendance-cards" className="space-y-3 sm:hidden">
                   {filteredHistory.map((row) => {
-                    const status = getAttendanceHistoryStatus(row);
+                    const status = getAttendanceHistoryStatus(row, todayIso);
                     const badge = getAttendanceStatusBadge(status);
-                    const needsCorrection = status === 'terlambat' || status === 'alpa';
+                    const needsCorrection =
+                      status === 'terlambat' || status === 'alpa' || status === 'belum_pulang';
+                    const correctionHref =
+                      status === 'belum_pulang'
+                        ? `/employee/attendance-corrections?date=${row.work_date}&type=missing_checkout`
+                        : `/employee/attendance-corrections?date=${row.work_date}`;
                     return (
                       <article
                         key={row.id}
@@ -698,7 +797,7 @@ export function EmployeeAttendancePage() {
                         {needsCorrection ? (
                           <div className="border-t border-border pt-2.5">
                             <Link
-                              to={`/employee/attendance-corrections?date=${row.work_date}`}
+                              to={correctionHref}
                               className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border border-border bg-secondary/50 px-3 text-xs font-medium text-primary transition-colors hover:border-primary hover:bg-accent"
                             >
                               <FileCheck2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -727,9 +826,16 @@ export function EmployeeAttendancePage() {
                       </thead>
                       <tbody className="divide-y divide-border">
                         {filteredHistory.map((row) => {
-                          const status = getAttendanceHistoryStatus(row);
+                          const status = getAttendanceHistoryStatus(row, todayIso);
                           const badge = getAttendanceStatusBadge(status);
-                          const needsCorrection = status === 'terlambat' || status === 'alpa';
+                          const needsCorrection =
+                            status === 'terlambat' ||
+                            status === 'alpa' ||
+                            status === 'belum_pulang';
+                          const correctionHref =
+                            status === 'belum_pulang'
+                              ? `/employee/attendance-corrections?date=${row.work_date}&type=missing_checkout`
+                              : `/employee/attendance-corrections?date=${row.work_date}`;
                           return (
                             <tr key={row.id}>
                               <td className="px-4 py-3 font-medium tabular-nums">
@@ -750,7 +856,7 @@ export function EmployeeAttendancePage() {
                               <td className="px-4 py-3 text-right">
                                 {needsCorrection ? (
                                   <Link
-                                    to={`/employee/attendance-corrections?date=${row.work_date}`}
+                                    to={correctionHref}
                                     className="inline-flex items-center gap-1 rounded-md border border-border bg-secondary/50 px-2.5 py-1 text-xs font-medium text-primary hover:border-primary hover:bg-accent"
                                   >
                                     <FileCheck2 className="h-3.5 w-3.5" aria-hidden="true" />

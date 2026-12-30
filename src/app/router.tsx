@@ -421,6 +421,10 @@ export function AppRouter() {
               path="/employee/attendance-corrections"
               element={<EmployeeAttendanceCorrectionsPage />}
             />
+            <Route
+              path="/employee/corrections"
+              element={<EmployeeAttendanceCorrectionsPage />}
+            />
             <Route path="/employee/overtime" element={<EmployeeOvertimePage />} />
             <Route path="/employee/leaves" element={<EmployeeLeavesPage />} />
             <Route path="/employee/profile" element={<EmployeeProfilePage />} />

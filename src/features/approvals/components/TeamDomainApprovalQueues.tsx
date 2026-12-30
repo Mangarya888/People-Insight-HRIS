@@ -1,10 +1,13 @@
-import { CalendarDays, FileCheck2, Hourglass } from 'lucide-react';
+import { AlertTriangle, CalendarDays, FileCheck2, Hourglass } from 'lucide-react';
 import { EmptyState } from '@/components/common/EmptyState';
 import { StatusChip } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
-import type {
-  QueueDomain,
-  ReviewModalState,
+import {
+  countSameDepartmentLeaveOverlaps,
+  INBOX_CORRECTION_TYPE_LABELS,
+  INBOX_LEAVE_TYPE_LABELS,
+  type QueueDomain,
+  type ReviewModalState,
 } from '@/features/approvals/components/delegatedApprovalsTypes';
 import { getLeaveDisplayStatus } from '@/features/leaves/leaveService';
 import { formatDateID } from '@/lib/format';
@@ -55,6 +58,7 @@ export function TeamDomainApprovalQueues({
           const isSelf = currentEmployeeId === item.employee_id;
           const actionable =
             !isSelf && item.status === 'pending' && item.approval_stage === 'manager';
+          const overlapCount = countSameDepartmentLeaveOverlaps(item, leaveQueue);
           return (
             <div
               key={item.id}
@@ -73,10 +77,22 @@ export function TeamDomainApprovalQueues({
                     ) : null}
                   </div>
                   <p className="text-xs text-foreground">
-                    {item.leave_type} · {formatDateID(item.start_date)} –{' '}
-                    {formatDateID(item.end_date)}
+                    {INBOX_LEAVE_TYPE_LABELS[item.leave_type] ?? item.leave_type} ·{' '}
+                    {formatDateID(item.start_date)} – {formatDateID(item.end_date)}
                   </p>
                   <p className="text-xs text-muted-foreground">{item.reason}</p>
+                  {overlapCount > 0 ? (
+                    <div
+                      role="status"
+                      className="inline-flex items-center gap-1.5 rounded-md border border-[var(--warning-border)] bg-[var(--warning-bg)] px-2.5 py-1 text-xs font-medium text-[var(--warning-text)]"
+                    >
+                      <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <span>
+                        Bentrok Tim: {overlapCount} rekan se-departemen juga cuti/mengajukan di
+                        tanggal ini
+                      </span>
+                    </div>
+                  ) : null}
                 </div>
                 <StatusChip label={st.label} tone={st.tone} />
               </div>
@@ -285,7 +301,8 @@ export function TeamDomainApprovalQueues({
                   ) : null}
                 </div>
                 <p className="text-xs text-foreground">
-                  {formatDateID(item.work_date)} · {item.correction_type}
+                  {formatDateID(item.work_date)} ·{' '}
+                  {INBOX_CORRECTION_TYPE_LABELS[item.correction_type] ?? item.correction_type}
                 </p>
                 <p className="text-xs text-muted-foreground">{item.reason}</p>
               </div>

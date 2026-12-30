@@ -2,9 +2,13 @@ import * as React from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowUpRight,
+  CalendarClock,
   CalendarOff,
+  Check,
   CheckCircle2,
   ClockAlert,
+  Copy,
+  MessageCircle,
   Search,
   UserX,
 } from 'lucide-react';
@@ -12,121 +16,27 @@ import { StatusChip } from '@/components/common/StatusChip';
 import { Input } from '@/components/ui/input';
 import { formatDateID } from '@/lib/format';
 import { formatTimeInTimezone } from '@/lib/geo';
-import type { AttendanceRecord, Employee, LeaveRequest, LeaveType } from '@/types/domain';
-
-export type TodayExceptionTab = 'not_present' | 'late' | 'on_leave' | 'present';
-
-const LEAVE_TYPE_LABEL: Record<LeaveType, string> = {
-  annual_leave: 'Cuti tahunan',
-  sick: 'Sakit',
-  permission: 'Izin pribadi',
-};
-
-export interface ClassifiedAttendanceEntry {
-  employeeId: string;
-  employeeName: string;
-  employeeCode: string;
-  departmentName: string;
-  attendance: AttendanceRecord;
-}
-
-export interface ClassifiedLeaveEntry {
-  employeeId: string;
-  employeeName: string;
-  employeeCode: string;
-  departmentName: string;
-  leave: LeaveRequest;
-}
-
-export interface TodayAttendanceClassification {
-  notCheckedIn: Employee[];
-  late: ClassifiedAttendanceEntry[];
-  onLeave: ClassifiedLeaveEntry[];
-  present: ClassifiedAttendanceEntry[];
-}
-
-function classifyTodayAttendance(input: {
-  activeEmployees: Employee[];
-  todayAttendances: AttendanceRecord[];
-  approvedLeavesToday: LeaveRequest[];
-}): TodayAttendanceClassification {
-  const empById = new Map<string, Employee>();
-  for (const emp of input.activeEmployees) {
-    if (emp.status === 'active') {
-      empById.set(emp.id, emp);
-    }
-  }
-
-  // Deduplicate today's attendances by employee_id
-  const attByEmpId = new Map<string, AttendanceRecord>();
-  for (const att of input.todayAttendances) {
-    if (!attByEmpId.has(att.employee_id)) {
-      attByEmpId.set(att.employee_id, att);
-    }
-  }
-
-  // Deduplicate approved leaves covering today, excluding employees who already checked in
-  const leaveByEmpId = new Map<string, LeaveRequest>();
-  for (const lv of input.approvedLeavesToday) {
-    if (attByEmpId.has(lv.employee_id)) continue;
-    if (!leaveByEmpId.has(lv.employee_id)) {
-      leaveByEmpId.set(lv.employee_id, lv);
-    }
-  }
-
-  const notCheckedIn: Employee[] = [];
-  for (const emp of empById.values()) {
-    if (!attByEmpId.has(emp.id) && !leaveByEmpId.has(emp.id)) {
-      notCheckedIn.push(emp);
-    }
-  }
-  notCheckedIn.sort((a, b) => a.full_name.localeCompare(b.full_name, 'id'));
-
-  const present: ClassifiedAttendanceEntry[] = [];
-  const late: ClassifiedAttendanceEntry[] = [];
-
-  for (const [empId, att] of attByEmpId.entries()) {
-    if (!empById.has(empId)) continue;
-    const emp = empById.get(empId);
-    const entry: ClassifiedAttendanceEntry = {
-      employeeId: empId,
-      employeeName: emp?.full_name ?? att.employee?.full_name ?? '—',
-      employeeCode: emp?.employee_code ?? att.employee?.employee_code ?? '—',
-      departmentName: emp?.department?.name ?? att.department?.name ?? '—',
-      attendance: att,
-    };
-    present.push(entry);
-    if (att.late_minutes > 0) {
-      late.push(entry);
-    }
-  }
-
-  late.sort((a, b) => b.attendance.late_minutes - a.attendance.late_minutes);
-  present.sort((a, b) =>
-    (b.attendance.check_in_at ?? '').localeCompare(a.attendance.check_in_at ?? ''),
-  );
-
-  const onLeave: ClassifiedLeaveEntry[] = [];
-  for (const [empId, lv] of leaveByEmpId.entries()) {
-    if (!empById.has(empId)) continue;
-    const emp = empById.get(empId);
-    onLeave.push({
-      employeeId: empId,
-      employeeName: emp?.full_name ?? lv.employee?.full_name ?? '—',
-      employeeCode: emp?.employee_code ?? lv.employee?.employee_code ?? '—',
-      departmentName: emp?.department?.name ?? '—',
-      leave: lv,
-    });
-  }
-  onLeave.sort((a, b) => a.employeeName.localeCompare(b.employeeName, 'id'));
-
-  return { notCheckedIn, late, onLeave, present };
-}
+import {
+  classifyTodayAttendance,
+  getNowHHMMInTimezone,
+  LEAVE_TYPE_LABEL,
+  normalizeWhatsAppPhone,
+  type TodayExceptionTab,
+} from '@/features/dashboard/components/todayAttendanceHelpers';
+import type {
+  AttendanceRecord,
+  Employee,
+  EmployeeSchedule,
+  LeaveRequest,
+} from '@/types/domain';
 
 interface TodayAttendanceExceptionPanelProps {
   activeEmployees: Employee[];
   todayAttendances: AttendanceRecord[];
   approvedLeavesToday: LeaveRequest[];
+  todaySchedules?: EmployeeSchedule[];
+  nowLocalTimeHHMM?: string;
+  canManageSchedules?: boolean;
   todayIso: string;
   activeTimezone: string;
   loading?: boolean;
@@ -136,22 +46,40 @@ export function TodayAttendanceExceptionPanel({
   activeEmployees,
   todayAttendances,
   approvedLeavesToday,
+  todaySchedules,
+  nowLocalTimeHHMM,
+  canManageSchedules = true,
   todayIso,
   activeTimezone,
   loading = false,
 }: TodayAttendanceExceptionPanelProps) {
+  const effectiveNowHHMM = React.useMemo(
+    () => nowLocalTimeHHMM ?? getNowHHMMInTimezone(activeTimezone),
+    [nowLocalTimeHHMM, activeTimezone],
+  );
+
   const classified = React.useMemo(
     () =>
       classifyTodayAttendance({
         activeEmployees,
         todayAttendances,
         approvedLeavesToday,
+        todaySchedules,
+        todayIso,
+        nowLocalTimeHHMM: effectiveNowHHMM,
       }),
-    [activeEmployees, todayAttendances, approvedLeavesToday],
+    [
+      activeEmployees,
+      todayAttendances,
+      approvedLeavesToday,
+      todaySchedules,
+      todayIso,
+      effectiveNowHHMM,
+    ],
   );
 
   const defaultTab: TodayExceptionTab =
-    classified.notCheckedIn.length > 0
+    classified.notCheckedIn.length > 0 || classified.upcomingShift.length > 0
       ? 'not_present'
       : classified.late.length > 0
         ? 'late'
@@ -159,6 +87,8 @@ export function TodayAttendanceExceptionPanel({
 
   const [activeTab, setActiveTab] = React.useState<TodayExceptionTab>(defaultTab);
   const [searchQuery, setSearchQuery] = React.useState('');
+  const [copiedEmpId, setCopiedEmpId] = React.useState<string | null>(null);
+  const copyTimerRef = React.useRef<number | null>(null);
   const userPickedTabRef = React.useRef(false);
 
   React.useEffect(() => {
@@ -167,9 +97,32 @@ export function TodayAttendanceExceptionPanel({
     }
   }, [defaultTab]);
 
+  React.useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
+
   const handleSelectTab = (tab: TodayExceptionTab) => {
     userPickedTabRef.current = true;
     setActiveTab(tab);
+  };
+
+  const handleCopyPhone = async (empId: string, rawPhone: string) => {
+    try {
+      await navigator.clipboard?.writeText(rawPhone.trim());
+      setCopiedEmpId(empId);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        setCopiedEmpId(null);
+      }, 1800);
+    } catch {
+      // Clipboard API unavailable in non-secure / mocked contexts
+    }
   };
 
   const q = searchQuery.trim().toLowerCase();
@@ -179,8 +132,14 @@ export function TodayAttendanceExceptionPanel({
     code.toLowerCase().includes(q) ||
     dept.toLowerCase().includes(q);
 
-  const filteredNotCheckedIn = classified.notCheckedIn.filter((emp) =>
-    matchesQuery(emp.full_name, emp.employee_code, emp.department?.name ?? ''),
+  const filteredOverdue = classified.overdueEntries.filter(({ employee }) =>
+    matchesQuery(employee.full_name, employee.employee_code, employee.department?.name ?? ''),
+  );
+  const filteredUpcoming = classified.upcomingShift.filter(({ employee }) =>
+    matchesQuery(employee.full_name, employee.employee_code, employee.department?.name ?? ''),
+  );
+  const filteredDayOff = classified.dayOff.filter(({ employee }) =>
+    matchesQuery(employee.full_name, employee.employee_code, employee.department?.name ?? ''),
   );
   const filteredLate = classified.late.filter((row) =>
     matchesQuery(row.employeeName, row.employeeCode, row.departmentName),
@@ -204,6 +163,57 @@ export function TodayAttendanceExceptionPanel({
     { id: 'present', label: 'Sudah Hadir', count: classified.present.length, icon: CheckCircle2 },
   ];
 
+  const renderFollowUpActions = (emp: Employee) => {
+    const waPhone = normalizeWhatsAppPhone(emp.phone);
+    const isCopied = copiedEmpId === emp.id;
+
+    return (
+      <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+        {waPhone && emp.phone ? (
+          <>
+            <a
+              href={`https://wa.me/${waPhone}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`Hubungi ${emp.full_name} via WhatsApp`}
+              className="inline-flex items-center gap-1 rounded-md border border-[var(--success-border)] bg-[var(--success-bg)]/70 px-2.5 py-1 text-xs font-medium text-[var(--success-text)] transition-colors hover:bg-[var(--success-bg)]"
+            >
+              <MessageCircle className="h-3 w-3" aria-hidden="true" />
+              <span>WhatsApp</span>
+            </a>
+            <button
+              type="button"
+              onClick={() => void handleCopyPhone(emp.id, emp.phone!)}
+              aria-label={`Salin nomor HP ${emp.full_name}`}
+              className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:bg-secondary"
+            >
+              {isCopied ? (
+                <Check className="h-3 w-3 text-primary" aria-hidden="true" />
+              ) : (
+                <Copy className="h-3 w-3" aria-hidden="true" />
+              )}
+              <span>{isCopied ? 'Tersalin' : 'Salin HP'}</span>
+            </button>
+          </>
+        ) : null}
+        {canManageSchedules ? (
+          <Link
+            to="/admin/workforce-scheduling"
+            className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground hover:bg-secondary"
+          >
+            <span>Ubah Shift</span>
+          </Link>
+        ) : null}
+        <Link
+          to="/admin/leaves"
+          className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground hover:bg-secondary"
+        >
+          <span>Izin</span>
+        </Link>
+      </div>
+    );
+  };
+
   return (
     <section
       aria-label="Pemantauan Kehadiran Hari Ini (Per Status)"
@@ -215,8 +225,8 @@ export function TodayAttendanceExceptionPanel({
             Pemantauan Kehadiran Hari Ini (Per Status)
           </h2>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            {formatDateID(todayIso)} · Klasifikasi seluruh karyawan aktif hari ini untuk tindak
-            lanjut cepat.
+            {formatDateID(todayIso)} · Klasifikasi seluruh karyawan aktif hari ini berdasarkan shift
+            &amp; kehadiran untuk tindak lanjut cepat.
           </p>
         </div>
         <Link
@@ -290,38 +300,95 @@ export function TodayAttendanceExceptionPanel({
           Memuat status kehadiran hari ini…
         </div>
       ) : (
-        <div className="max-h-[340px] overflow-y-auto divide-y divide-border rounded-lg border border-border">
+        <div className="max-h-[380px] overflow-y-auto divide-y divide-border rounded-lg border border-border">
           {activeTab === 'not_present' ? (
-            filteredNotCheckedIn.length === 0 ? (
+            filteredOverdue.length === 0 &&
+            filteredUpcoming.length === 0 &&
+            filteredDayOff.length === 0 ? (
               <p className="px-4 py-6 text-center text-xs text-muted-foreground">
-                {classified.notCheckedIn.length === 0
+                {classified.notCheckedIn.length === 0 &&
+                classified.upcomingShift.length === 0 &&
+                classified.dayOff.length === 0
                   ? 'Seluruh karyawan aktif sudah check-in atau tercatat izin/cuti hari ini.'
                   : 'Tidak ada karyawan pada tab Belum Hadir yang cocok dengan pencarian.'}
               </p>
             ) : (
-              filteredNotCheckedIn.map((emp) => (
-                <div
-                  key={emp.id}
-                  className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 text-sm hover:bg-secondary/35"
-                >
-                  <div className="min-w-0">
-                    <p className="font-medium text-foreground truncate">{emp.full_name}</p>
-                    <p className="text-xs text-muted-foreground tabular-nums">
-                      {emp.employee_code} · {emp.department?.name ?? '—'}
-                    </p>
+              <>
+                {filteredOverdue.map(({ employee: emp, shiftLabel }) => (
+                  <div
+                    key={emp.id}
+                    className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 text-sm hover:bg-secondary/35"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-medium text-foreground truncate">{emp.full_name}</p>
+                      <p className="text-xs text-muted-foreground tabular-nums">
+                        {emp.employee_code} · {emp.department?.name ?? '—'}
+                        {shiftLabel ? ` · ${shiftLabel}` : ''}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <StatusChip label="Belum Masuk" tone="warning" variant="subtle" />
+                      {renderFollowUpActions(emp)}
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2.5 shrink-0">
-                    <StatusChip label="Belum check-in" tone="neutral" />
-                    <Link
-                      to={`/admin/attendance?date=${todayIso}`}
-                      className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground hover:bg-secondary"
-                    >
-                      <span>Periksa</span>
-                      <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
-                    </Link>
+                ))}
+
+                {filteredUpcoming.length > 0 ? (
+                  <div
+                    data-testid="upcoming-shift-group"
+                    className="bg-secondary/20 divide-y divide-border"
+                  >
+                    <div className="flex items-center gap-1.5 px-4 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      <CalendarClock className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                      <span>Belum Mulai Shift ({filteredUpcoming.length})</span>
+                    </div>
+                    {filteredUpcoming.map(({ employee: emp, shiftLabel }) => (
+                      <div
+                        key={emp.id}
+                        className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 text-sm hover:bg-secondary/35"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-medium text-foreground truncate">{emp.full_name}</p>
+                          <p className="text-xs text-muted-foreground tabular-nums">
+                            {emp.employee_code} · {emp.department?.name ?? '—'}
+                            {shiftLabel ? ` · ${shiftLabel}` : ''}
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                          <StatusChip label="Belum Mulai Shift" tone="info" variant="subtle" />
+                          {renderFollowUpActions(emp)}
+                        </div>
+                      </div>
+                    ))}
                   </div>
-                </div>
-              ))
+                ) : null}
+
+                {filteredDayOff.length > 0 ? (
+                  <div
+                    data-testid="day-off-group"
+                    className="bg-secondary/30 divide-y divide-border"
+                  >
+                    <div className="flex items-center gap-1.5 px-4 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      <CalendarOff className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Libur Shift Hari Ini ({filteredDayOff.length})</span>
+                    </div>
+                    {filteredDayOff.map(({ employee: emp }) => (
+                      <div
+                        key={emp.id}
+                        className="flex flex-wrap items-center justify-between gap-3 px-4 py-2 text-sm text-muted-foreground"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-medium text-foreground truncate">{emp.full_name}</p>
+                          <p className="text-xs text-muted-foreground tabular-nums">
+                            {emp.employee_code} · {emp.department?.name ?? '—'}
+                          </p>
+                        </div>
+                        <StatusChip label="Libur Shift" tone="neutral" />
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+              </>
             )
           ) : null}
 

@@ -49,6 +49,10 @@ export function AttendanceCorrectionForm({
     }
   }, [initialWorkDate]);
   const [correctionType, setCorrectionType] = React.useState<CorrectionType>(initialType);
+
+  React.useEffect(() => {
+    setCorrectionType(initialType);
+  }, [initialType]);
   const [checkInTime, setCheckInTime] = React.useState('08:00');
   const [checkOutTime, setCheckOutTime] = React.useState('17:00');
   const [overnight, setOvernight] = React.useState(false);

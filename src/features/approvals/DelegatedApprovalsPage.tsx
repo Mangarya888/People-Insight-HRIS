@@ -37,6 +37,11 @@ import {
   managerReviewOvertimeRequest,
 } from '@/features/overtime/overtimeService';
 import { getActiveDelegatedGrants } from '@/features/rbac/usePermission';
+import {
+  type BulkApprovalProgress,
+  makeBulkApprovalIdempotencyKey,
+  runBulkApprovalByEmployee,
+} from '@/lib/bulkApproval';
 import { getTimezoneShortLabel } from '@/lib/geo';
 import { supabase } from '@/lib/supabase';
 import type {
@@ -103,6 +108,7 @@ export function DelegatedApprovalsPage() {
   const [reviewNote, setReviewNote] = React.useState('');
   const [reviewError, setReviewError] = React.useState<string | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
+  const [quickApprovingKey, setQuickApprovingKey] = React.useState<string | null>(null);
 
   const [timelineDomain, setTimelineDomain] = React.useState<QueueDomain | null>(null);
   const [timelineLoading, setTimelineLoading] = React.useState(false);
@@ -212,6 +218,66 @@ export function DelegatedApprovalsPage() {
     setReviewModal(modal);
     setReviewNote('');
     setReviewError(null);
+  };
+
+  const handleQuickApprove = async (item: ApprovalInboxItem) => {
+    const key = `${item.instance_id}:${item.step_id}`;
+    setQuickApprovingKey(key);
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    try {
+      await processApprovalAction({
+        instanceId: item.instance_id,
+        action: 'approved',
+        stepId: item.step_id ?? null,
+      });
+      setSuccessMsg(`Pengajuan ${item.requester_name} berhasil disetujui.`);
+      await loadAll();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Gagal menyetujui pengajuan.');
+    } finally {
+      setQuickApprovingKey(null);
+    }
+  };
+
+  const handleBulkInboxReview = async ({
+    items,
+    decision,
+    note,
+    onProgress,
+  }: {
+    items: ApprovalInboxItem[];
+    decision: 'approved' | 'rejected';
+    note?: string;
+    onProgress: (progress: BulkApprovalProgress) => void;
+  }) => {
+    const batchNonce = String(Date.now());
+    return runBulkApprovalByEmployee<ApprovalInboxItem>(
+      items,
+      (it) => it.requester_code || it.instance_id,
+      (it) => `${it.requester_name} (${it.requester_code})`,
+      async (it) => {
+        const prefix =
+          it.module_type === 'overtime'
+            ? 'overtime'
+            : it.module_type === 'attendance_correction'
+              ? 'correction'
+              : 'leave';
+        await processApprovalAction({
+          instanceId: it.instance_id,
+          action: decision,
+          note,
+          stepId: it.step_id ?? null,
+          idempotencyKey: makeBulkApprovalIdempotencyKey(
+            prefix,
+            decision,
+            it.instance_id,
+            batchNonce,
+          ),
+        });
+      },
+      onProgress,
+    );
   };
 
   const handleConfirmReview = async (e: React.FormEvent) => {
@@ -354,6 +420,16 @@ export function DelegatedApprovalsPage() {
           <EnterpriseApprovalInboxTab
             engineInbox={engineInbox}
             activeTimezone={activeTimezone}
+            leaveQueue={leaveQueue}
+            overtimeQueue={overtimeQueue}
+            correctionQueue={correctionQueue}
+            quickApprovingKey={quickApprovingKey}
+            onQuickApprove={handleQuickApprove}
+            onBulkReview={handleBulkInboxReview}
+            onBulkDone={async () => {
+              setSuccessMsg('Pemrosesan massal persetujuan tim selesai.');
+              await loadAll();
+            }}
             onOpenTimeline={(domain, id) => void openTimeline(domain, id)}
             onOpenReview={handleOpenReview}
           />

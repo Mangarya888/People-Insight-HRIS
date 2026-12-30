@@ -1,13 +1,14 @@
 import * as React from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarDays, Clock, User, Wallet } from 'lucide-react';
+import { AlertTriangle, CalendarDays, Clock, FileCheck2, User, Wallet } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { StatusChip } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
 import { getMyTodayAttendance } from '@/features/attendance/attendanceService';
 import { useAuth } from '@/features/auth/useAuth';
 import { getMySummary } from '@/features/ess/essService';
-import { formatTimeInTimezone, getTimezoneShortLabel } from '@/lib/geo';
+import { formatDateID } from '@/lib/format';
+import { formatTimeInTimezone, getTimezoneShortLabel, getTodayInTimezoneISO } from '@/lib/geo';
 import type { AttendanceRecord, EmployeeSummary } from '@/types/domain';
 
 function formatLiveClockInTimezone(date: Date, timeZone: string): string {
@@ -31,6 +32,7 @@ export function EmployeeDashboardPage() {
   const activeCompany = (companies ?? []).find((c) => c.id === activeCompanyId) ?? null;
   const activeTimezone = activeCompany?.timezone ?? 'Asia/Makassar';
   const tzLabel = getTimezoneShortLabel(activeTimezone);
+  const todayIso = getTodayInTimezoneISO(activeTimezone);
   const firstName = context?.full_name?.split(' ')[0] ?? 'Karyawan';
   const [summary, setSummary] = React.useState<EmployeeSummary | null>(null);
   const [todayAtt, setTodayAtt] = React.useState<AttendanceRecord | null>(null);
@@ -75,14 +77,20 @@ export function EmployeeDashboardPage() {
     };
   }, [context?.employee_id, activeTimezone]);
 
+  const isPastUnclosedSession = Boolean(
+    todayAtt && !todayAtt.check_out_at && todayAtt.work_date < todayIso,
+  );
+
   const quickActions = [
     {
       label: 'Absen Hari Ini',
       helper: !todayAtt
         ? 'Check-in GPS & kamera'
-        : !todayAtt.check_out_at
-          ? 'Lanjut check-out'
-          : 'Lihat riwayat absen',
+        : isPastUnclosedSession
+          ? 'Sesi kemarin belum pulang'
+          : !todayAtt.check_out_at
+            ? 'Lanjut check-out'
+            : 'Lihat riwayat absen',
       to: '/employee/attendance',
       icon: Clock,
     },
@@ -158,6 +166,8 @@ export function EmployeeDashboardPage() {
               </div>
               {loading ? (
                 <StatusChip label="Memuat" tone="neutral" />
+              ) : isPastUnclosedSession ? (
+                <StatusChip label="Belum Check-out" tone="warning" />
               ) : todayAtt?.check_out_at ? (
                 <StatusChip label="Selesai" tone="success" />
               ) : todayAtt ? (
@@ -166,6 +176,41 @@ export function EmployeeDashboardPage() {
                 <StatusChip label="Belum check-in" tone="neutral" />
               )}
             </div>
+
+            {isPastUnclosedSession && todayAtt ? (
+              <div
+                role="status"
+                className="rounded-lg border border-[var(--warning-border)] bg-[var(--warning-bg)] p-3 text-xs text-[var(--warning-text)] space-y-2.5"
+              >
+                <div className="flex items-start gap-2">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                  <div>
+                    <p className="font-semibold">
+                      Sesi kemarin ({formatDateID(todayAtt.work_date)}) belum check-out
+                    </p>
+                    <p className="mt-0.5">
+                      Pilih tindakan di bawah sesuai kondisi jadwal kerja Anda.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+                  <Link to="/employee/attendance" className="w-full sm:w-auto">
+                    <Button size="sm" className="w-full sm:w-auto">
+                      Check-out Shift Malam
+                    </Button>
+                  </Link>
+                  <Link
+                    to={`/employee/corrections?date=${todayAtt.work_date}&type=missing_checkout`}
+                    className="w-full sm:w-auto"
+                  >
+                    <Button variant="outline" size="sm" className="w-full sm:w-auto bg-card">
+                      <FileCheck2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      Lupa Check-out Kemarin → Ajukan Koreksi
+                    </Button>
+                  </Link>
+                </div>
+              </div>
+            ) : null}
 
             <div className="grid grid-cols-2 gap-3 rounded-lg bg-secondary/70 p-3">
               <div>

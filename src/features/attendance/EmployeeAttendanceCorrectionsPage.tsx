@@ -39,11 +39,24 @@ const TYPE_LABEL: Record<CorrectionType, string> = {
   both_times: 'Koreksi Masuk & Pulang',
 };
 
+const VALID_CORRECTION_TYPES: ReadonlySet<CorrectionType> = new Set([
+  'missing_checkin',
+  'missing_checkout',
+  'incorrect_checkin',
+  'incorrect_checkout',
+  'both_times',
+]);
+
 export function EmployeeAttendanceCorrectionsPage() {
   const [searchParams] = useSearchParams();
   const rawDateParam = searchParams.get('date');
   const prefilledWorkDate =
     rawDateParam && /^\d{4}-\d{2}-\d{2}$/.test(rawDateParam) ? rawDateParam : undefined;
+  const rawTypeParam = searchParams.get('type');
+  const prefilledType: CorrectionType =
+    rawTypeParam && VALID_CORRECTION_TYPES.has(rawTypeParam as CorrectionType)
+      ? (rawTypeParam as CorrectionType)
+      : 'missing_checkout';
   const { context, companies, activeCompanyId } = useAuth();
   const activeCompany = (companies ?? []).find((c) => c.id === activeCompanyId) ?? null;
   const activeTimezone = activeCompany?.timezone ?? 'Asia/Makassar';
@@ -51,10 +64,10 @@ export function EmployeeAttendanceCorrectionsPage() {
   const [tab, setTab] = React.useState<'apply' | 'history' | 'team'>('apply');
 
   React.useEffect(() => {
-    if (prefilledWorkDate) {
+    if (prefilledWorkDate || rawTypeParam) {
       setTab('apply');
     }
-  }, [prefilledWorkDate]);
+  }, [prefilledWorkDate, rawTypeParam]);
   const [requests, setRequests] = React.useState<AttendanceCorrectionRequest[]>([]);
   const [teamRequests, setTeamRequests] = React.useState<ManagerAttendanceCorrection[]>([]);
   const [loading, setLoading] = React.useState(true);
@@ -264,6 +277,7 @@ export function EmployeeAttendanceCorrectionsPage() {
           <div className="max-w-xl rounded-[10px] border border-border bg-card p-5">
             <AttendanceCorrectionForm
               initialWorkDate={prefilledWorkDate}
+              initialType={prefilledType}
               submitting={submitting}
               onSubmit={handleCreate}
             />
