@@ -610,3 +610,30 @@ export async function listPayrollDepartments(companyId?: string | null): Promise
   if (error) throw new Error(mapFriendlyError(error));
   return (data ?? []) as Department[];
 }
+
+export interface IncompleteAttendanceSignalRow {
+  id: string;
+  employee_id: string;
+  work_date: string;
+  check_in_at: string | null;
+  check_out_at: string | null;
+}
+
+export async function listIncompleteAttendancesInRange(
+  periodStart: string,
+  periodEnd: string,
+  todayIso: string,
+): Promise<IncompleteAttendanceSignalRow[]> {
+  const client = requireSupabaseClient();
+  const { data, error } = await client
+    .from('attendances')
+    .select('id, employee_id, work_date, check_in_at, check_out_at')
+    .gte('work_date', periodStart)
+    .lte('work_date', periodEnd)
+    .lt('work_date', todayIso)
+    .not('check_in_at', 'is', null)
+    .is('check_out_at', null);
+
+  if (error) throw new Error(mapFriendlyError(error));
+  return (data ?? []) as IncompleteAttendanceSignalRow[];
+}

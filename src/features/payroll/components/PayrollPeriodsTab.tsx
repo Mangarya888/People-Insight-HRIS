@@ -6,10 +6,21 @@ import { Input } from '@/components/ui/input';
 import { submitApprovalInstance } from '@/features/approvals/approvalEngineService';
 import { PayrollConfirmationModals } from '@/features/payroll/components/PayrollConfirmationModals';
 import {
+  callOptional,
   PAYROLL_PAGE_SIZE,
   toPayslipView,
 } from '@/features/payroll/components/payrollHelpers';
+import {
+  buildPreviousNetMap,
+  computeNetSalaryVariance,
+  computePayrollReadinessSummary,
+  findPreviousFinalizedPeriod,
+  loadPayrollReadinessSignals,
+  resolvePayrollMonthRange,
+  type PayrollReadinessSignals,
+} from '@/features/payroll/components/payrollReadinessHelpers';
 import { PayrollRecordInspector } from '@/features/payroll/components/PayrollRecordInspector';
+import { PrePayrollReadinessStrip } from '@/features/payroll/components/PrePayrollReadinessStrip';
 import * as payrollService from '@/features/payroll/payrollService';
 import { createPayslipPdfPreviewUrl } from '@/features/payroll/payslipPdf';
 import { formatCurrency } from '@/lib/format';
@@ -17,19 +28,26 @@ import { mapFriendlyError } from '@/lib/friendlyErrors';
 import { getTodayInTimezoneISO } from '@/lib/geo';
 import type {
   ApprovalStepDecisionRow,
+  Employee,
+  EmployeeTaxProfile,
   PayrollPeriod,
   PayrollRecord,
   PayrollRecordLineItem,
   PayrollStatutoryBreakdown,
+  SalaryComponent,
 } from '@/types/domain';
 
 interface PayrollPeriodsTabProps {
   periods: PayrollPeriod[];
   selectedPeriod: PayrollPeriod | null;
+  initialMonth?: string | null;
   records: PayrollRecord[];
   breakdowns: PayrollStatutoryBreakdown[];
   selectedRecord: PayrollRecord | null;
   approvalHistory: ApprovalStepDecisionRow[];
+  employees?: Employee[];
+  salaryComponents?: SalaryComponent[];
+  taxProfiles?: EmployeeTaxProfile[];
   hasComponents: boolean;
   activeCurrency: string;
   activeTimezone: string;
@@ -50,10 +68,14 @@ interface PayrollPeriodsTabProps {
 export function PayrollPeriodsTab({
   periods,
   selectedPeriod,
+  initialMonth = null,
   records,
   breakdowns,
   selectedRecord,
   approvalHistory,
+  employees = [],
+  salaryComponents = [],
+  taxProfiles = [],
   hasComponents,
   activeCurrency,
   activeTimezone,
@@ -76,8 +98,11 @@ export function PayrollPeriodsTab({
   const [currentPage, setCurrentPage] = React.useState(1);
 
   const [monthInput, setMonthInput] = React.useState(() =>
-    getTodayInTimezoneISO(activeTimezone).slice(0, 7),
+    initialMonth && /^\d{4}-\d{2}$/.test(initialMonth)
+      ? initialMonth
+      : getTodayInTimezoneISO(activeTimezone).slice(0, 7),
   );
+  const [userEditedMonth, setUserEditedMonth] = React.useState(false);
   const [generating, setGenerating] = React.useState(false);
   const [showRegenerateConfirm, setShowRegenerateConfirm] = React.useState(false);
   const [computingStatutory, setComputingStatutory] = React.useState(false);
@@ -87,6 +112,127 @@ export function PayrollPeriodsTab({
   const [finalizing, setFinalizing] = React.useState(false);
   const [previewUrl, setPreviewUrl] = React.useState<string | null>(null);
   const [previewLineItems, setPreviewLineItems] = React.useState<PayrollRecordLineItem[]>([]);
+  const [readinessSignals, setReadinessSignals] = React.useState<PayrollReadinessSignals>({
+    pendingLeaves: [],
+    pendingOvertimes: [],
+    pendingCorrections: [],
+    incompleteAttendances: [],
+  });
+  const [readinessLoading, setReadinessLoading] = React.useState(false);
+  const [previousPeriodRecords, setPreviousPeriodRecords] = React.useState<PayrollRecord[]>([]);
+
+  const todayIso = React.useMemo(() => getTodayInTimezoneISO(activeTimezone), [activeTimezone]);
+
+  const readinessRange = React.useMemo(() => {
+    if (selectedPeriod && !userEditedMonth) {
+      return {
+        periodMonth: selectedPeriod.period_start.slice(0, 7),
+        periodStart: selectedPeriod.period_start,
+        periodEnd: selectedPeriod.period_end,
+      };
+    }
+    const matchingPeriod = periods.find((p) => p.period_start.slice(0, 7) === monthInput);
+    if (matchingPeriod) {
+      return {
+        periodMonth: matchingPeriod.period_start.slice(0, 7),
+        periodStart: matchingPeriod.period_start,
+        periodEnd: matchingPeriod.period_end,
+      };
+    }
+    return resolvePayrollMonthRange(monthInput, todayIso);
+  }, [monthInput, periods, selectedPeriod, todayIso, userEditedMonth]);
+
+  React.useEffect(() => {
+    if (!canManagePayroll && !canApprovePayroll) return;
+    let active = true;
+    setReadinessLoading(true);
+    void loadPayrollReadinessSignals({
+      periodStart: readinessRange.periodStart,
+      periodEnd: readinessRange.periodEnd,
+      todayIso,
+    })
+      .then((signals) => {
+        if (active) setReadinessSignals(signals);
+      })
+      .finally(() => {
+        if (active) setReadinessLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [
+    canApprovePayroll,
+    canManagePayroll,
+    readinessRange.periodEnd,
+    readinessRange.periodStart,
+    todayIso,
+  ]);
+
+  const readinessSummary = React.useMemo(
+    () =>
+      computePayrollReadinessSummary({
+        periodStart: readinessRange.periodStart,
+        periodEnd: readinessRange.periodEnd,
+        todayIso,
+        employees,
+        salaryComponents,
+        taxProfiles,
+        signals: readinessSignals,
+      }),
+    [
+      employees,
+      readinessRange.periodEnd,
+      readinessRange.periodStart,
+      readinessSignals,
+      salaryComponents,
+      taxProfiles,
+      todayIso,
+    ],
+  );
+
+  const previousFinalizedPeriod = React.useMemo(
+    () =>
+      selectedPeriod ? findPreviousFinalizedPeriod(periods, selectedPeriod.period_start) : null,
+    [periods, selectedPeriod],
+  );
+
+  React.useEffect(() => {
+    if (!previousFinalizedPeriod) {
+      setPreviousPeriodRecords([]);
+      return;
+    }
+    let active = true;
+    void callOptional(
+      () => payrollService.listPayrollRecordsByPeriod(previousFinalizedPeriod.id),
+      [] as PayrollRecord[],
+    ).then((prevRecs) => {
+      if (active) setPreviousPeriodRecords(prevRecs);
+    });
+    return () => {
+      active = false;
+    };
+  }, [previousFinalizedPeriod]);
+
+  const previousNetMap = React.useMemo(
+    () =>
+      previousFinalizedPeriod
+        ? buildPreviousNetMap(
+            previousPeriodRecords,
+            previousFinalizedPeriod.period_start.slice(0, 7),
+          )
+        : new Map<string, { net: number; periodMonth: string }>(),
+    [previousFinalizedPeriod, previousPeriodRecords],
+  );
+
+  const getRecordVariance = React.useCallback(
+    (rec: PayrollRecord) => {
+      const prevEntry =
+        previousNetMap.get(rec.employee_id) ??
+        previousNetMap.get(`code:${rec.employee_code_snapshot}`);
+      return computeNetSalaryVariance(rec.net, prevEntry);
+    },
+    [previousNetMap],
+  );
 
   const prevPeriodIdRef = React.useRef(selectedPeriod?.id);
   React.useEffect(() => {
@@ -303,6 +449,15 @@ export function PayrollPeriodsTab({
         </p>
       </div>
 
+      {canManagePayroll || canApprovePayroll ? (
+        <PrePayrollReadinessStrip
+          summary={readinessSummary}
+          activeCurrency={activeCurrency}
+          loading={readinessLoading}
+          onSwitchToComponentsTab={onSwitchToComponentsTab}
+        />
+      ) : null}
+
       {canManagePayroll || (canApprovePayroll && selectedPeriod?.status === 'draft') ? (
         <div className="flex flex-wrap items-end gap-3 rounded-[10px] border border-border bg-card p-4">
           {canManagePayroll ? (
@@ -315,7 +470,10 @@ export function PayrollPeriodsTab({
                   id="pay-month"
                   type="month"
                   value={monthInput}
-                  onChange={(e) => setMonthInput(e.target.value)}
+                  onChange={(e) => {
+                    setMonthInput(e.target.value);
+                    setUserEditedMonth(true);
+                  }}
                   disabled={isPeriodActionBusy}
                   className="w-full sm:w-44"
                 />
@@ -371,7 +529,10 @@ export function PayrollPeriodsTab({
             <button
               key={p.id}
               type="button"
-              onClick={() => void onSelectPeriod(p)}
+              onClick={() => {
+                setUserEditedMonth(false);
+                void onSelectPeriod(p);
+              }}
               className={`rounded-lg border px-3 py-1.5 text-xs font-medium ${
                 selectedPeriod?.id === p.id
                   ? 'border-primary bg-accent text-foreground'
@@ -556,7 +717,20 @@ export function PayrollPeriodsTab({
                               {formatCurrency(rec.gross, activeCurrency)}
                             </td>
                             <td className="px-4 py-3 text-right font-semibold tabular-nums">
-                              {formatCurrency(rec.net, activeCurrency)}
+                              <div>{formatCurrency(rec.net, activeCurrency)}</div>
+                              {(() => {
+                                const variance = getRecordVariance(rec);
+                                if (!variance) return null;
+                                return (
+                                  <div className="mt-1 flex justify-end">
+                                    <StatusChip
+                                      variant={variance.isAnomaly ? 'badge' : 'subtle'}
+                                      tone={variance.isAnomaly ? 'warning' : 'neutral'}
+                                      label={`Δ ${variance.signedPctLabel} vs Periode Lalu`}
+                                    />
+                                  </div>
+                                );
+                              })()}
                             </td>
                             <td className="px-4 py-3">
                               <StatusChip
@@ -609,6 +783,7 @@ export function PayrollPeriodsTab({
                 selectedPeriod={selectedPeriod}
                 selectedRecord={selectedRecord}
                 selectedBreakdown={selectedBreakdown}
+                selectedVariance={getRecordVariance(selectedRecord)}
                 activeCurrency={activeCurrency}
                 canManagePayroll={canManagePayroll}
                 canApprovePayroll={canApprovePayroll}

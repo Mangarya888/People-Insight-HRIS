@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { AppShell } from '@/app/layouts/AppShell';
 import { MetricCard } from '@/components/common/MetricCard';
 import { PageHeader } from '@/components/common/PageHeader';
@@ -50,6 +51,12 @@ type PayrollTab =
 
 export function AdminPayrollPage() {
   const { activeCompanyId, companies, context } = useAuth();
+  const [searchParams] = useSearchParams();
+  const requestedPeriodParam = searchParams.get('period');
+  const requestedPeriodMonth =
+    requestedPeriodParam && /^\d{4}-\d{2}$/.test(requestedPeriodParam)
+      ? requestedPeriodParam
+      : null;
   const activeCompany = (companies ?? []).find((c) => c.id === activeCompanyId) ?? null;
   const activeCurrency = activeCompany?.currency ?? 'IDR';
   const activeTimezone = activeCompany?.timezone ?? 'Asia/Makassar';
@@ -205,7 +212,12 @@ export function AdminPayrollPage() {
           setPeriods(periodRes.value);
           const targetId = preferredPeriodId ?? selectedPeriod?.id;
           const activePer =
-            periodRes.value.find((p) => p.id === targetId) ?? periodRes.value[0] ?? null;
+            periodRes.value.find((p) => p.id === targetId) ??
+            (requestedPeriodMonth
+              ? periodRes.value.find((p) => p.period_start.slice(0, 7) === requestedPeriodMonth)
+              : undefined) ??
+            periodRes.value[0] ??
+            null;
           setSelectedPeriod(activePer);
           await loadPeriodRecords(activePer);
         } else {
@@ -227,7 +239,14 @@ export function AdminPayrollPage() {
         setLoading(false);
       }
     },
-    [activeCompanyId, canManagePayroll, loadExpansionData, loadPeriodRecords, selectedPeriod?.id],
+    [
+      activeCompanyId,
+      canManagePayroll,
+      loadExpansionData,
+      loadPeriodRecords,
+      requestedPeriodMonth,
+      selectedPeriod?.id,
+    ],
   );
 
   React.useEffect(() => {
@@ -366,10 +385,14 @@ export function AdminPayrollPage() {
           <PayrollPeriodsTab
             periods={periods}
             selectedPeriod={selectedPeriod}
+            initialMonth={requestedPeriodMonth}
             records={records}
             breakdowns={breakdowns}
             selectedRecord={selectedRecord}
             approvalHistory={approvalHistory}
+            employees={employees}
+            salaryComponents={components}
+            taxProfiles={taxProfiles}
             hasComponents={components.length > 0}
             activeCurrency={activeCurrency}
             activeTimezone={activeTimezone}

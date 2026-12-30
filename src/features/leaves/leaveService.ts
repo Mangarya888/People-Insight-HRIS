@@ -47,6 +47,24 @@ export function getLeaveDurationDays(startDate: string, endDate: string): number
   return Math.round((end - start) / 86_400_000) + 1;
 }
 
+export function shiftIsoDate(isoDate: string, deltaDays: number): string {
+  const baseMs = Date.parse(`${isoDate.slice(0, 10)}T00:00:00Z`);
+  if (Number.isNaN(baseMs)) return isoDate.slice(0, 10);
+  const next = new Date(baseMs + deltaDays * 86_400_000);
+  return next.toISOString().slice(0, 10);
+}
+
+export function isBackdateAllowedLeaveType(leaveTypeCode: string): boolean {
+  const normalized = leaveTypeCode.trim().toLowerCase();
+  return normalized === 'sick' || normalized === 'permission';
+}
+
+export function getLeaveMinStartDate(todayIso: string, leaveTypeCode: string): string {
+  return isBackdateAllowedLeaveType(leaveTypeCode)
+    ? shiftIsoDate(todayIso, -7)
+    : todayIso.slice(0, 10);
+}
+
 /**
  * Count Monday–Friday working days in [startDate, endDate], matching SQL count_leave_working_days.
  */

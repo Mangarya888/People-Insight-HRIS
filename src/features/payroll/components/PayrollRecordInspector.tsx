@@ -9,6 +9,7 @@ import {
   parseNonNegativeInt,
   toPayslipView,
 } from '@/features/payroll/components/payrollHelpers';
+import type { NetSalaryVariance } from '@/features/payroll/components/payrollReadinessHelpers';
 import * as payrollService from '@/features/payroll/payrollService';
 import { downloadPayslipPdf } from '@/features/payroll/payslipPdf';
 import { formatCurrency, formatDateID } from '@/lib/format';
@@ -24,6 +25,7 @@ interface PayrollRecordInspectorProps {
   selectedPeriod: PayrollPeriod;
   selectedRecord: PayrollRecord;
   selectedBreakdown: PayrollStatutoryBreakdown | null;
+  selectedVariance?: NetSalaryVariance | null;
   activeCurrency: string;
   canManagePayroll: boolean;
   canApprovePayroll: boolean;
@@ -38,6 +40,7 @@ export function PayrollRecordInspector({
   selectedPeriod,
   selectedRecord,
   selectedBreakdown,
+  selectedVariance = null,
   activeCurrency,
   canManagePayroll,
   canApprovePayroll,
@@ -202,6 +205,28 @@ export function PayrollRecordInspector({
           <dt>Gaji bersih (Net)</dt>
           <dd className="tabular-nums">{formatCurrency(selectedRecord.net, activeCurrency)}</dd>
         </div>
+        {selectedVariance ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-secondary/30 px-2.5 py-1.5 text-xs">
+            <span className="text-muted-foreground">
+              Δ vs Periode Lalu ({selectedVariance.previousPeriodMonth})
+            </span>
+            <div className="flex items-center gap-1.5 tabular-nums">
+              <span className="text-[11px] text-muted-foreground">
+                {selectedVariance.deltaAmount >= 0 ? '+' : '-'}
+                {formatCurrency(Math.abs(selectedVariance.deltaAmount), activeCurrency)}
+              </span>
+              <StatusChip
+                variant={selectedVariance.isAnomaly ? 'badge' : 'subtle'}
+                tone={selectedVariance.isAnomaly ? 'warning' : 'neutral'}
+                label={
+                  selectedVariance.isAnomaly
+                    ? `Δ ${selectedVariance.signedPctLabel} · Anomali >20%`
+                    : `Δ ${selectedVariance.signedPctLabel}`
+                }
+              />
+            </div>
+          </div>
+        ) : null}
       </dl>
 
       {lineItems.length > 0 ? (

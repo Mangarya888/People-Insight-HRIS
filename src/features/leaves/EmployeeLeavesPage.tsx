@@ -24,9 +24,11 @@ import {
   getLeaveApprovalLogs,
   getLeaveDisplayStatus,
   getLeaveDurationDays,
+  getLeaveMinStartDate,
   getLeaveWorkingDays,
   getManagerLeaveRequests,
   getMyLeaveBalances,
+  isBackdateAllowedLeaveType,
   listMyLeaves,
   managerReviewLeaveRequest,
   resubmitLeaveRequest,
@@ -206,9 +208,20 @@ export function EmployeeLeavesPage() {
 
   const requestedCalendarDays = getLeaveDurationDays(startDate, endDate);
   const requestedWorkingDays = getLeaveWorkingDays(startDate, endDate);
+  const allowsBackdate = isBackdateAllowedLeaveType(leaveType);
+  const minStartDate = getLeaveMinStartDate(todayWita, leaveType);
+  const revMinStartDate = getLeaveMinStartDate(todayWita, revType);
   const selectedBalance = React.useMemo(
     () => balances.find((b) => b.leave_type_code === leaveType) ?? null,
     [balances, leaveType],
+  );
+  const headerQuotaBalance = React.useMemo(
+    () =>
+      (selectedBalance?.deducts_balance ? selectedBalance : null) ??
+      balances.find((b) => b.leave_type_code === 'annual_leave' && b.deducts_balance) ??
+      balances.find((b) => b.deducts_balance) ??
+      null,
+    [balances, selectedBalance],
   );
   const applicableAssignment = React.useMemo(
     () =>
@@ -250,8 +263,12 @@ export function EmployeeLeavesPage() {
     setErrorMsg(null);
     setSuccessMsg(null);
 
-    if (!startDate || !endDate || startDate < todayWita || endDate < startDate) {
-      setErrorMsg(`Rentang tanggal tidak valid (minimal hari ini · ${tzLabel}).`);
+    if (!startDate || !endDate || startDate < minStartDate || endDate < startDate) {
+      setErrorMsg(
+        allowsBackdate
+          ? `Pengajuan izin susulan maksimal 7 hari ke belakang (minimal ${minStartDate} · ${tzLabel}).`
+          : `Rentang tanggal tidak valid (minimal hari ini · ${tzLabel}).`,
+      );
       return;
     }
     if (selectedTypeConfig && requestedCalendarDays > selectedTypeConfig.max_days_per_request) {
@@ -310,10 +327,11 @@ export function EmployeeLeavesPage() {
   };
 
   const openResubmitModal = (lv: LeaveRequest) => {
+    const minRev = getLeaveMinStartDate(todayWita, lv.leave_type);
     setResubmittingLeave(lv);
     setRevType(lv.leave_type);
-    setRevStart(lv.start_date < todayWita ? todayWita : lv.start_date);
-    setRevEnd(lv.end_date < todayWita ? todayWita : lv.end_date);
+    setRevStart(lv.start_date < minRev ? minRev : lv.start_date);
+    setRevEnd(lv.end_date < minRev ? minRev : lv.end_date);
     setRevReason(lv.reason);
     setRevFile(null);
     setRevError(null);
@@ -324,8 +342,12 @@ export function EmployeeLeavesPage() {
     if (!resubmittingLeave) return;
     setRevError(null);
 
-    if (!revStart || !revEnd || revStart < todayWita || revEnd < revStart) {
-      setRevError(`Rentang tanggal tidak valid (minimal hari ini · ${tzLabel}).`);
+    if (!revStart || !revEnd || revStart < revMinStartDate || revEnd < revStart) {
+      setRevError(
+        isBackdateAllowedLeaveType(revType)
+          ? `Pengajuan izin susulan maksimal 7 hari ke belakang (minimal ${revMinStartDate} · ${tzLabel}).`
+          : `Rentang tanggal tidak valid (minimal hari ini · ${tzLabel}).`,
+      );
       return;
     }
     if (revReason.trim().length < 5 || revReason.trim().length > 500) {
@@ -493,6 +515,30 @@ export function EmployeeLeavesPage() {
             onSubmit={handleSubmit}
             className="max-w-xl rounded-[10px] border border-border bg-card p-5 space-y-4"
           >
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+              <div>
+                <h2 className="text-sm font-semibold text-foreground">Formulir Pengajuan Izin &amp; Cuti</h2>
+                <p className="text-xs text-muted-foreground">
+                  Zona waktu perusahaan: {tzLabel}
+                </p>
+              </div>
+              <StatusChip
+                variant="subtle"
+                tone={
+                  balanceLoading
+                    ? 'neutral'
+                    : headerQuotaBalance && headerQuotaBalance.available_balance > 0
+                      ? 'success'
+                      : 'warning'
+                }
+                label={
+                  balanceLoading
+                    ? 'Memuat kuota…'
+                    : `Sisa kuota tersedia: ${headerQuotaBalance?.available_balance ?? 0} hari kerja`
+                }
+              />
+            </div>
+
             <div className="space-y-1">
               <label htmlFor="lv-type" className="text-xs font-medium text-foreground">
                 Jenis izin *
@@ -535,31 +581,38 @@ export function EmployeeLeavesPage() {
               ) : null}
             </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="space-y-1">
-                <label htmlFor="lv-start" className="text-xs font-medium text-foreground">
-                  Tanggal mulai *
-                </label>
-                <Input
-                  id="lv-start"
-                  type="date"
-                  min={todayWita}
-                  value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
-                />
+            <div className="space-y-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <label htmlFor="lv-start" className="text-xs font-medium text-foreground">
+                    Tanggal mulai *
+                  </label>
+                  <Input
+                    id="lv-start"
+                    type="date"
+                    min={minStartDate}
+                    value={startDate}
+                    onChange={(e) => setStartDate(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label htmlFor="lv-end" className="text-xs font-medium text-foreground">
+                    Tanggal selesai *
+                  </label>
+                  <Input
+                    id="lv-end"
+                    type="date"
+                    min={startDate || minStartDate}
+                    value={endDate}
+                    onChange={(e) => setEndDate(e.target.value)}
+                  />
+                </div>
               </div>
-              <div className="space-y-1">
-                <label htmlFor="lv-end" className="text-xs font-medium text-foreground">
-                  Tanggal selesai *
-                </label>
-                <Input
-                  id="lv-end"
-                  type="date"
-                  min={startDate || todayWita}
-                  value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
-                />
-              </div>
+              <p className="text-xs text-muted-foreground">
+                {allowsBackdate
+                  ? `Pengajuan susulan dibuka hingga H-7 (${formatDateID(minStartDate)}) untuk izin sakit atau izin mendesak di luar periode payroll terkunci. Lampirkan surat keterangan dokter atau bukti pendukung agar segera diverifikasi.`
+                  : `Cuti terencana diajukan minimal mulai hari ini (${formatDateID(todayWita)} · ${tzLabel}).`}
+              </p>
             </div>
 
             <div className="space-y-1">
@@ -836,7 +889,7 @@ export function EmployeeLeavesPage() {
                     <Input
                       id="rev-start"
                       type="date"
-                      min={todayWita}
+                      min={revMinStartDate}
                       value={revStart}
                       onChange={(e) => setRevStart(e.target.value)}
                     />
@@ -848,7 +901,7 @@ export function EmployeeLeavesPage() {
                     <Input
                       id="rev-end"
                       type="date"
-                      min={revStart || todayWita}
+                      min={revStart || revMinStartDate}
                       value={revEnd}
                       onChange={(e) => setRevEnd(e.target.value)}
                     />

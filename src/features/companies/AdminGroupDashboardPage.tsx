@@ -22,11 +22,9 @@ import { Input } from '@/components/ui/input';
 import { logReportExport } from '@/features/analytics/analyticsService';
 import { useAuth } from '@/features/auth/useAuth';
 import { GroupAttendanceComparisonChart } from '@/features/companies/components/GroupAttendanceComparisonChart';
-import {
-  getGroupDashboard,
-  getMyCompanies,
-  listCompanyGroups,
-} from '@/features/companies/companyService';
+import { GroupContractRadarStrip } from '@/features/companies/components/GroupContractRadarStrip';
+import * as companyService from '@/features/companies/companyService';
+import type { GroupExpiringContractRadarItem } from '@/features/companies/companyService';
 import { usePermission } from '@/features/rbac/usePermission';
 import { buildSafeCsv, triggerCsvDownload } from '@/lib/csv';
 import { formatCurrency, formatDateID, formatDecimalPercent, formatPercent } from '@/lib/format';
@@ -90,15 +88,32 @@ export function AdminGroupDashboardPage() {
   const [endDate, setEndDate] = React.useState('');
   const [monthPreset, setMonthPreset] = React.useState('');
   const [yearPreset, setYearPreset] = React.useState('');
+  const [hideEmptyEntities, setHideEmptyEntities] = React.useState(true);
 
   const [dashboard, setDashboard] = React.useState<GroupDashboardResponse | null>(null);
+  const [contractRadarItems, setContractRadarItems] = React.useState<
+    GroupExpiringContractRadarItem[]
+  >([]);
+  const [radarLoading, setRadarLoading] = React.useState(false);
 
   const loadAll = React.useCallback(async () => {
     setLoading(true);
+    setRadarLoading(true);
     setErrorMsg(null);
+    const loadRadarSafe = async (): Promise<GroupExpiringContractRadarItem[]> => {
+      try {
+        return await companyService.getGroupExpiringContractsRadar({
+          groupId: groupFilter || null,
+          companyId: companyFilter || null,
+          maxDays: 60,
+        });
+      } catch {
+        return [];
+      }
+    };
     try {
-      const [dash, coRes, grpRes] = await Promise.all([
-        getGroupDashboard({
+      const [dash, coRes, grpRes, radarRes] = await Promise.all([
+        companyService.getGroupDashboard({
           groupId: groupFilter || null,
           companyId: companyFilter || null,
           startDate: startDate || null,
@@ -107,16 +122,21 @@ export function AdminGroupDashboardPage() {
           branchId: branchFilter || null,
           businessUnitId: buFilter || null,
         }),
-        getMyCompanies().catch(() => ({ active_company_id: null, companies: [] as CompanySummary[] })),
-        listCompanyGroups().catch(() => [] as CompanyGroup[]),
+        companyService
+          .getMyCompanies()
+          .catch(() => ({ active_company_id: null, companies: [] as CompanySummary[] })),
+        companyService.listCompanyGroups().catch(() => [] as CompanyGroup[]),
+        loadRadarSafe(),
       ]);
       setDashboard(dash);
       setCompanies(coRes.companies);
       setGroups(grpRes);
+      setContractRadarItems(radarRes);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Gagal memuat dashboard konsolidasi grup.');
     } finally {
       setLoading(false);
+      setRadarLoading(false);
     }
   }, [groupFilter, companyFilter, startDate, endDate, departmentFilter, branchFilter, buFilter]);
 
@@ -164,7 +184,43 @@ export function AdminGroupDashboardPage() {
     setYearPreset('');
   };
 
-  const handleOpenCompany = async (companyId: string) => {
+  const buildContextualDrillDownPath = React.useCallback(
+    (destination: 'dashboard' | 'analytics' | 'payroll' | 'employees'): string => {
+      if (destination === 'employees') return '/admin/employees';
+      if (destination === 'dashboard') return '/admin/dashboard';
+
+      const effStart = startDate || dashboard?.date_range?.start_date || '';
+      const effEnd = endDate || dashboard?.date_range?.end_date || '';
+
+      if (destination === 'analytics') {
+        const params = new URLSearchParams();
+        if (effStart) params.set('start', effStart);
+        if (effEnd) params.set('end', effEnd);
+        const qs = params.toString();
+        return qs ? `/admin/analytics?${qs}` : '/admin/analytics';
+      }
+
+      const effPeriod =
+        monthPreset ||
+        (startDate
+          ? startDate.slice(0, 7)
+          : endDate
+            ? endDate.slice(0, 7)
+            : effEnd
+              ? effEnd.slice(0, 7)
+              : '');
+      if (effPeriod && /^\d{4}-\d{2}$/.test(effPeriod)) {
+        return `/admin/payroll?period=${encodeURIComponent(effPeriod)}`;
+      }
+      return '/admin/payroll';
+    },
+    [dashboard?.date_range?.end_date, dashboard?.date_range?.start_date, endDate, monthPreset, startDate],
+  );
+
+  const handleDrillDownCompany = async (
+    companyId: string,
+    destination: 'dashboard' | 'analytics' | 'payroll' | 'employees' = 'dashboard',
+  ) => {
     if (switchingCompanyId || !switchCompany) return;
     setSwitchingCompanyId(companyId);
     setErrorMsg(null);
@@ -174,7 +230,7 @@ export function AdminGroupDashboardPage() {
         setErrorMsg(res.error ?? 'Gagal berpindah ke perusahaan tujuan.');
         return;
       }
-      navigate('/admin/dashboard');
+      navigate(buildContextualDrillDownPath(destination));
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Gagal berpindah ke perusahaan tujuan.');
     } finally {
@@ -182,9 +238,34 @@ export function AdminGroupDashboardPage() {
     }
   };
 
+  const handleOpenCompany = async (companyId: string) => {
+    await handleDrillDownCompany(companyId, 'dashboard');
+  };
+
+  const visibleCompanies = React.useMemo(() => {
+    const all = dashboard?.companies ?? [];
+    if (!hideEmptyEntities) return all;
+    return all.filter((c) => c.active_employees > 0);
+  }, [dashboard?.companies, hideEmptyEntities]);
+
+  const hiddenEmptyCount = React.useMemo(() => {
+    const all = dashboard?.companies ?? [];
+    return all.filter((c) => c.active_employees <= 0).length;
+  }, [dashboard?.companies]);
+
+  const visibleContractRadarItems = React.useMemo(() => {
+    if (!hideEmptyEntities) return contractRadarItems;
+    const emptyCompanyIds = new Set(
+      (dashboard?.companies ?? [])
+        .filter((c) => c.active_employees <= 0)
+        .map((c) => c.company_id),
+    );
+    return contractRadarItems.filter((item) => !emptyCompanyIds.has(item.company_id));
+  }, [contractRadarItems, dashboard?.companies, hideEmptyEntities]);
+
   const handleExport = (format: 'csv' | 'xlsx' | 'pdf') => {
-    if (!dashboard || dashboard.companies.length === 0) return;
-    const rows: Record<string, unknown>[] = dashboard.companies.map((c) => ({
+    if (!dashboard || visibleCompanies.length === 0) return;
+    const rows: Record<string, unknown>[] = visibleCompanies.map((c) => ({
       company_code: c.company_code,
       display_name: c.display_name,
       currency: c.currency,
@@ -541,6 +622,20 @@ export function AdminGroupDashboardPage() {
             <Button type="button" variant="outline" size="sm" onClick={handleResetFilters}>
               Reset filter
             </Button>
+            <label className="ml-auto inline-flex min-h-[36px] cursor-pointer items-center gap-2 rounded-lg border border-border bg-secondary/35 px-3 py-1.5 text-xs text-foreground select-none">
+              <input
+                type="checkbox"
+                checked={hideEmptyEntities}
+                onChange={(e) => setHideEmptyEntities(e.target.checked)}
+                className="h-3.5 w-3.5 rounded border-input accent-[var(--primary)]"
+              />
+              <span>Sembunyikan entitas tanpa karyawan aktif</span>
+              {hiddenEmptyCount > 0 ? (
+                <span className="rounded bg-card px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground tabular-nums">
+                  {hiddenEmptyCount}
+                </span>
+              ) : null}
+            </label>
           </div>
         </div>
 
@@ -659,10 +754,18 @@ export function AdminGroupDashboardPage() {
           </section>
         ) : null}
 
+        {/* Consolidated Group Expiring Contracts & Probation Radar (<= 60 Days) */}
+        <GroupContractRadarStrip
+          items={visibleContractRadarItems}
+          loading={radarLoading}
+          switchingCompanyId={switchingCompanyId}
+          onSelectCompany={(companyId) => void handleDrillDownCompany(companyId, 'employees')}
+        />
+
         {/* Horizontal Bar Chart: Company Attendance Rate Comparison */}
         {dashboard ? (
           <GroupAttendanceComparisonChart
-            companies={dashboard.companies}
+            companies={visibleCompanies}
             avgExpectedPerEmployee={avgExpectedPerEmployee}
             activePeriodLabel={activePeriodLabel}
             onSelectCompany={(companyId) => void handleOpenCompany(companyId)}
@@ -675,7 +778,7 @@ export function AdminGroupDashboardPage() {
             <div>
               <h2 className="text-sm font-semibold text-foreground">Perbandingan Kinerja Perusahaan</h2>
               <p className="text-xs text-muted-foreground">
-                Klik baris perusahaan atau tombol Buka perusahaan untuk berpindah langsung ke Ringkasan SDM entitas.
+                Pilih tautan kontekstual Ringkasan, Analitik, atau Payroll untuk beralih perusahaan dengan menjaga konteks periode.
               </p>
             </div>
             <span className="inline-flex items-center rounded-md border border-[var(--info-border)] bg-[var(--info-bg)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--info-text)] tabular-nums">
@@ -708,14 +811,16 @@ export function AdminGroupDashboardPage() {
                       Memuat konsolidasi perusahaan…
                     </td>
                   </tr>
-                ) : !dashboard || dashboard.companies.length === 0 ? (
+                ) : !dashboard || visibleCompanies.length === 0 ? (
                   <tr>
                     <td colSpan={9} className="px-4 py-8 text-center text-sm text-muted-foreground">
-                      Tidak ada data perusahaan terotorisasi.
+                      {dashboard && dashboard.companies.length > 0 && hideEmptyEntities
+                        ? 'Tidak ada entitas dengan karyawan aktif pada filter ini. Nonaktifkan "Sembunyikan entitas tanpa karyawan aktif" untuk menampilkan entitas kosong.'
+                        : 'Tidak ada data perusahaan terotorisasi.'}
                     </td>
                   </tr>
                 ) : (
-                  dashboard.companies.map((row) => {
+                  visibleCompanies.map((row) => {
                     const trackedDenom =
                       typeof row.absent_days_30d === 'number' &&
                       row.present_days_30d + row.absent_days_30d > 0
@@ -769,20 +874,50 @@ export function AdminGroupDashboardPage() {
                           )}
                         </td>
                         <td className="px-4 py-3 text-right">
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            disabled={switchingCompanyId === row.company_id}
-                            aria-label={`Buka perusahaan ${row.display_name}`}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              void handleOpenCompany(row.company_id);
-                            }}
-                          >
-                            {switchingCompanyId === row.company_id ? 'Membuka…' : 'Buka perusahaan'}
-                            <ArrowUpRight className="ml-1 h-3.5 w-3.5" aria-hidden="true" />
-                          </Button>
+                          <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={switchingCompanyId === row.company_id}
+                              aria-label={`Ringkasan — Buka perusahaan ${row.display_name}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                void handleDrillDownCompany(row.company_id, 'dashboard');
+                              }}
+                            >
+                              {switchingCompanyId === row.company_id ? 'Membuka…' : 'Ringkasan'}
+                              <ArrowUpRight className="ml-0.5 h-3 w-3" aria-hidden="true" />
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              disabled={switchingCompanyId === row.company_id}
+                              aria-label={`Analitik ${row.display_name}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                void handleDrillDownCompany(row.company_id, 'analytics');
+                              }}
+                              className="px-2 text-xs text-primary hover:text-primary"
+                            >
+                              Analitik
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              disabled={switchingCompanyId === row.company_id}
+                              aria-label={`Payroll ${row.display_name}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                void handleDrillDownCompany(row.company_id, 'payroll');
+                              }}
+                              className="px-2 text-xs text-primary hover:text-primary"
+                            >
+                              Payroll
+                            </Button>
+                          </div>
                         </td>
                       </tr>
                     );

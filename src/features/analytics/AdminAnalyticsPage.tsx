@@ -123,8 +123,14 @@ export function AdminAnalyticsPage() {
     setSearchParams(nextParams, { replace: true });
   };
 
-  const [startDate, setStartDate] = React.useState(defaultStart);
-  const [endDate, setEndDate] = React.useState(todayLocal);
+  const [startDate, setStartDate] = React.useState(() => {
+    const raw = searchParams.get('start');
+    return raw && /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : defaultStart;
+  });
+  const [endDate, setEndDate] = React.useState(() => {
+    const raw = searchParams.get('end');
+    return raw && /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : todayLocal;
+  });
   const [departmentId, setDepartmentId] = React.useState('');
   const [departments, setDepartments] = React.useState<Department[]>([]);
 

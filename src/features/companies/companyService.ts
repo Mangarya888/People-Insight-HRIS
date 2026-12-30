@@ -166,3 +166,32 @@ export async function getGroupDashboard(filters?: {
   if (error) throw new Error(mapFriendlyError(error));
   return data as GroupDashboardResponse;
 }
+
+export interface GroupExpiringContractRadarItem {
+  company_id: string;
+  company_code: string;
+  company_name: string;
+  employee_id: string;
+  employee_code: string;
+  full_name: string;
+  department_name: string;
+  contract_type: 'permanent' | 'contract' | 'intern' | string;
+  contract_number: string | null;
+  end_date: string;
+  days_remaining: number;
+}
+
+export async function getGroupExpiringContractsRadar(filters?: {
+  groupId?: string | null;
+  companyId?: string | null;
+  maxDays?: number;
+}): Promise<GroupExpiringContractRadarItem[]> {
+  const client = requireSupabaseClient();
+  const { data, error } = await client.rpc('get_group_expiring_contracts_radar', {
+    p_group_id: filters?.groupId ?? null,
+    p_company_id: filters?.companyId ?? null,
+    p_max_days: filters?.maxDays ?? 60,
+  });
+  if (error) throw new Error(mapFriendlyError(error));
+  return Array.isArray(data) ? (data as GroupExpiringContractRadarItem[]) : [];
+}
