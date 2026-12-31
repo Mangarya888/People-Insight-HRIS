@@ -12,7 +12,32 @@ PeopleInsight HRIS is a production-grade, multi-entity HRIS and workforce intell
 
 **Live Application:** [https://peopleinsight.vercel.app](https://peopleinsight.vercel.app)
 
----
+## Product Showcase
+
+<table>
+  <tr>
+    <td colspan="2" align="center">
+      <img src="docs/screenshots/HrisImage1.jpeg" alt="PeopleInsight HRIS — Screen 1" width="100%" />
+      <br />
+      <strong>Daily HR BI &amp; Shift-Aware Triage</strong><br />
+      <sub>Real-time attendance monitoring, instant WhatsApp/phone-copy follow-up, SLA alerts, and weekly trend analytics.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/HrisImage2.jpeg" alt="PeopleInsight HRIS — Screen 2" width="100%" />
+      <br />
+      <strong>Multi-Entity Group Consolidation</strong><br />
+      <sub>Cross-company executive view separating IDR &amp; SGD payroll totals, 60-day contract/probation radar, and entity drill-downs.</sub>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/HrisImage3.jpeg" alt="PeopleInsight HRIS — Screen 3" width="100%" />
+      <br />
+      <strong>Database Reliability &amp; 100% RLS Audit</strong><br />
+      <sub>Live PostgreSQL invariant checker verifying 100% Row-Level Security coverage, hardened <code>SECURITY DEFINER</code> functions, and outbox monitoring.</sub>
+    </td>
+  </tr>
+</table>
 
 ## The Problem & Product Thesis
 
