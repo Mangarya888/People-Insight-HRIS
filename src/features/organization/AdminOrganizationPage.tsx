@@ -118,7 +118,7 @@ export function AdminOrganizationPage() {
 
         {!canManageOrg ? (
           <div className="rounded-[12px] border border-border bg-secondary/60 px-4 py-2.5 text-xs text-muted-foreground">
-            Mode baca saja: Anda memiliki hak akses lihat struktur organisasi (<code>organization.view</code>). Perubahan master organisasi memerlukan <code>organization.manage</code>.
+            Mode hanya-baca: Anda dapat meninjau struktur organisasi. Perubahan data memerlukan izin pengelolaan organisasi.
           </div>
         ) : null}
 
@@ -148,7 +148,7 @@ export function AdminOrganizationPage() {
         />
 
         {loading && !tree ? (
-          <div className="rounded-[12px] border border-border bg-white p-8 text-center text-sm text-[var(--muted-foreground)]">
+          <div className="rounded-[12px] border border-border bg-card p-8 text-center text-sm text-[var(--muted-foreground)]">
             Memuat struktur organisasi...
           </div>
         ) : tree ? (

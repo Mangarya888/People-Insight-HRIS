@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, Compass } from 'lucide-react';
+import { AlertTriangle, Compass, RefreshCw } from 'lucide-react';
 import {
   Bar,
   CartesianGrid,
@@ -18,7 +18,6 @@ import {
 } from 'recharts';
 import { AppShell } from '@/app/layouts/AppShell';
 import { ChartCard } from '@/components/common/ChartCard';
-import { FreshnessBanner } from '@/components/common/FreshnessBanner';
 import { KpiStrip, MetricCard } from '@/components/common/MetricCard';
 import { PageHeader } from '@/components/common/PageHeader';
 import { RealtimeLiveBadge } from '@/components/common/RealtimeLiveBadge';
@@ -155,6 +154,15 @@ export function AdminDashboardPage() {
           action={
             <div className="flex flex-wrap items-center gap-2.5">
               <RealtimeLiveBadge status={realtimeStatus} />
+              {overdueSlaCount > 0 ? (
+                <Link
+                  to="/admin/approval-monitoring"
+                  className="inline-flex items-center gap-1 rounded-full border border-[var(--danger-border)] bg-[var(--danger-bg)] px-2.5 py-1 text-xs font-medium text-[var(--danger-text)] hover:underline"
+                >
+                  <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{overdueSlaCount} melewati SLA</span>
+                </Link>
+              ) : null}
               {canShowQuickGuide && isGuideCollapsed ? (
                 <Button
                   type="button"
@@ -187,29 +195,6 @@ export function AdminDashboardPage() {
             {errorMsg}
           </div>
         ) : null}
-
-        {/* Contextual Morning Status Hairline Strip (single live dot remains in PageHeader) */}
-        <div
-          aria-label="Ringkasan status langsung hari ini"
-          className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3 text-xs"
-        >
-          <p className="text-foreground tabular-nums">
-            <span className="font-semibold">Hari ini</span>
-            {' · '}
-            <strong>{todayAttendances.length}</strong> dari <strong>{activeHeadcountCount}</strong>{' '}
-            karyawan tercatat hadir · <strong>{totalPendingCount}</strong> pengajuan menunggu
-            tinjauan
-          </p>
-          {overdueSlaCount > 0 ? (
-            <Link
-              to="/admin/approval-monitoring"
-              className="inline-flex items-center gap-1 font-medium text-[var(--danger-text)] hover:underline"
-            >
-              <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{overdueSlaCount} melewati SLA</span>
-            </Link>
-          ) : null}
-        </div>
 
         <KpiStrip columns={4} ariaLabel="Indikator utama hari ini">
           <MetricCard
@@ -268,44 +253,57 @@ export function AdminDashboardPage() {
           />
         ) : null}
 
-        <GroupHeadcountTable rows={headcountRows} />
-
-        {analytics ? (
-          <FreshnessBanner
-            rangeLabel={`${formatDateID(monthStart)} – ${formatDateID(todayLocal)}`}
-            timezone={activeTimezone}
-            lastRefreshed={
-              analytics.freshness.last_refreshed_at
-                ? `${formatDateID(analytics.freshness.last_refreshed_at)}, ${formatTimeInTimezone(
-                    analytics.freshness.last_refreshed_at,
-                    activeTimezone,
-                  )}`
-                : 'Belum dijalankan'
-            }
-            isStale={analytics.freshness.is_stale}
-            onRefresh={canManageAttendance ? () => void handleRefreshEtl() : undefined}
-            refreshDisabled={refreshing}
-          />
-        ) : null}
+        {headcountRows.length > 1 ? <GroupHeadcountTable rows={headcountRows} /> : null}
 
         {analytics ? (
           <section
             aria-label="Sorotan eksekutif SDM"
-            className="border-l-2 border-primary pl-3.5 py-0.5"
+            className="flex flex-wrap items-start justify-between gap-3 border-l-2 border-primary pl-3.5 py-0.5"
           >
-            <h2 className="text-[11px] font-semibold uppercase tracking-[0.06em] text-primary">
-              Sorotan Operasional
-            </h2>
-            <p className="mt-0.5 text-sm text-foreground">
-              Tingkat kehadiran periode berjalan tercatat{' '}
-              <strong className="tabular-nums">
-                {formatPercent(analytics.kpis.present_days, analytics.kpis.expected_workdays)}
-              </strong>{' '}
-              (target SLA 95%) dengan{' '}
-              <strong className="tabular-nums">{analytics.kpis.late_days}</strong> kejadian
-              terlambat dan <strong className="tabular-nums">{totalPendingCount}</strong> pengajuan
-              menunggu persetujuan.
-            </p>
+            <div className="min-w-0 flex-1">
+              <h2 className="text-[11px] font-semibold uppercase tracking-[0.06em] text-primary">
+                Sorotan Operasional
+              </h2>
+              <p className="mt-0.5 text-sm text-foreground">
+                Tingkat kehadiran periode berjalan tercatat{' '}
+                <strong className="tabular-nums">
+                  {formatPercent(analytics.kpis.present_days, analytics.kpis.expected_workdays)}
+                </strong>{' '}
+                (target SLA 95%) dengan{' '}
+                <strong className="tabular-nums">{analytics.kpis.late_days}</strong> kejadian
+                terlambat dan <strong className="tabular-nums">{totalPendingCount}</strong>{' '}
+                pengajuan menunggu persetujuan.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground tabular-nums">
+              <span
+                className={
+                  analytics.freshness.is_stale ? 'font-medium text-[var(--warning-text)]' : ''
+                }
+              >
+                {analytics.freshness.is_stale ? 'Perlu disegarkan · ' : ''}
+                {formatDateID(monthStart)} – {formatDateID(todayLocal)} · Diperbarui{' '}
+                {analytics.freshness.last_refreshed_at
+                  ? formatTimeInTimezone(analytics.freshness.last_refreshed_at, activeTimezone)
+                  : 'belum pernah'}
+              </span>
+              {canManageAttendance ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void handleRefreshEtl()}
+                  disabled={refreshing}
+                  className="h-7 px-2.5 text-xs"
+                >
+                  <RefreshCw
+                    className={`h-3 w-3 ${refreshing ? 'animate-spin' : ''}`}
+                    aria-hidden="true"
+                  />
+                  <span>{refreshing ? 'Menyegarkan…' : 'Segarkan'}</span>
+                </Button>
+              ) : null}
+            </div>
           </section>
         ) : null}
 

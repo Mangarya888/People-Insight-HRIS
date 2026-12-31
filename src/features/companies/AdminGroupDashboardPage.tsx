@@ -11,7 +11,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { ArrowUpRight, RefreshCw } from 'lucide-react';
+import { ArrowUpRight, ChevronDown, RefreshCw, SlidersHorizontal } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { ChartCard } from '@/components/common/ChartCard';
 import { ExportDropdown } from '@/components/common/ExportDropdown';
@@ -88,6 +88,7 @@ export function AdminGroupDashboardPage() {
   const [endDate, setEndDate] = React.useState('');
   const [monthPreset, setMonthPreset] = React.useState('');
   const [yearPreset, setYearPreset] = React.useState('');
+  const [showAdvancedFilters, setShowAdvancedFilters] = React.useState(false);
   const [hideEmptyEntities, setHideEmptyEntities] = React.useState(true);
 
   const [dashboard, setDashboard] = React.useState<GroupDashboardResponse | null>(null);
@@ -452,191 +453,296 @@ export function AdminGroupDashboardPage() {
           </div>
         ) : null}
 
-        {/* Comprehensive Scope C Filter Bar */}
-        <div className="rounded-[10px] border border-border bg-card p-4 space-y-3">
-          <div className="flex flex-wrap items-end gap-3">
-            <select
-              id="grp-group-filter"
-              name="group_filter"
-              aria-label="Filter grup perusahaan"
-              value={groupFilter}
-              onChange={(e) => {
-                setGroupFilter(e.target.value);
-                setCompanyFilter('');
-                setDepartmentFilter('');
-                setBranchFilter('');
-                setBuFilter('');
-              }}
-              className="h-9 rounded-lg border border-input bg-card pl-3 pr-8 text-xs text-foreground"
-            >
-              <option value="">Semua grup terotorisasi</option>
-              {groups.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.name}
-                </option>
-              ))}
-            </select>
+        {/* Compact 1-Row Primary Filter Bar + Progressive Advanced Filters */}
+        <div className="rounded-[10px] border border-border bg-card p-3.5 space-y-3">
+          {(() => {
+            const hasCustomOnlyDate = Boolean((startDate || endDate) && !monthPreset && !yearPreset);
+            const advancedCount =
+              (groupFilter ? 1 : 0) +
+              (departmentFilter ? 1 : 0) +
+              (branchFilter ? 1 : 0) +
+              (buFilter ? 1 : 0) +
+              (hasCustomOnlyDate ? 1 : 0);
+            const hasAnyFilter = Boolean(
+              companyFilter || monthPreset || yearPreset || advancedCount > 0,
+            );
+            return (
+              <>
+                <div className="flex flex-wrap items-end gap-2.5">
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="grp-company-filter"
+                      className="block text-[11px] font-medium text-muted-foreground"
+                    >
+                      Perusahaan
+                    </label>
+                    <select
+                      id="grp-company-filter"
+                      name="company_filter"
+                      aria-label="Filter perusahaan"
+                      value={companyFilter}
+                      onChange={(e) => {
+                        setCompanyFilter(e.target.value);
+                        setDepartmentFilter('');
+                        setBranchFilter('');
+                        setBuFilter('');
+                      }}
+                      className="h-9 rounded-lg border border-input bg-card pl-3 pr-8 text-xs text-foreground"
+                    >
+                      <option value="">Semua perusahaan terotorisasi</option>
+                      {companies.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.display_name} ({c.code})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
 
-            <select
-              id="grp-company-filter"
-              name="company_filter"
-              aria-label="Filter perusahaan"
-              value={companyFilter}
-              onChange={(e) => {
-                setCompanyFilter(e.target.value);
-                setDepartmentFilter('');
-                setBranchFilter('');
-                setBuFilter('');
-              }}
-              className="min-h-[38px] rounded-lg border border-input bg-card px-3 text-xs text-foreground"
-            >
-              <option value="">Semua perusahaan terotorisasi</option>
-              {companies.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.display_name} ({c.code})
-                </option>
-              ))}
-            </select>
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="grp-month"
+                      className="block text-[11px] font-medium text-muted-foreground"
+                    >
+                      Preset bulan
+                    </label>
+                    <Input
+                      id="grp-month"
+                      type="month"
+                      value={monthPreset}
+                      onChange={(e) => handleMonthPreset(e.target.value)}
+                      className="h-9 w-40 text-xs"
+                    />
+                  </div>
 
-            {deptOptions.length > 0 ? (
-              <select
-                id="grp-department-filter"
-                name="department_filter"
-                aria-label="Filter departemen grup"
-                value={departmentFilter}
-                onChange={(e) => setDepartmentFilter(e.target.value)}
-                className="min-h-[38px] rounded-lg border border-input bg-card px-3 text-xs text-foreground"
-              >
-                <option value="">Semua departemen</option>
-                {deptOptions.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.company_code} · {d.name}
-                  </option>
-                ))}
-              </select>
-            ) : null}
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="grp-year"
+                      className="block text-[11px] font-medium text-muted-foreground"
+                    >
+                      Preset tahun
+                    </label>
+                    <select
+                      id="grp-year"
+                      name="group_year_preset"
+                      value={yearPreset}
+                      onChange={(e) => handleYearPreset(e.target.value)}
+                      className="h-9 rounded-lg border border-input bg-card pl-2.5 pr-8 text-xs text-foreground"
+                    >
+                      <option value="">
+                        {hasCustomDateRange ? 'Rentang kustom' : '30 hari terakhir'}
+                      </option>
+                      {dynamicYearOptions.map((year) => (
+                        <option key={year} value={year}>
+                          Tahun {year}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
 
-            {branchOptions.length > 0 ? (
-              <select
-                id="grp-branch-filter"
-                name="branch_filter"
-                aria-label="Filter cabang grup"
-                value={branchFilter}
-                onChange={(e) => setBranchFilter(e.target.value)}
-                className="min-h-[38px] rounded-lg border border-input bg-card px-3 text-xs text-foreground"
-              >
-                <option value="">Semua cabang</option>
-                {branchOptions.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.company_code} · {b.name}
-                  </option>
-                ))}
-              </select>
-            ) : null}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    aria-expanded={showAdvancedFilters}
+                    onClick={() => setShowAdvancedFilters((prev) => !prev)}
+                    className="h-9 gap-1.5 text-xs"
+                  >
+                    <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Filter Lanjutan</span>
+                    {advancedCount > 0 ? (
+                      <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-primary-foreground tabular-nums">
+                        {advancedCount}
+                      </span>
+                    ) : null}
+                    <ChevronDown
+                      className={`h-3.5 w-3.5 transition-transform duration-150 ${
+                        showAdvancedFilters ? 'rotate-180' : ''
+                      }`}
+                      aria-hidden="true"
+                    />
+                  </Button>
 
-            {buOptions.length > 0 ? (
-              <select
-                id="grp-bu-filter"
-                name="business_unit_filter"
-                aria-label="Filter unit bisnis grup"
-                value={buFilter}
-                onChange={(e) => setBuFilter(e.target.value)}
-                className="min-h-[38px] rounded-lg border border-input bg-card px-3 text-xs text-foreground"
-              >
-                <option value="">Semua unit bisnis</option>
-                {buOptions.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.company_code} · {u.name}
-                  </option>
-                ))}
-              </select>
-            ) : null}
-          </div>
+                  {hasAnyFilter ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={handleResetFilters}
+                      className="h-9 text-xs"
+                    >
+                      Reset filter
+                    </Button>
+                  ) : null}
 
-          <div className="flex flex-wrap items-end gap-3 border-t border-border/60 pt-3">
-            <div className="space-y-1">
-              <label htmlFor="grp-start" className="block text-[11px] font-medium text-muted-foreground">
-                Dari tanggal
-              </label>
-              <Input
-                id="grp-start"
-                type="date"
-                value={startDate}
-                onChange={(e) => {
-                  setStartDate(e.target.value);
-                  setMonthPreset('');
-                  setYearPreset('');
-                }}
-                className="h-9 w-36 text-xs"
-              />
-            </div>
-            <div className="space-y-1">
-              <label htmlFor="grp-end" className="block text-[11px] font-medium text-muted-foreground">
-                Sampai tanggal
-              </label>
-              <Input
-                id="grp-end"
-                type="date"
-                value={endDate}
-                onChange={(e) => {
-                  setEndDate(e.target.value);
-                  setMonthPreset('');
-                  setYearPreset('');
-                }}
-                className="h-9 w-36 text-xs"
-              />
-            </div>
-            <div className="space-y-1">
-              <label htmlFor="grp-month" className="block text-[11px] font-medium text-muted-foreground">
-                Preset bulan
-              </label>
-              <Input
-                id="grp-month"
-                type="month"
-                value={monthPreset}
-                onChange={(e) => handleMonthPreset(e.target.value)}
-                className="h-9 w-44 text-xs"
-              />
-            </div>
-            <div className="space-y-1">
-              <label htmlFor="grp-year" className="block text-[11px] font-medium text-muted-foreground">
-                Preset tahun
-              </label>
-              <select
-                id="grp-year"
-                name="group_year_preset"
-                value={yearPreset}
-                onChange={(e) => handleYearPreset(e.target.value)}
-                className="h-9 rounded-lg border border-input bg-card pl-2.5 pr-8 text-xs text-foreground"
-              >
-                <option value="">
-                  {hasCustomDateRange ? 'Rentang tanggal kustom' : 'Default (30 hari terakhir)'}
-                </option>
-                {dynamicYearOptions.map((year) => (
-                  <option key={year} value={year}>
-                    Tahun {year}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <Button type="button" variant="outline" size="sm" onClick={handleResetFilters}>
-              Reset filter
-            </Button>
-            <label className="ml-auto inline-flex min-h-[36px] cursor-pointer items-center gap-2 rounded-lg border border-border bg-secondary/35 px-3 py-1.5 text-xs text-foreground select-none">
-              <input
-                type="checkbox"
-                checked={hideEmptyEntities}
-                onChange={(e) => setHideEmptyEntities(e.target.checked)}
-                className="h-3.5 w-3.5 rounded border-input accent-[var(--primary)]"
-              />
-              <span>Sembunyikan entitas tanpa karyawan aktif</span>
-              {hiddenEmptyCount > 0 ? (
-                <span className="rounded bg-card px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground tabular-nums">
-                  {hiddenEmptyCount}
-                </span>
-              ) : null}
-            </label>
-          </div>
+                  <label className="ml-auto inline-flex min-h-[36px] cursor-pointer items-center gap-2 rounded-lg border border-border bg-secondary/35 px-3 py-1.5 text-xs text-foreground select-none">
+                    <input
+                      type="checkbox"
+                      checked={hideEmptyEntities}
+                      onChange={(e) => setHideEmptyEntities(e.target.checked)}
+                      className="h-3.5 w-3.5 rounded border-input accent-[var(--primary)]"
+                    />
+                    <span>Sembunyikan entitas tanpa karyawan aktif</span>
+                    {hiddenEmptyCount > 0 ? (
+                      <span className="rounded bg-card px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground tabular-nums">
+                        {hiddenEmptyCount}
+                      </span>
+                    ) : null}
+                  </label>
+                </div>
+
+                {showAdvancedFilters ? (
+                  <div className="flex flex-wrap items-end gap-2.5 border-t border-border/60 pt-3">
+                    <div className="space-y-1">
+                      <label
+                        htmlFor="grp-group-filter"
+                        className="block text-[11px] font-medium text-muted-foreground"
+                      >
+                        Grup perusahaan
+                      </label>
+                      <select
+                        id="grp-group-filter"
+                        name="group_filter"
+                        aria-label="Filter grup perusahaan"
+                        value={groupFilter}
+                        onChange={(e) => {
+                          setGroupFilter(e.target.value);
+                          setCompanyFilter('');
+                          setDepartmentFilter('');
+                          setBranchFilter('');
+                          setBuFilter('');
+                        }}
+                        className="h-9 rounded-lg border border-input bg-card pl-3 pr-8 text-xs text-foreground"
+                      >
+                        <option value="">Semua grup terotorisasi</option>
+                        {groups.map((g) => (
+                          <option key={g.id} value={g.id}>
+                            {g.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {deptOptions.length > 0 ? (
+                      <div className="space-y-1">
+                        <label
+                          htmlFor="grp-department-filter"
+                          className="block text-[11px] font-medium text-muted-foreground"
+                        >
+                          Departemen
+                        </label>
+                        <select
+                          id="grp-department-filter"
+                          name="department_filter"
+                          aria-label="Filter departemen grup"
+                          value={departmentFilter}
+                          onChange={(e) => setDepartmentFilter(e.target.value)}
+                          className="h-9 rounded-lg border border-input bg-card pl-3 pr-8 text-xs text-foreground"
+                        >
+                          <option value="">Semua departemen</option>
+                          {deptOptions.map((d) => (
+                            <option key={d.id} value={d.id}>
+                              {d.company_code} · {d.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    ) : null}
+
+                    {branchOptions.length > 0 ? (
+                      <div className="space-y-1">
+                        <label
+                          htmlFor="grp-branch-filter"
+                          className="block text-[11px] font-medium text-muted-foreground"
+                        >
+                          Cabang
+                        </label>
+                        <select
+                          id="grp-branch-filter"
+                          name="branch_filter"
+                          aria-label="Filter cabang grup"
+                          value={branchFilter}
+                          onChange={(e) => setBranchFilter(e.target.value)}
+                          className="h-9 rounded-lg border border-input bg-card pl-3 pr-8 text-xs text-foreground"
+                        >
+                          <option value="">Semua cabang</option>
+                          {branchOptions.map((b) => (
+                            <option key={b.id} value={b.id}>
+                              {b.company_code} · {b.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    ) : null}
+
+                    {buOptions.length > 0 ? (
+                      <div className="space-y-1">
+                        <label
+                          htmlFor="grp-bu-filter"
+                          className="block text-[11px] font-medium text-muted-foreground"
+                        >
+                          Unit bisnis
+                        </label>
+                        <select
+                          id="grp-bu-filter"
+                          name="business_unit_filter"
+                          aria-label="Filter unit bisnis grup"
+                          value={buFilter}
+                          onChange={(e) => setBuFilter(e.target.value)}
+                          className="h-9 rounded-lg border border-input bg-card pl-3 pr-8 text-xs text-foreground"
+                        >
+                          <option value="">Semua unit bisnis</option>
+                          {buOptions.map((u) => (
+                            <option key={u.id} value={u.id}>
+                              {u.company_code} · {u.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    ) : null}
+
+                    <div className="space-y-1">
+                      <label
+                        htmlFor="grp-start"
+                        className="block text-[11px] font-medium text-muted-foreground"
+                      >
+                        Dari tanggal
+                      </label>
+                      <Input
+                        id="grp-start"
+                        type="date"
+                        value={startDate}
+                        onChange={(e) => {
+                          setStartDate(e.target.value);
+                          setMonthPreset('');
+                          setYearPreset('');
+                        }}
+                        className="h-9 w-36 text-xs"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label
+                        htmlFor="grp-end"
+                        className="block text-[11px] font-medium text-muted-foreground"
+                      >
+                        Sampai tanggal
+                      </label>
+                      <Input
+                        id="grp-end"
+                        type="date"
+                        value={endDate}
+                        onChange={(e) => {
+                          setEndDate(e.target.value);
+                          setMonthPreset('');
+                          setYearPreset('');
+                        }}
+                        className="h-9 w-36 text-xs"
+                      />
+                    </div>
+                  </div>
+                ) : null}
+              </>
+            );
+          })()}
         </div>
 
         <KpiStrip columns={4} ariaLabel="Indikator utama grup">
@@ -678,40 +784,16 @@ export function AdminGroupDashboardPage() {
           />
         </KpiStrip>
 
-        <KpiStrip columns={3} ariaLabel="Indikator eksekutif tambahan grup">
-          <MetricCard
-            variant="strip"
-            label="Cuti Disetujui"
-            value={`${dashboard?.leave_summary?.approved_working_days ?? 0} hr`}
-            helper={`${dashboard?.leave_summary?.approved_requests ?? 0} pengajuan disetujui`}
-            loading={loading}
-          />
-          <MetricCard
-            variant="strip"
-            label="Rasio Lembur Grup"
-            value={groupOvertimeRatio}
-            helper="Rata-rata jam lembur disetujui per karyawan aktif"
-            loading={loading}
-          />
-          <MetricCard
-            variant="strip"
-            label="Tingkat Turnover Grup"
-            value={groupTurnoverMetric.value}
-            helper={groupTurnoverMetric.helper}
-            loading={loading}
-          />
-        </KpiStrip>
-
-        {/* ELEV-07: Executive Insight Callout (Editorial Left-Border Pattern) */}
+        {/* ELEV-07: Executive Insight Callout + Compact Secondary Group Metrics */}
         {dashboard ? (
           <section
             aria-label="Sorotan eksekutif grup"
-            className="border-l-2 border-primary pl-3.5 py-0.5"
+            className="border-l-2 border-primary pl-3.5 py-0.5 space-y-2"
           >
             <h2 className="text-[11px] font-semibold uppercase tracking-[0.06em] text-primary">
               Sorotan Eksekutif Grup
             </h2>
-            <p className="mt-0.5 text-sm text-foreground">
+            <p className="text-sm text-foreground">
               Konsolidasi{' '}
               <strong className="tabular-nums">{dashboard.total_companies}</strong> entitas aktif
               mencatat kehadiran{' '}
@@ -722,6 +804,23 @@ export function AdminGroupDashboardPage() {
               <strong className="tabular-nums">{dashboard.pending_approvals}</strong> antrean
               persetujuan menunggu tindak lanjut.
             </p>
+            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground tabular-nums">
+              <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1">
+                <span>Cuti Disetujui:</span>
+                <strong className="text-foreground">
+                  {dashboard.leave_summary?.approved_working_days ?? 0} hr
+                </strong>
+                <span>({dashboard.leave_summary?.approved_requests ?? 0} pengajuan)</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1">
+                <span>Rasio Lembur Grup:</span>
+                <strong className="text-foreground">{groupOvertimeRatio}</strong>
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1">
+                <span>Tingkat Turnover Grup:</span>
+                <strong className="text-foreground">{groupTurnoverMetric.value}</strong>
+              </span>
+            </div>
           </section>
         ) : null}
 

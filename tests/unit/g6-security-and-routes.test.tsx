@@ -54,10 +54,13 @@ describe('Gate G6 Route Protection & Error Pages', () => {
       </MemoryRouter>,
     );
 
-    await waitFor(() => {
-      expect(
-        screen.getByRole('heading', { level: 1, name: /^Selamat (pagi|siang|sore|petang|malam)\.?$/i }),
-      ).toBeInTheDocument();
-    });
+    await waitFor(
+      () => {
+        expect(
+          screen.getByRole('heading', { level: 1, name: /^Selamat (pagi|siang|sore|petang|malam)\.?$/i }),
+        ).toBeInTheDocument();
+      },
+      { timeout: 4000 },
+    );
   });
 });

@@ -149,9 +149,9 @@ describe('Sprint 1 — [UX-P0-1] Salary Component Form Overwrite Protection & Th
     );
 
     await waitFor(() => {
-      expect(screen.getByRole('tab', { name: /Komponen gaji/i })).toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: /Komponen & Pajak/i })).toBeInTheDocument();
     });
-    fireEvent.click(screen.getByRole('tab', { name: /Komponen gaji/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /Komponen & Pajak/i }));
 
     const empSelect = screen.getByLabelText('Karyawan') as HTMLSelectElement;
     const baseInput = screen.getByLabelText(/Gaji pokok/i) as HTMLInputElement;

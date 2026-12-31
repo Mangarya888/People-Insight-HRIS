@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Calculator, Info, Search, Send, Wallet } from 'lucide-react';
+import { Calculator, ChevronDown, Search, Send, Wallet } from 'lucide-react';
 import { StatusChip } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -118,6 +118,7 @@ export function PayrollPeriodsTab({
     pendingCorrections: [],
     incompleteAttendances: [],
   });
+  const [showDeptSummary, setShowDeptSummary] = React.useState(false);
   const [readinessLoading, setReadinessLoading] = React.useState(false);
   const [previousPeriodRecords, setPreviousPeriodRecords] = React.useState<PayrollRecord[]>([]);
 
@@ -439,16 +440,6 @@ export function PayrollPeriodsTab({
 
   return (
     <div className="space-y-5">
-      <div className="flex items-start gap-2.5 rounded-lg border border-[var(--info-border)] bg-[var(--info-bg)]/55 px-4 py-2.5 text-xs text-[var(--info-text)]">
-        <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-        <p>
-          Setelah draft dibuat, klik <strong>Hitung Prorata &amp; Statutory</strong> untuk
-          menghitung otomatis{' '}
-          {activeCurrency === 'IDR' ? 'PPh 21 TER & BPJS' : 'SG Statutory Sim'} sesuai masa aktif
-          kontrak karyawan sebelum mengajukan persetujuan finalisasi.
-        </p>
-      </div>
-
       {canManagePayroll || canApprovePayroll ? (
         <PrePayrollReadinessStrip
           summary={readinessSummary}
@@ -589,31 +580,56 @@ export function PayrollPeriodsTab({
           ) : null}
 
           {departmentSummary.length > 0 ? (
-            <section className="rounded-[10px] border border-border bg-card p-4 space-y-2.5">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Ringkasan per Departemen ({activeCurrency})
-              </h2>
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-                {departmentSummary.map((d) => (
-                  <div
-                    key={d.dept}
-                    className="flex items-center justify-between rounded-lg border border-border bg-secondary/35 px-3 py-2 text-xs"
-                  >
-                    <div>
-                      <p className="font-medium text-foreground">{d.dept}</p>
-                      <p className="text-muted-foreground">{d.count} karyawan</p>
-                    </div>
-                    <div className="text-right tabular-nums">
-                      <p className="font-semibold text-foreground">
-                        {formatCurrency(d.net, activeCurrency)}
-                      </p>
-                      <p className="text-[11px] text-muted-foreground">
-                        Gross {formatCurrency(d.gross, activeCurrency)}
-                      </p>
-                    </div>
+            <section className="rounded-[10px] border border-border bg-card overflow-hidden">
+              <button
+                type="button"
+                aria-expanded={showDeptSummary}
+                onClick={() => setShowDeptSummary((prev) => !prev)}
+                className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left hover:bg-secondary/35 focus-visible:outline-2 focus-visible:outline-ring"
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    Ringkasan per Departemen ({activeCurrency})
+                  </h2>
+                  <span className="rounded-full bg-secondary px-2 py-0.5 text-[11px] font-medium text-muted-foreground tabular-nums">
+                    {departmentSummary.length} departemen
+                  </span>
+                </div>
+                <span className="inline-flex items-center gap-1 text-xs font-medium text-primary">
+                  <span>{showDeptSummary ? 'Sembunyikan' : 'Tampilkan'}</span>
+                  <ChevronDown
+                    className={`h-4 w-4 transition-transform duration-150 ${
+                      showDeptSummary ? 'rotate-180' : ''
+                    }`}
+                    aria-hidden="true"
+                  />
+                </span>
+              </button>
+              {showDeptSummary ? (
+                <div className="border-t border-border p-4">
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                    {departmentSummary.map((d) => (
+                      <div
+                        key={d.dept}
+                        className="flex items-center justify-between rounded-lg border border-border bg-secondary/35 px-3 py-2 text-xs"
+                      >
+                        <div>
+                          <p className="font-medium text-foreground">{d.dept}</p>
+                          <p className="text-muted-foreground">{d.count} karyawan</p>
+                        </div>
+                        <div className="text-right tabular-nums">
+                          <p className="font-semibold text-foreground">
+                            {formatCurrency(d.net, activeCurrency)}
+                          </p>
+                          <p className="text-[11px] text-muted-foreground">
+                            Gross {formatCurrency(d.gross, activeCurrency)}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
                   </div>
-                ))}
-              </div>
+                </div>
+              ) : null}
             </section>
           ) : null}
 

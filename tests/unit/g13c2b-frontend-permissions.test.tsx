@@ -302,7 +302,7 @@ describe('G13C.2B — Frontend Operational Permission & Delegated Queue Alignmen
 
     // Finance Approver MUST NOT see HR payroll.manage actions or inaccessible menus
     expect(screen.queryByRole('button', { name: /Generate draft payroll/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('tab', { name: /Komponen gaji/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: /Komponen & Pajak/i })).not.toBeInTheDocument();
     expect(screen.queryByText('Dokumen')).not.toBeInTheDocument();
     expect(screen.queryByText('Hak Akses')).not.toBeInTheDocument();
 
@@ -339,9 +339,9 @@ describe('G13C.2B — Frontend Operational Permission & Delegated Queue Alignmen
       </AuthContext.Provider>,
     );
 
-    expect(screen.queryByRole('tab', { name: /Impor CSV/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('tab', { name: /Pipeline ETL/i })).not.toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /Laporan CSV/i })).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: /Impor Karyawan/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: /Sinkronisasi Analitik/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Pusat Ekspor Laporan/i })).toBeInTheDocument();
     expect(screen.getByText('Laporan Payroll Final (Simulasi)')).toBeInTheDocument();
     expect(screen.queryByText('Data Master Karyawan')).not.toBeInTheDocument();
     expect(screen.queryByText('Ringkasan Pengajuan Izin')).not.toBeInTheDocument();

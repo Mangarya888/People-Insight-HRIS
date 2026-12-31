@@ -217,69 +217,75 @@ export function OvertimeApprovalPanel({
         </div>
       ) : null}
 
-      <div className="flex flex-wrap gap-4 border-b border-border" role="tablist">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'pending_hr'}
-          onClick={() => setTab('pending_hr')}
-          className={`border-b-2 pb-2 text-sm font-medium ${
-            tab === 'pending_hr'
-              ? 'border-primary text-foreground'
-              : 'border-transparent text-muted-foreground hover:text-foreground'
-          }`}
-        >
-          Menunggu HR ({pendingHr.length})
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'pending_manager'}
-          onClick={() => setTab('pending_manager')}
-          className={`border-b-2 pb-2 text-sm font-medium ${
-            tab === 'pending_manager'
-              ? 'border-primary text-foreground'
-              : 'border-transparent text-muted-foreground hover:text-foreground'
-          }`}
-        >
-          Menunggu Atasan ({pendingMgr.length})
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'history'}
-          onClick={() => setTab('history')}
-          className={`border-b-2 pb-2 text-sm font-medium ${
-            tab === 'history'
-              ? 'border-primary text-foreground'
-              : 'border-transparent text-muted-foreground hover:text-foreground'
-          }`}
-        >
-          Riwayat ({historyList.length})
-        </button>
-      </div>
-
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="relative w-full sm:w-72">
-          <Search
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <Input
-            id="ot-search"
-            type="search"
-            aria-label="Cari karyawan lembur"
-            placeholder="Cari nama, kode, atau alasan…"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-9"
-          />
+        <div
+          className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-border bg-secondary/45 p-1"
+          role="tablist"
+          aria-label="Filter tahap persetujuan lembur"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'pending_hr'}
+            onClick={() => setTab('pending_hr')}
+            className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+              tab === 'pending_hr'
+                ? 'bg-card text-foreground shadow-xs'
+                : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            Menunggu HR ({pendingHr.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'pending_manager'}
+            onClick={() => setTab('pending_manager')}
+            className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+              tab === 'pending_manager'
+                ? 'bg-card text-foreground shadow-xs'
+                : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            Menunggu Atasan ({pendingMgr.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'history'}
+            onClick={() => setTab('history')}
+            className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+              tab === 'history'
+                ? 'bg-card text-foreground shadow-xs'
+                : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            Riwayat ({historyList.length})
+          </button>
         </div>
-        {searchQuery.trim() ? (
-          <Button type="button" variant="outline" size="sm" onClick={() => setSearchQuery('')}>
-            Reset pencarian
-          </Button>
-        ) : null}
+
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <div className="relative flex-1 sm:w-64 sm:flex-none">
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <Input
+              id="ot-search"
+              type="search"
+              aria-label="Cari karyawan lembur"
+              placeholder="Cari nama, kode, atau alasan…"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="pl-9"
+            />
+          </div>
+          {searchQuery.trim() ? (
+            <Button type="button" variant="outline" size="sm" onClick={() => setSearchQuery('')}>
+              Reset pencarian
+            </Button>
+          ) : null}
+        </div>
       </div>
 
       {showBulkSelection ? (

@@ -1,7 +1,9 @@
 import * as React from 'react';
+import { Link } from 'react-router-dom';
 import { Eye, EyeOff, LogOut, MapPin } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { PageHeader } from '@/components/common/PageHeader';
+import { PageTabs, type PageTabItem } from '@/components/common/PageTabs';
 import { TimePicker24h } from '@/components/common/TimePicker24h';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -33,6 +35,9 @@ export function SettingsPage({ role }: SettingsPageProps) {
     activeCompanyId,
     context?.role ?? role,
   );
+
+  // Admin settings tab (isolates company geofence config from personal account security)
+  const [adminTab, setAdminTab] = React.useState<'office' | 'security'>('office');
 
   // Office settings (Admin only)
   const [officeName, setOfficeName] = React.useState('');
@@ -136,7 +141,7 @@ export function SettingsPage({ role }: SettingsPageProps) {
     }
     if (workStart.trim() >= workEnd.trim()) {
       setOfficeError(
-        'Jam masuk harus lebih awal dari jam pulang (sesuai aturan MVP tanpa shift lintas hari; contoh 08:00 s.d. 17:00 atau 18:00 s.d. 23:59).',
+        'Jam masuk harus lebih awal dari jam pulang untuk jadwal kantor reguler (gunakan menu Shift & Jadwal untuk shift lintas malam).',
       );
       return;
     }
@@ -208,27 +213,50 @@ export function SettingsPage({ role }: SettingsPageProps) {
   const pageHeading = role === 'admin' ? 'Pengaturan Kantor' : 'Pengaturan';
   const pageDescription =
     role === 'admin'
-      ? 'Kelola konfigurasi lokasi kantor, jam kerja, dan keamanan akun Anda.'
+      ? 'Kelola konfigurasi lokasi geofence kantor, jam kerja reguler, dan keamanan akun Anda.'
       : 'Kelola keamanan kata sandi dan sesi akun Anda';
+
+  const adminTabs: PageTabItem<'office' | 'security'>[] = [
+    { id: 'office', label: 'Lokasi & Geofence Kantor' },
+    { id: 'security', label: 'Keamanan Akun Saya' },
+  ];
+
+  const showOfficeSection = role === 'admin' && adminTab === 'office';
+  const showSecuritySection = role !== 'admin' || adminTab === 'security';
 
   return (
     <AppShell role={role} pageTitle={pageHeading}>
-      <div className={role === 'admin' ? 'space-y-6' : 'space-y-6 max-w-2xl'}>
+      <div className={role === 'admin' ? 'space-y-6 max-w-4xl' : 'space-y-6 max-w-2xl'}>
         <PageHeader
           title={pageHeading}
           description={pageDescription}
         />
 
-        <div className={role === 'admin' ? 'grid grid-cols-1 gap-6 lg:grid-cols-2 items-start' : 'space-y-6'}>
         {role === 'admin' ? (
+          <div className="space-y-3">
+            <p className="text-xs text-muted-foreground">
+              Peran akun: <strong className="text-foreground">{accountRoleLabel}</strong>
+              {context?.employee_code ? ` · Kode: ${context.employee_code}` : ''}
+            </p>
+            <PageTabs<'office' | 'security'>
+              items={adminTabs}
+              value={adminTab}
+              onChange={setAdminTab}
+              ariaLabel="Tab pengaturan kantor dan akun"
+            />
+          </div>
+        ) : null}
+
+        <div className="space-y-6">
+        {showOfficeSection ? (
           <section className="rounded-[10px] border border-border bg-card p-5 space-y-4">
             <div>
               <h2 className="text-base font-semibold text-foreground">
                 Lokasi kantor &amp; jam kerja ({activeTimezone})
               </h2>
               <p className="mt-0.5 text-xs text-muted-foreground">
-                Isi koordinat riil lokasi pengujian yang disepakati. Perubahan tidak mengubah
-                histori absensi yang sudah tercatat.
+                Atur koordinat geofence dan jam kerja reguler kantor. Perubahan hanya berlaku untuk
+                absensi berikutnya dan tidak mengubah riwayat yang sudah tercatat.
               </p>
             </div>
 
@@ -261,7 +289,7 @@ export function SettingsPage({ role }: SettingsPageProps) {
                     id="office-name"
                     value={officeName}
                     onChange={(e) => setOfficeName(e.target.value)}
-                    placeholder="Kantor Pusat Demo (Makassar)"
+                    placeholder="Kantor Pusat"
                   />
                 </div>
 
@@ -277,7 +305,7 @@ export function SettingsPage({ role }: SettingsPageProps) {
                     {locatingOffice ? 'Mengambil koordinat…' : 'Gunakan lokasi perangkat saat ini'}
                   </Button>
                   <span className="text-xs text-muted-foreground">
-                    Atau salin lat/lng dari aplikasi peta di HP Anda (tanpa integrasi peta eksternal).
+                    Atau salin koordinat latitude/longitude dari aplikasi peta perangkat Anda.
                   </span>
                 </div>
 
@@ -343,9 +371,14 @@ export function SettingsPage({ role }: SettingsPageProps) {
                   />
                 </div>
                 <p className="text-[11px] text-muted-foreground">
-                  Format 24 jam (<code>00:00</code>–<code>23:59</code>). Untuk jadwal kantor reguler,
-                  jam pulang harus pada hari yang sama setelah jam masuk (gunakan menu Shift &amp;
-                  Jadwal untuk shift lintas malam).
+                  Format 24 jam (<code>00:00</code>–<code>23:59</code>) untuk jadwal reguler hari
+                  yang sama. Untuk jadwal multi-shift atau shift malam, atur di{' '}
+                  <Link
+                    to="/admin/workforce-scheduling"
+                    className="font-medium text-primary hover:underline"
+                  >
+                    Shift &amp; Jadwal →
+                  </Link>
                 </p>
 
                 <div className="space-y-1 max-w-xs">
@@ -370,14 +403,17 @@ export function SettingsPage({ role }: SettingsPageProps) {
           </section>
         ) : null}
 
-        <div className="space-y-6">
+        {showSecuritySection ? (
+        <div className={role === 'admin' ? 'grid grid-cols-1 gap-6 lg:grid-cols-2 items-start' : 'space-y-6'}>
         <section className="rounded-[10px] border border-border bg-card p-5 space-y-4">
           <div>
             <h2 className="text-base font-semibold text-foreground">Ubah kata sandi</h2>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              Peran akun: <strong>{accountRoleLabel}</strong>
-              {context?.employee_code ? ` · Kode: ${context.employee_code}` : ''}
-            </p>
+            {role !== 'admin' ? (
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Peran akun: <strong>{accountRoleLabel}</strong>
+                {context?.employee_code ? ` · Kode: ${context.employee_code}` : ''}
+              </p>
+            ) : null}
           </div>
 
           <form onSubmit={handleChangePassword} className="space-y-4">
@@ -472,6 +508,7 @@ export function SettingsPage({ role }: SettingsPageProps) {
           </form>
         </section>
 
+        <div className="space-y-6">
         <section className="rounded-[10px] border border-border bg-card p-5 space-y-1.5">
           <h2 className="text-sm font-semibold text-foreground">Privasi &amp; keamanan</h2>
           <p className="text-xs text-muted-foreground">
@@ -499,6 +536,8 @@ export function SettingsPage({ role }: SettingsPageProps) {
           </Button>
         </section>
         </div>
+        </div>
+        ) : null}
         </div>
       </div>
     </AppShell>

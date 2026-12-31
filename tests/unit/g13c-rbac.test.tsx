@@ -390,8 +390,8 @@ describe('G13C Advanced RBAC & Scope-Based Delegation', () => {
     });
 
     fireEvent.click(screen.getByRole('tab', { name: 'Audit Log RBAC' }));
-    expect(screen.getByText('Log Audit RBAC (Append-Only)')).toBeInTheDocument();
-    expect(screen.getAllByText('role_assigned').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText('Log Audit Hak Akses (Permanen)')).toBeInTheDocument();
+    expect(screen.getAllByText('Peran Ditugaskan').length).toBeGreaterThanOrEqual(2);
   });
 
   it('blocks non-admin access to /admin/access-control via ProtectedRoute', () => {

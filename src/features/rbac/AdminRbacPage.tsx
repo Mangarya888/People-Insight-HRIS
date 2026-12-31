@@ -27,6 +27,71 @@ const RBAC_TABS: { id: RbacTab; label: string }[] = [
   { id: 'audit', label: 'Audit Log RBAC' },
 ];
 
+const RBAC_ACTION_LABEL: Record<string, string> = {
+  role_upserted: 'Peran Diperbarui',
+  permission_updated: 'Izin Diperbarui',
+  role_assigned: 'Peran Ditugaskan',
+  role_assignment_updated: 'Penugasan Diperbarui',
+  scope_changed: 'Cakupan Diubah',
+  delegation_created: 'Delegasi Dibuat',
+  delegation_updated: 'Delegasi Diperbarui',
+  delegation_revoked: 'Delegasi Dicabut',
+};
+
+const RBAC_SCOPE_LABEL: Record<string, string> = {
+  global: 'Global',
+  group: 'Grup',
+  company: 'Perusahaan',
+  department: 'Departemen',
+  branch: 'Cabang',
+  business_unit: 'Unit Bisnis',
+  self: 'Pribadi',
+};
+
+const RBAC_DETAIL_KEY_LABEL: Record<string, string> = {
+  role_code: 'Peran',
+  role_name: 'Nama peran',
+  scope_type: 'Cakupan',
+  permission_code: 'Izin',
+  permissions_count: 'Jumlah izin',
+  is_active: 'Aktif',
+  reason: 'Alasan',
+  delegatee_name: 'Penerima',
+  expires_at: 'Berlaku s.d.',
+  company_code: 'Perusahaan',
+};
+
+function formatRbacActionLabel(action: string): string {
+  return RBAC_ACTION_LABEL[action] ?? action.replace(/_/g, ' ');
+}
+
+function formatRbacScopeLabel(scopeType: string | null | undefined): string {
+  const key = (scopeType ?? 'global').toLowerCase();
+  return RBAC_SCOPE_LABEL[key] ?? scopeType ?? 'Global';
+}
+
+function extractAuditDetailEntries(details: unknown): Array<{ label: string; value: string }> {
+  if (!details || typeof details !== 'object' || Array.isArray(details)) return [];
+  const entries: Array<{ label: string; value: string }> = [];
+  for (const [rawKey, rawVal] of Object.entries(details as Record<string, unknown>)) {
+    if (rawVal === null || rawVal === undefined || rawVal === '') continue;
+    const label = RBAC_DETAIL_KEY_LABEL[rawKey] ?? rawKey.replace(/_/g, ' ');
+    let value: string;
+    if (typeof rawVal === 'boolean') {
+      value = rawVal ? 'Ya' : 'Tidak';
+    } else if (Array.isArray(rawVal)) {
+      value = rawVal.length > 3 ? `${rawVal.slice(0, 3).join(', ')} (+${rawVal.length - 3})` : rawVal.join(', ');
+    } else if (typeof rawVal === 'object') {
+      value = `${Object.keys(rawVal).length} bidang`;
+    } else {
+      value = String(rawVal);
+    }
+    entries.push({ label, value });
+    if (entries.length >= 4) break;
+  }
+  return entries;
+}
+
 export function AdminRbacPage() {
   const { refreshPermissions, activeCompanyId, companySwitchNonce } = useAuth();
   const canManage = usePermission('access_control.manage');
@@ -81,10 +146,12 @@ export function AdminRbacPage() {
 
   const filteredLogs = (overview?.audit_logs ?? []).filter((l) => {
     const q = logSearch.trim().toLowerCase();
+    const readableAction = formatRbacActionLabel(l.action).toLowerCase();
     const matchesQ =
       !q ||
       l.actor_name.toLowerCase().includes(q) ||
       l.action.toLowerCase().includes(q) ||
+      readableAction.includes(q) ||
       l.target_id.toLowerCase().includes(q);
     const matchesAction = logActionFilter === 'all' || l.action === logActionFilter;
     return matchesQ && matchesAction;
@@ -141,8 +208,8 @@ export function AdminRbacPage() {
         />
 
         {loading && !overview ? (
-          <div className="rounded-[12px] border border-border bg-white p-8 text-center text-sm text-[var(--muted-foreground)]">
-            Memuat data kontrol akses RBAC...
+          <div className="rounded-[12px] border border-border bg-card p-8 text-center text-sm text-[var(--muted-foreground)]">
+            Memuat data kontrol akses…
           </div>
         ) : overview ? (
           activeTab === 'dashboard' ? (
@@ -154,9 +221,9 @@ export function AdminRbacPage() {
                 <MetricCard label="Delegasi aktif" value={String(overview.summary.active_delegations)} />
               </div>
 
-              <div className="rounded-[12px] border border-border bg-white p-4">
+              <div className="rounded-[12px] border border-border bg-card p-4">
                 <h3 className="text-sm font-semibold text-foreground">
-                  Aktivitas Keamanan RBAC Terbaru
+                  Aktivitas Keamanan Hak Akses Terbaru
                 </h3>
                 {overview.audit_logs.length === 0 ? (
                   <EmptyState
@@ -174,17 +241,25 @@ export function AdminRbacPage() {
                           <th className="py-2 pr-3">Aktor</th>
                           <th className="py-2 pr-3">Aksi</th>
                           <th className="py-2 pr-3">Target</th>
-                          <th className="py-2">Scope</th>
+                          <th className="py-2">Cakupan</th>
                         </tr>
                       </thead>
                       <tbody>
                         {overview.audit_logs.slice(0, 10).map((log) => (
                           <tr key={log.id} className="border-b border-border/60">
-                            <td className="py-2 pr-3 font-mono">{log.created_at.slice(0, 19).replace('T', ' ')}</td>
-                            <td className="py-2 pr-3 font-medium">{log.actor_name}</td>
-                            <td className="py-2 pr-3"><StatusChip label={log.action} tone="info" /></td>
-                            <td className="py-2 pr-3 font-mono">{log.target_type}:{log.target_id.slice(0, 8)}</td>
-                            <td className="py-2">{log.scope_type ?? 'global'}</td>
+                            <td className="py-2 pr-3 tabular-nums text-muted-foreground">
+                              {log.created_at.slice(0, 19).replace('T', ' ')}
+                            </td>
+                            <td className="py-2 pr-3 font-medium text-foreground">{log.actor_name}</td>
+                            <td className="py-2 pr-3">
+                              <StatusChip label={formatRbacActionLabel(log.action)} tone="info" />
+                            </td>
+                            <td className="py-2 pr-3 font-mono text-muted-foreground">
+                              {log.target_type}:{log.target_id.slice(0, 8)}
+                            </td>
+                            <td className="py-2 text-foreground">
+                              {formatRbacScopeLabel(log.scope_type)}
+                            </td>
                           </tr>
                         ))}
                       </tbody>
@@ -209,21 +284,21 @@ export function AdminRbacPage() {
               onError={handleError}
             />
           ) : (
-            <div className="rounded-[12px] border border-border bg-white p-4 space-y-4">
+            <div className="rounded-[12px] border border-border bg-card p-4 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="text-sm font-semibold text-foreground">
-                    Log Audit RBAC (Append-Only)
+                    Log Audit Hak Akses (Permanen)
                   </h3>
                   <p className="text-xs text-[var(--muted-foreground)]">
-                    Catatan perubahan role, permission, scope, dan delegasi yang tidak dapat diubah atau dihapus.
+                    Catatan perubahan peran, izin, cakupan, dan delegasi yang tercatat permanen untuk kebutuhan audit.
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <Input
                     value={logSearch}
                     onChange={(e) => setLogSearch(e.target.value)}
-                    placeholder="Cari aktor atau target..."
+                    placeholder="Cari aktor atau aksi…"
                     className="h-8 w-44 text-xs"
                   />
                   <select
@@ -232,17 +307,14 @@ export function AdminRbacPage() {
                     aria-label="Filter aksi audit RBAC"
                     value={logActionFilter}
                     onChange={(e) => setLogActionFilter(e.target.value)}
-                    className="h-8 rounded-[8px] border border-border bg-white px-2 text-xs"
+                    className="h-8 rounded-[8px] border border-border bg-card px-2 text-xs text-foreground"
                   >
                     <option value="all">Semua aksi</option>
-                    <option value="role_upserted">role_upserted</option>
-                    <option value="permission_updated">permission_updated</option>
-                    <option value="role_assigned">role_assigned</option>
-                    <option value="role_assignment_updated">role_assignment_updated</option>
-                    <option value="scope_changed">scope_changed</option>
-                    <option value="delegation_created">delegation_created</option>
-                    <option value="delegation_updated">delegation_updated</option>
-                    <option value="delegation_revoked">delegation_revoked</option>
+                    {Object.entries(RBAC_ACTION_LABEL).map(([code, label]) => (
+                      <option key={code} value={code}>
+                        {label}
+                      </option>
+                    ))}
                   </select>
                 </div>
               </div>
@@ -263,23 +335,48 @@ export function AdminRbacPage() {
                         <th className="py-2 pr-3">Aktor</th>
                         <th className="py-2 pr-3">Aksi</th>
                         <th className="py-2 pr-3">Target</th>
-                        <th className="py-2 pr-3">Scope</th>
-                        <th className="py-2">Detail</th>
+                        <th className="py-2 pr-3">Cakupan</th>
+                        <th className="py-2">Ringkasan Perubahan</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {filteredLogs.map((l) => (
-                        <tr key={l.id} className="border-b border-border/60">
-                          <td className="py-2 pr-3 font-mono">{l.created_at.slice(0, 19).replace('T', ' ')}</td>
-                          <td className="py-2 pr-3 font-medium">{l.actor_name}</td>
-                          <td className="py-2 pr-3"><StatusChip label={l.action} tone="info" /></td>
-                          <td className="py-2 pr-3 font-mono">{l.target_type}:{l.target_id.slice(0, 8)}</td>
-                          <td className="py-2 pr-3">{l.scope_type ?? 'global'}</td>
-                          <td className="py-2 font-mono text-[11px] text-[var(--muted-foreground)]">
-                            {JSON.stringify(l.details)}
-                          </td>
-                        </tr>
-                      ))}
+                      {filteredLogs.map((l) => {
+                        const detailEntries = extractAuditDetailEntries(l.details);
+                        return (
+                          <tr key={l.id} className="border-b border-border/60">
+                            <td className="py-2 pr-3 tabular-nums text-muted-foreground whitespace-nowrap">
+                              {l.created_at.slice(0, 19).replace('T', ' ')}
+                            </td>
+                            <td className="py-2 pr-3 font-medium text-foreground">{l.actor_name}</td>
+                            <td className="py-2 pr-3">
+                              <StatusChip label={formatRbacActionLabel(l.action)} tone="info" />
+                            </td>
+                            <td className="py-2 pr-3 font-mono text-muted-foreground whitespace-nowrap">
+                              {l.target_type}:{l.target_id.slice(0, 8)}
+                            </td>
+                            <td className="py-2 pr-3 text-foreground">
+                              {formatRbacScopeLabel(l.scope_type)}
+                            </td>
+                            <td className="py-2">
+                              {detailEntries.length > 0 ? (
+                                <div className="flex flex-wrap gap-1.5">
+                                  {detailEntries.map((entry) => (
+                                    <span
+                                      key={entry.label}
+                                      className="inline-flex items-center gap-1 rounded-md border border-border bg-secondary/50 px-1.5 py-0.5 text-[11px] text-foreground"
+                                    >
+                                      <span className="text-muted-foreground">{entry.label}:</span>
+                                      <span className="font-medium">{entry.value}</span>
+                                    </span>
+                                  ))}
+                                </div>
+                              ) : (
+                                <span className="text-muted-foreground">—</span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>

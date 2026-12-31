@@ -215,15 +215,17 @@ export function AdminLeavesPage() {
       if (leaveTypeFilter !== 'all' && lv.leave_type !== leaveTypeFilter) {
         return false;
       }
-      if (statusFilter !== 'all' && lv.status !== statusFilter) {
+      if (tab === 'history' && statusFilter !== 'all' && lv.status !== statusFilter) {
         return false;
       }
       return true;
     });
-  }, [tabLeaves, searchQuery, leaveTypeFilter, statusFilter]);
+  }, [tab, tabLeaves, searchQuery, leaveTypeFilter, statusFilter]);
 
   const hasActiveFilters = Boolean(
-    searchQuery.trim() || leaveTypeFilter !== 'all' || statusFilter !== 'all',
+    searchQuery.trim() ||
+      leaveTypeFilter !== 'all' ||
+      (tab === 'history' && statusFilter !== 'all'),
   );
 
   const showBulkSelection = tab === 'pending_hr' && canFinalApproveLeave;
@@ -500,29 +502,30 @@ export function AdminLeavesPage() {
               <option value="permission">Izin pribadi</option>
             </select>
           </div>
-          <div className="space-y-1">
-            <label htmlFor="lv-status-filter" className="block text-xs font-medium text-foreground">
-              Status
-            </label>
-            <select
-              id="lv-status-filter"
-              name="lv_status_filter"
-              aria-label="Filter status izin"
-              value={statusFilter}
-              onChange={(e) =>
-                setStatusFilter(
-                  e.target.value as 'all' | 'pending' | 'approved' | 'rejected' | 'cancelled',
-                )
-              }
-              className="min-h-[44px] md:min-h-[40px] rounded-lg border border-input bg-card pl-3 pr-9 text-base md:text-sm text-foreground"
-            >
-              <option value="all">Semua status</option>
-              <option value="pending">Menunggu</option>
-              <option value="approved">Disetujui</option>
-              <option value="rejected">Ditolak</option>
-              <option value="cancelled">Dibatalkan</option>
-            </select>
-          </div>
+          {tab === 'history' ? (
+            <div className="space-y-1">
+              <label htmlFor="lv-status-filter" className="block text-xs font-medium text-foreground">
+                Status
+              </label>
+              <select
+                id="lv-status-filter"
+                name="lv_status_filter"
+                aria-label="Filter status izin"
+                value={statusFilter}
+                onChange={(e) =>
+                  setStatusFilter(
+                    e.target.value as 'all' | 'pending' | 'approved' | 'rejected' | 'cancelled',
+                  )
+                }
+                className="min-h-[44px] md:min-h-[40px] rounded-lg border border-input bg-card pl-3 pr-9 text-base md:text-sm text-foreground"
+              >
+                <option value="all">Semua status</option>
+                <option value="approved">Disetujui</option>
+                <option value="rejected">Ditolak</option>
+                <option value="cancelled">Dibatalkan</option>
+              </select>
+            </div>
+          ) : null}
           {hasActiveFilters ? (
             <Button
               variant="outline"

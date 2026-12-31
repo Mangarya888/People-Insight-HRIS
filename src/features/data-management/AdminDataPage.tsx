@@ -127,7 +127,7 @@ export function AdminDataPage() {
       <div className="space-y-5">
         <PageHeader
           title="Manajemen Data"
-          description="Pipeline impor massal karyawan & absensi (CSV/Excel), monitoring ETL fakta harian, dan pusat ekspor laporan (CSV, Excel .xlsx, PDF)."
+          description="Impor massal karyawan & absensi (CSV/Excel), pusat ekspor laporan (CSV, Excel .xlsx, PDF), dan sinkronisasi data analitik harian."
         />
 
         {errorMsg ? (
@@ -153,16 +153,20 @@ export function AdminDataPage() {
           onChange={handleTabChange}
           ariaLabel="Tab manajemen data"
           items={[
-            ...(canImport ? ([{ id: 'import', label: 'Impor CSV' }] as PageTabItem<DataManagementTab>[]) : []),
+            ...(canImport ? ([{ id: 'import', label: 'Impor Karyawan' }] as PageTabItem<DataManagementTab>[]) : []),
             ...(canRunEtl
               ? ([
                   { id: 'import-attendance', label: 'Impor Absensi' },
-                  { id: 'etl', label: `Pipeline ETL (${etlRuns.length})` },
                 ] as PageTabItem<DataManagementTab>[])
               : []),
             ...(canExportReports
               ? ([
-                  { id: 'reports', label: 'Laporan CSV / XLSX / PDF' },
+                  { id: 'reports', label: 'Pusat Ekspor Laporan' },
+                ] as PageTabItem<DataManagementTab>[])
+              : []),
+            ...(canRunEtl
+              ? ([
+                  { id: 'etl', label: `Sinkronisasi Analitik (${etlRuns.length})` },
                 ] as PageTabItem<DataManagementTab>[])
               : []),
           ]}

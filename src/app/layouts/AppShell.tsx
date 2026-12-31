@@ -734,7 +734,7 @@ function AppShellInner({ role, pageTitle, children, isPersistent = false }: AppS
           <div
             className={cn(
               'shrink-0 border-b border-sidebar-border',
-              collapsed ? 'flex justify-center px-2 py-2.5' : 'px-3 py-2.5',
+              collapsed ? 'flex justify-center px-2 py-2' : 'px-3 py-2',
             )}
           >
             {collapsed ? (
@@ -787,7 +787,7 @@ function AppShellInner({ role, pageTitle, children, isPersistent = false }: AppS
         {/* Scrollable Navigation (Custom Dark Scrollbar) */}
         <nav
           className={cn(
-            'sidebar-scroll overscroll-contain flex-1 overflow-y-auto py-3',
+            'sidebar-scroll overscroll-contain flex-1 overflow-y-auto pt-3.5 pb-4 scroll-pt-4',
             collapsed ? 'px-2' : 'px-2.5',
           )}
           aria-label="Navigasi utama"

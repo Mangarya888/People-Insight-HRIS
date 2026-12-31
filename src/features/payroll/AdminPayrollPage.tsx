@@ -7,14 +7,16 @@ import { PageTabs, type PageTabItem } from '@/components/common/PageTabs';
 import { getApprovalInstanceHistory } from '@/features/approvals/approvalEngineService';
 import { useAuth } from '@/features/auth/useAuth';
 import { listEmployees } from '@/features/employees/employeeService';
-import { CustomPayrollComponentsTab } from '@/features/payroll/components/CustomPayrollComponentsTab';
+import {
+  type ComponentSubTab,
+  PayrollComponentsHubTab,
+} from '@/features/payroll/components/PayrollComponentsHubTab';
 import {
   callOptional,
   fetchAllEmployeesPaginated,
 } from '@/features/payroll/components/payrollHelpers';
 import { PayrollPeriodsTab } from '@/features/payroll/components/PayrollPeriodsTab';
 import { PayrollWorkflowStepper } from '@/features/payroll/components/PayrollWorkflowStepper';
-import { SalaryComponentsTab } from '@/features/payroll/components/SalaryComponentsTab';
 import * as payrollService from '@/features/payroll/payrollService';
 import {
   PayrollBankBatchPanel,
@@ -41,13 +43,7 @@ import type {
   SalaryComponent,
 } from '@/types/domain';
 
-type PayrollTab =
-  | 'periods'
-  | 'components'
-  | 'custom_components'
-  | 'offcycle'
-  | 'revisions'
-  | 'bank_batches';
+type PayrollTab = 'periods' | 'components' | 'offcycle' | 'revisions' | 'bank_batches';
 
 export function AdminPayrollPage() {
   const { activeCompanyId, companies, context } = useAuth();
@@ -64,7 +60,23 @@ export function AdminPayrollPage() {
   const canManagePayroll = usePermission('payroll.manage', 'any').allowed;
   const canApprovePayroll = usePermission('payroll.approve', 'any').allowed;
 
-  const [tab, setTab] = React.useState<PayrollTab>('periods');
+  const requestedTabParam = searchParams.get('tab');
+  const [tab, setTab] = React.useState<PayrollTab>(() => {
+    if (requestedTabParam === 'components' || requestedTabParam === 'custom_components') {
+      return 'components';
+    }
+    if (
+      requestedTabParam === 'offcycle' ||
+      requestedTabParam === 'revisions' ||
+      requestedTabParam === 'bank_batches'
+    ) {
+      return requestedTabParam;
+    }
+    return 'periods';
+  });
+  const [componentSubTab, setComponentSubTab] = React.useState<ComponentSubTab>(() =>
+    requestedTabParam === 'custom_components' ? 'custom' : 'base_tax',
+  );
   const [loading, setLoading] = React.useState(true);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
   const [toastMsg, setToastMsg] = React.useState<string | null>(null);
@@ -313,10 +325,11 @@ export function AdminPayrollPage() {
   const tabItems = React.useMemo<PageTabItem<PayrollTab>[]>(() => {
     const items: PageTabItem<PayrollTab>[] = [{ id: 'periods', label: 'Periode payroll' }];
     if (canManagePayroll) {
-      items.push(
-        { id: 'components', label: 'Komponen gaji', count: components.length },
-        { id: 'custom_components', label: 'Komponen Kustom', count: customDefinitions.length },
-      );
+      items.push({
+        id: 'components',
+        label: 'Komponen & Pajak',
+        count: components.length + customDefinitions.length,
+      });
     }
     items.push(
       { id: 'offcycle', label: 'Off-Cycle', count: offcycleRuns.length },
@@ -410,27 +423,21 @@ export function AdminPayrollPage() {
             onToast={setToastMsg}
           />
         ) : tab === 'components' ? (
-          <SalaryComponentsTab
-            employees={employees}
-            components={components}
-            taxProfiles={taxProfiles}
-            activeCurrency={activeCurrency}
-            activeTimezone={activeTimezone}
-            onSaved={async () => {
-              await loadAll();
-            }}
-            onError={setErrorMsg}
-            onToast={setToastMsg}
-          />
-        ) : tab === 'custom_components' ? (
-          <CustomPayrollComponentsTab
-            definitions={customDefinitions}
-            assignments={customAssignments}
+          <PayrollComponentsHubTab
+            subTab={componentSubTab}
+            onSubTabChange={setComponentSubTab}
             employees={employees}
             departments={departments}
+            components={components}
+            taxProfiles={taxProfiles}
+            customDefinitions={customDefinitions}
+            customAssignments={customAssignments}
             activeCurrency={activeCurrency}
             activeTimezone={activeTimezone}
-            onReload={loadExpansionData}
+            onBaseSaved={async () => {
+              await loadAll();
+            }}
+            onCustomReload={loadExpansionData}
             onError={setErrorMsg}
             onToast={setToastMsg}
           />

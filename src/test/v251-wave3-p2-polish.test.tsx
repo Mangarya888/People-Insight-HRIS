@@ -344,11 +344,15 @@ describe('v2.5.1 Wave 3 — P2 Audit Polish Findings', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /Alokasi & Akrual/i })).toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: /Operasi & Saldo/i })).toBeInTheDocument();
     });
+    // [SIMP-02] Resolusi Data Lama stays hidden when legacyPendingCount === 0
+    expect(screen.queryByRole('tab', { name: /Resolusi Data Lama/i })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: /Operasi & Saldo/i }));
+    expect(screen.getByRole('button', { name: /Alokasi & Akrual/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Sisa Cuti & Kedaluwarsa/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Penyesuaian & Pembatalan/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Resolusi Data Lama/i })).toBeInTheDocument();
   });
 
   // 3. [BUG-P2-03] Reject decimal & negative salary inputs instead of silent x100 / sign flip

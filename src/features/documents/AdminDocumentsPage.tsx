@@ -1,11 +1,12 @@
 import * as React from 'react';
 import { Link } from 'react-router-dom';
-import { ExternalLink, FolderLock, X } from 'lucide-react';
+import { ExternalLink, FolderLock, Search, X } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { AdminPaginationFooter } from '@/components/common/AdminPaginationFooter';
 import { PageHeader } from '@/components/common/PageHeader';
 import { StatusChip, type StatusTone } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Modal } from '@/components/ui/modal';
 import {
   createDocumentSignedUrl,
@@ -24,10 +25,10 @@ import {
 import type { DocumentStatus, DocumentType, EmployeeDocument } from '@/types/domain';
 
 const DOC_TYPE_LABEL: Record<DocumentType, string> = {
-  ktp_sample: 'KTP SAMPLE',
+  ktp_sample: 'KTP',
   cv: 'CV',
   diploma: 'Ijazah',
-  npwp_sample: 'NPWP SAMPLE',
+  npwp_sample: 'NPWP',
 };
 
 const DOC_STATUS_MAP: Record<DocumentStatus, { label: string; tone: StatusTone }> = {
@@ -42,6 +43,7 @@ export function AdminDocumentsPage() {
   const [loadError, setLoadError] = React.useState<string | null>(null);
   const [documents, setDocuments] = React.useState<EmployeeDocument[]>([]);
 
+  const [searchQuery, setSearchQuery] = React.useState('');
   const [typeFilter, setTypeFilter] = React.useState('all');
   const [statusFilter, setStatusFilter] = React.useState('all');
 
@@ -97,12 +99,18 @@ export function AdminDocumentsPage() {
   }, [loadDocs]);
 
   const filteredDocs = React.useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
     return documents.filter((d) => {
+      const matchQuery =
+        !q ||
+        (d.employee?.full_name ?? '').toLowerCase().includes(q) ||
+        (d.employee?.employee_code ?? '').toLowerCase().includes(q) ||
+        DOC_TYPE_LABEL[d.document_type].toLowerCase().includes(q);
       const matchType = typeFilter === 'all' || d.document_type === typeFilter;
       const matchStatus = statusFilter === 'all' || d.status === statusFilter;
-      return matchType && matchStatus;
+      return matchQuery && matchType && matchStatus;
     });
-  }, [documents, typeFilter, statusFilter]);
+  }, [documents, searchQuery, typeFilter, statusFilter]);
 
   const openDrawer = async (doc: EmployeeDocument) => {
     setSelectedDoc(doc);
@@ -194,6 +202,21 @@ export function AdminDocumentsPage() {
         ) : null}
 
         <div className="flex flex-wrap items-center gap-2">
+          <div className="relative w-full sm:w-64">
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <Input
+              id="doc-search"
+              type="search"
+              aria-label="Cari karyawan dokumen"
+              placeholder="Cari nama atau kode karyawan…"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="pl-9"
+            />
+          </div>
           <select
             id="doc-type-filter"
             name="document_type_filter"
@@ -259,11 +282,12 @@ export function AdminDocumentsPage() {
                             akan muncul di sini untuk diverifikasi HR.
                           </p>
                           <div className="flex flex-wrap justify-center gap-2 pt-1">
-                            {typeFilter !== 'all' || statusFilter !== 'all' ? (
+                            {searchQuery.trim() || typeFilter !== 'all' || statusFilter !== 'all' ? (
                               <Button
                                 variant="outline"
                                 size="sm"
                                 onClick={() => {
+                                  setSearchQuery('');
                                   setTypeFilter('all');
                                   setStatusFilter('all');
                                 }}
@@ -343,7 +367,7 @@ export function AdminDocumentsPage() {
           }
           subtitle={
             selectedDoc
-              ? `${selectedDoc.employee?.full_name ?? '—'} · ${Math.round(selectedDoc.size_bytes / 1024)} KB · SAMPLE`
+              ? `${selectedDoc.employee?.full_name ?? '—'} · ${Math.round(selectedDoc.size_bytes / 1024)} KB`
               : undefined
           }
           ariaLabel="Tinjau dokumen karyawan"
@@ -402,7 +426,7 @@ export function AdminDocumentsPage() {
                       rows={3}
                       value={rejectNote}
                       onChange={(e) => setRejectNote(e.target.value)}
-                      placeholder="Contoh: Dokumen buram atau belum berlabel SAMPLE."
+                      placeholder="Contoh: Foto dokumen buram, terpotong, atau tidak terbaca dengan jelas."
                       className="w-full rounded-lg border border-input bg-card p-2.5 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-ring"
                     />
                   </div>
@@ -427,7 +451,7 @@ export function AdminDocumentsPage() {
                     </div>
                   ) : (
                     <p className="text-xs text-muted-foreground">
-                      Verifikasi dokumen memerlukan hak akses <code>employee.manage</code>.
+                      Verifikasi dokumen hanya dapat dilakukan oleh admin HR yang berwenang.
                     </p>
                   )}
                 </div>

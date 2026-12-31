@@ -1,5 +1,6 @@
 import * as React from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
+import { ArrowUpRight } from 'lucide-react';
 import {
   Bar,
   BarChart,
@@ -79,6 +80,33 @@ const SUMMARY_COLUMNS = [
   { key: 'absent_days', label: 'Alpa', align: 'right' as const },
   { key: 'incomplete_days', label: 'Incomplete', align: 'right' as const },
 ];
+
+function computeAnalyticsPresetRange(
+  preset: 'this_month' | 'last_month' | 'last_90d',
+  todayIso: string,
+): { start: string; end: string } {
+  const [yStr, mStr, dStr] = todayIso.split('-');
+  const year = Number(yStr);
+  const month = Number(mStr);
+  const day = Number(dStr);
+  if (preset === 'this_month') {
+    return { start: `${todayIso.slice(0, 7)}-01`, end: todayIso };
+  }
+  if (preset === 'last_month') {
+    const prevStart = new Date(Date.UTC(year, month - 2, 1));
+    const prevEnd = new Date(Date.UTC(year, month - 1, 0));
+    return {
+      start: prevStart.toISOString().slice(0, 10),
+      end: prevEnd.toISOString().slice(0, 10),
+    };
+  }
+  const start90 = new Date(Date.UTC(year, month - 1, day));
+  start90.setUTCDate(start90.getUTCDate() - 89);
+  return {
+    start: start90.toISOString().slice(0, 10),
+    end: todayIso,
+  };
+}
 
 function parseAnalyticsTabParam(raw: string | null): AnalyticsTab {
   if (
@@ -377,6 +405,25 @@ export function AdminAnalyticsPage() {
     );
   }, []);
 
+  const periodPresets = React.useMemo(
+    () =>
+      (
+        [
+          { id: 'this_month', label: 'Bulan Ini' },
+          { id: 'last_month', label: 'Bulan Lalu' },
+          { id: 'last_90d', label: '90 Hari' },
+        ] as const
+      ).map((p) => {
+        const range = computeAnalyticsPresetRange(p.id, todayLocal);
+        return {
+          ...p,
+          ...range,
+          active: startDate === range.start && endDate === range.end,
+        };
+      }),
+    [endDate, startDate, todayLocal],
+  );
+
   return (
     <AppShell role="admin" pageTitle="Analitik & Laporan">
       <div className="space-y-5">
@@ -384,17 +431,58 @@ export function AdminAnalyticsPage() {
           title="Analitik & Laporan"
           description={`KPI dan grafik diturunkan dari ringkasan data kehadiran, transaksi terverifikasi, dan snapshot payroll final (${activeCurrency}).`}
           action={
-            canExportAttendanceSummary ? (
-              <ExportDropdown
-                disabled={exporting}
-                onExport={(format) => void handleExportSummary(format)}
-              />
+            canExportAttendanceSummary || canExportReports ? (
+              <div className="flex flex-wrap items-center gap-2">
+                {canExportAttendanceSummary ? (
+                  <ExportDropdown
+                    label="Ekspor Rekap Absensi"
+                    disabled={exporting}
+                    onExport={(format) => void handleExportSummary(format)}
+                  />
+                ) : null}
+                {canExportReports ? (
+                  <Link
+                    to="/admin/data?tab=reports"
+                    className="inline-flex h-9 items-center gap-1 rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground hover:bg-secondary/60"
+                  >
+                    <span>Semua Laporan</span>
+                    <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Link>
+                ) : null}
+              </div>
             ) : undefined
           }
         />
 
-        {/* Filter Bar — block labels for crisp vertical alignment (DEF-G15B2-05) */}
+        {/* Filter Bar — block labels + 1-click period presets */}
         <div className="flex flex-wrap items-end gap-3">
+          <div className="space-y-1">
+            <span className="block text-xs font-medium text-foreground">Preset periode</span>
+            <div
+              role="group"
+              aria-label="Preset periode cepat"
+              className="inline-flex items-center gap-1 rounded-lg border border-border bg-secondary/45 p-1"
+            >
+              {periodPresets.map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  aria-pressed={preset.active}
+                  onClick={() => {
+                    setStartDate(preset.start);
+                    setEndDate(preset.end);
+                  }}
+                  className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                    preset.active
+                      ? 'bg-card text-foreground shadow-xs'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
+          </div>
           <div className="space-y-1">
             <label htmlFor="ana-start" className="block text-xs font-medium text-foreground">
               Dari tanggal

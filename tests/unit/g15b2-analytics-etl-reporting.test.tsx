@@ -315,7 +315,7 @@ describe('G15-B.2 — Enterprise Analytics, ETL, Reporting, XLSX/PDF Export & Gr
       </AuthContext.Provider>,
     );
 
-    fireEvent.click(screen.getByRole('tab', { name: /Pipeline ETL/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /Sinkronisasi Analitik/i }));
     await waitFor(() => {
       expect(screen.getByText('Gagal')).toBeInTheDocument();
     });
@@ -337,7 +337,7 @@ describe('G15-B.2 — Enterprise Analytics, ETL, Reporting, XLSX/PDF Export & Gr
     });
 
     // Switch to Reports tab & run Excel export on Payroll Final
-    fireEvent.click(screen.getByRole('tab', { name: /Laporan CSV/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /Pusat Ekspor Laporan/i }));
     expect(screen.getByText('Laporan Payroll Final (Simulasi)')).toBeInTheDocument();
     expect(screen.getByText('Ringkasan Eksekutif SDM Bulanan')).toBeInTheDocument();
   });
@@ -383,6 +383,7 @@ describe('G15-B.2 — Enterprise Analytics, ETL, Reporting, XLSX/PDF Export & Gr
     expect(screen.getAllByText('Rp28.250.000').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('SGD 12.550')).toBeInTheDocument();
 
+    fireEvent.click(screen.getByRole('button', { name: /Filter Lanjutan/i }));
     fireEvent.change(screen.getByLabelText('Filter departemen grup'), { target: { value: 'd1' } });
     await waitFor(() => {
       expect(getGroupDashboardMock).toHaveBeenLastCalledWith(

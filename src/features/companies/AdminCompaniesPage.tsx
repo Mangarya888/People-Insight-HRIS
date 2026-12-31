@@ -508,6 +508,10 @@ export function AdminCompaniesPage() {
                 <Input id="cfg-end" value={cfgEnd} onChange={(e) => setCfgEnd(e.target.value)} />
               </div>
             </div>
+            <p className="text-[11px] text-muted-foreground">
+              Hierarki jam kerja aktif: <strong>Shift Karyawan</strong> &gt;{' '}
+              <strong>Default Perusahaan</strong> &gt; <strong>Pengaturan Kantor</strong>.
+            </p>
             <div className="space-y-2 text-xs text-foreground">
               <label className="flex items-center gap-2">
                 <input type="checkbox" checked={cfgCrossDept} onChange={(e) => setCfgCrossDept(e.target.checked)} />
@@ -519,7 +523,7 @@ export function AdminCompaniesPage() {
               </label>
               <label className="flex items-center gap-2">
                 <input type="checkbox" checked={cfgApprovalEngine} onChange={(e) => setCfgApprovalEngine(e.target.checked)} />
-                Aktifkan Enterprise Approval Engine (G13D) untuk perusahaan ini
+                Aktifkan alur persetujuan bertingkat (Approval Engine) untuk perusahaan ini
               </label>
             </div>
             {canManageCompany ? (
