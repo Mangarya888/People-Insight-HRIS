@@ -1,10 +1,12 @@
 import * as React from 'react';
-import { Plus, X } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { Plus, Upload, X } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/ui/modal';
 import { useAuth } from '@/features/auth/useAuth';
+import { AdminDocumentsPage } from '@/features/documents/AdminDocumentsPage';
 import { DepartmentFormModal } from '@/features/employees/components/DepartmentFormModal';
 import { DepartmentsDirectoryTab } from '@/features/employees/components/DepartmentsDirectoryTab';
 import { EmployeeAccountModal } from '@/features/employees/components/EmployeeAccountModal';
@@ -33,6 +35,7 @@ import type { Department, Employee, ProvisionedProfile } from '@/types/domain';
 
 export function AdminEmployeesPage() {
   const { activeCompanyId, companies, context, permissions } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
   const activeCompany = (companies ?? []).find((c) => c.id === activeCompanyId) ?? null;
   const activeTimezone = activeCompany?.timezone ?? 'Asia/Makassar';
   const canCreateEmployee = usePermission('employee.create', 'any').allowed;
@@ -47,7 +50,35 @@ export function AdminEmployeesPage() {
   );
   const canManageOrg = usePermission('organization.manage', 'any').allowed;
 
-  const [activeTab, setActiveTab] = React.useState<'employees' | 'departments'>('employees');
+  const urlTabParam = searchParams.get('tab');
+  const [activeTab, setActiveTab] = React.useState<'employees' | 'documents' | 'departments'>(
+    () => {
+      if (urlTabParam === 'documents' && canManageEmployee) return 'documents';
+      if (urlTabParam === 'departments') return 'departments';
+      return 'employees';
+    },
+  );
+
+  React.useEffect(() => {
+    if (urlTabParam === 'documents' && canManageEmployee) {
+      setActiveTab('documents');
+    } else if (urlTabParam === 'departments') {
+      setActiveTab('departments');
+    } else if (urlTabParam === 'employees') {
+      setActiveTab('employees');
+    }
+  }, [urlTabParam, canManageEmployee]);
+
+  const handleTabChange = (next: 'employees' | 'documents' | 'departments') => {
+    setActiveTab(next);
+    const nextParams = new URLSearchParams(searchParams);
+    if (next === 'employees') {
+      nextParams.delete('tab');
+    } else {
+      nextParams.set('tab', next);
+    }
+    setSearchParams(nextParams, { replace: true });
+  };
   const [loading, setLoading] = React.useState(true);
   const [loadError, setLoadError] = React.useState<string | null>(null);
 
@@ -187,16 +218,26 @@ export function AdminEmployeesPage() {
       <div className="space-y-5">
         <PageHeader
           title="Karyawan"
-          description="Kelola data master karyawan, penautan akun terdaftar, dan departemen."
+          description="Kelola direktori karyawan, akun akses, verifikasi dokumen, dan departemen."
           action={
             activeTab === 'employees' ? (
               canCreateEmployee ? (
-                <Button onClick={openCreateEmployee}>
-                  <Plus className="h-4 w-4" aria-hidden="true" />
-                  Tambah karyawan
-                </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                  {canManageEmployee ? (
+                    <Link to="/admin/data?tab=import">
+                      <Button variant="outline" size="sm">
+                        <Upload className="h-4 w-4" aria-hidden="true" />
+                        Impor CSV
+                      </Button>
+                    </Link>
+                  ) : null}
+                  <Button onClick={openCreateEmployee}>
+                    <Plus className="h-4 w-4" aria-hidden="true" />
+                    Tambah karyawan
+                  </Button>
+                </div>
               ) : undefined
-            ) : canManageOrg ? (
+            ) : activeTab === 'departments' && canManageOrg ? (
               <Button onClick={openCreateDepartment}>
                 <Plus className="h-4 w-4" aria-hidden="true" />
                 Tambah departemen
@@ -234,12 +275,12 @@ export function AdminEmployeesPage() {
           </div>
         ) : null}
 
-        <div className="border-b border-border flex gap-6" role="tablist">
+        <div className="border-b border-border flex flex-wrap gap-6" role="tablist">
           <button
             type="button"
             role="tab"
             aria-selected={activeTab === 'employees'}
-            onClick={() => setActiveTab('employees')}
+            onClick={() => handleTabChange('employees')}
             className={`border-b-2 pb-2.5 text-sm font-medium ${
               activeTab === 'employees'
                 ? 'border-primary text-foreground'
@@ -248,11 +289,26 @@ export function AdminEmployeesPage() {
           >
             Karyawan ({employees.length})
           </button>
+          {canManageEmployee ? (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'documents'}
+              onClick={() => handleTabChange('documents')}
+              className={`border-b-2 pb-2.5 text-sm font-medium ${
+                activeTab === 'documents'
+                  ? 'border-primary text-foreground'
+                  : 'border-transparent text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              Verifikasi Dokumen
+            </button>
+          ) : null}
           <button
             type="button"
             role="tab"
             aria-selected={activeTab === 'departments'}
-            onClick={() => setActiveTab('departments')}
+            onClick={() => handleTabChange('departments')}
             className={`border-b-2 pb-2.5 text-sm font-medium ${
               activeTab === 'departments'
                 ? 'border-primary text-foreground'
@@ -263,7 +319,9 @@ export function AdminEmployeesPage() {
           </button>
         </div>
 
-        {loading ? (
+        {activeTab === 'documents' && canManageEmployee ? (
+          <AdminDocumentsPage embedded />
+        ) : loading ? (
           <div
             className="rounded-[10px] border border-border bg-card p-8 text-center text-sm text-muted-foreground"
             aria-busy="true"

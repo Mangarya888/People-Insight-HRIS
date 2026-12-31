@@ -1,8 +1,9 @@
 import * as React from 'react';
-import { CalendarPlus, Copy } from 'lucide-react';
+import { CalendarPlus, Copy, History } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Button } from '@/components/ui/button';
+import { Modal } from '@/components/ui/modal';
 import { useAuth } from '@/features/auth/useAuth';
 import { listDepartments } from '@/features/employees/employeeService';
 import { AdminShiftsPage } from '@/features/workforce/AdminShiftsPage';
@@ -37,7 +38,7 @@ import type {
   WorkforcePolicy,
 } from '@/types/domain';
 
-type SchedulingTab = 'calendar' | 'shifts' | 'templates' | 'holidays' | 'history';
+type SchedulingTab = 'calendar' | 'shifts' | 'templates' | 'holidays';
 
 function getDateWindow(anchor: string, mode: 'week' | 'month'): { startDate: string; endDate: string } {
   const base = new Date(`${anchor}T00:00:00Z`);
@@ -72,6 +73,7 @@ export function AdminSchedulingPage() {
   const [deptFilter, setDeptFilter] = React.useState('');
   const [bulkModalOpen, setBulkModalOpen] = React.useState(false);
   const [copyModalOpen, setCopyModalOpen] = React.useState(false);
+  const [historyDrawerOpen, setHistoryDrawerOpen] = React.useState(false);
   const [loading, setLoading] = React.useState(true);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
 
@@ -142,6 +144,15 @@ export function AdminSchedulingPage() {
           description="Atur kebijakan jam kerja, shift reguler/malam/fleksibel, template rotasi, dan kalender jadwal karyawan."
           action={
             <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setHistoryDrawerOpen(true)}
+              >
+                <History className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                Riwayat ({logs.length})
+              </Button>
               <Button type="button" variant="outline" size="sm" onClick={() => setCopyModalOpen(true)}>
                 <Copy className="mr-1.5 h-4 w-4" aria-hidden="true" />
                 Salin Jadwal
@@ -173,7 +184,6 @@ export function AdminSchedulingPage() {
                 id: 'holidays',
                 label: `Hari Libur Perusahaan (${holidays.filter((h) => h.is_active).length})`,
               },
-              { id: 'history', label: `Riwayat Perubahan (${logs.length})` },
             ] as const
           ).map((item) => (
             <button
@@ -226,14 +236,24 @@ export function AdminSchedulingPage() {
             loading={loading}
             onRefresh={loadAll}
           />
-        ) : tab === 'holidays' ? (
+        ) : (
           <CompanyHolidaysTab
             holidays={holidays}
             defaultYear={Number(todayLocalISO.slice(0, 4)) || new Date().getFullYear()}
             loading={loading}
             onRefresh={loadAll}
           />
-        ) : (
+        )}
+
+        <Modal
+          open={historyDrawerOpen}
+          onClose={() => setHistoryDrawerOpen(false)}
+          variant="drawer"
+          size="xl"
+          title={`Riwayat Perubahan Jadwal (${logs.length})`}
+          subtitle="Log audit perubahan shift dan rotasi karyawan."
+          closeButtonLabel="Tutup riwayat perubahan jadwal"
+        >
           <div className="overflow-x-auto rounded-xl border border-border bg-card">
             <table className="w-full text-left text-sm">
               <thead className="border-b border-border bg-secondary/40 text-xs font-medium text-muted-foreground">
@@ -277,7 +297,7 @@ export function AdminSchedulingPage() {
               </tbody>
             </table>
           </div>
-        )}
+        </Modal>
 
         <BulkShiftAssignModal
           open={bulkModalOpen}

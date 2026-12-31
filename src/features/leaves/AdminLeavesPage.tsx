@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Modal } from '@/components/ui/modal';
 import { processApprovalAction } from '@/features/approvals/approvalEngineService';
 import { useAuth } from '@/features/auth/useAuth';
+import { AdminLeaveManagementPage } from '@/features/leaves/AdminLeaveManagementPage';
 import { ApprovalTimeline } from '@/features/leaves/ApprovalTimeline';
 import {
   adminEscalateLeaveToHr,
@@ -60,16 +61,39 @@ function parseLeaveStatusParam(raw: string | null): LeaveStatusFilter | null {
 
 export function AdminLeavesPage() {
   const { activeCompanyId, companySwitchNonce } = useAuth();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const urlStatusParam = parseLeaveStatusParam(searchParams.get('status'));
+  const urlTabParam = searchParams.get('tab');
   const canManageLeave = usePermission('leave.manage', 'any').allowed;
   const canFinalApproveLeave =
     usePermission('leave.approve', 'any').allowed && canManageLeave;
+  const [modeTab, setModeTab] = React.useState<'approvals' | 'policies'>(() =>
+    urlTabParam === 'policies' && canManageLeave ? 'policies' : 'approvals',
+  );
   const [tab, setTab] = React.useState<'pending_hr' | 'pending_manager' | 'history'>(() =>
     urlStatusParam === 'approved' || urlStatusParam === 'rejected' || urlStatusParam === 'cancelled'
       ? 'history'
       : 'pending_hr',
   );
+
+  React.useEffect(() => {
+    if (urlTabParam === 'policies' && canManageLeave) {
+      setModeTab('policies');
+    } else if (urlTabParam === 'approvals') {
+      setModeTab('approvals');
+    }
+  }, [urlTabParam, canManageLeave]);
+
+  const handleModeTabChange = (next: 'approvals' | 'policies') => {
+    setModeTab(next);
+    const nextParams = new URLSearchParams(searchParams);
+    if (next === 'approvals') {
+      nextParams.delete('tab');
+    } else {
+      nextParams.set('tab', next);
+    }
+    setSearchParams(nextParams, { replace: true });
+  };
   const [searchQuery, setSearchQuery] = React.useState('');
   const [leaveTypeFilter, setLeaveTypeFilter] = React.useState<'all' | LeaveType>('all');
   const [statusFilter, setStatusFilter] = React.useState<LeaveStatusFilter>(
@@ -393,9 +417,45 @@ export function AdminLeavesPage() {
       <div className="space-y-5">
         <PageHeader
           title="Izin & Cuti"
-          description="Kelola persetujuan akhir HR serta pantau tahap persetujuan atasan langsung."
+          description="Kelola persetujuan izin & cuti karyawan, kebijakan kuota, dan operasi saldo tahunan."
           action={<RealtimeLiveBadge status={realtimeStatus} />}
         />
+
+        {canManageLeave ? (
+          <div className="flex flex-wrap gap-6 border-b border-border" role="tablist">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={modeTab === 'approvals'}
+              onClick={() => handleModeTabChange('approvals')}
+              className={`border-b-2 pb-2.5 text-sm font-medium ${
+                modeTab === 'approvals'
+                  ? 'border-primary text-foreground'
+                  : 'border-transparent text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              Persetujuan &amp; Riwayat
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={modeTab === 'policies'}
+              onClick={() => handleModeTabChange('policies')}
+              className={`border-b-2 pb-2.5 text-sm font-medium ${
+                modeTab === 'policies'
+                  ? 'border-primary text-foreground'
+                  : 'border-transparent text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              Kebijakan &amp; Saldo
+            </button>
+          </div>
+        ) : null}
+
+        {modeTab === 'policies' && canManageLeave ? (
+          <AdminLeaveManagementPage embedded />
+        ) : (
+        <>
 
         {toastMsg ? (
           <div
@@ -426,16 +486,20 @@ export function AdminLeavesPage() {
           </div>
         ) : null}
 
-        <div className="border-b border-border flex flex-wrap gap-6" role="tablist">
+        <div
+          className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-border bg-secondary/45 p-1"
+          role="tablist"
+          aria-label="Filter tahap persetujuan izin dan cuti"
+        >
           <button
             type="button"
             role="tab"
             aria-selected={tab === 'pending_hr'}
             onClick={() => setTab('pending_hr')}
-            className={`border-b-2 pb-2.5 text-sm font-medium ${
+            className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
               tab === 'pending_hr'
-                ? 'border-primary text-foreground'
-                : 'border-transparent text-muted-foreground hover:text-foreground'
+                ? 'bg-card text-foreground shadow-xs'
+                : 'text-muted-foreground hover:text-foreground'
             }`}
           >
             Menunggu HR ({pendingHrList.length})
@@ -445,10 +509,10 @@ export function AdminLeavesPage() {
             role="tab"
             aria-selected={tab === 'pending_manager'}
             onClick={() => setTab('pending_manager')}
-            className={`border-b-2 pb-2.5 text-sm font-medium ${
+            className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
               tab === 'pending_manager'
-                ? 'border-primary text-foreground'
-                : 'border-transparent text-muted-foreground hover:text-foreground'
+                ? 'bg-card text-foreground shadow-xs'
+                : 'text-muted-foreground hover:text-foreground'
             }`}
           >
             Menunggu Atasan / Revisi ({pendingManagerList.length})
@@ -458,10 +522,10 @@ export function AdminLeavesPage() {
             role="tab"
             aria-selected={tab === 'history'}
             onClick={() => setTab('history')}
-            className={`border-b-2 pb-2.5 text-sm font-medium ${
+            className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
               tab === 'history'
-                ? 'border-primary text-foreground'
-                : 'border-transparent text-muted-foreground hover:text-foreground'
+                ? 'bg-card text-foreground shadow-xs'
+                : 'text-muted-foreground hover:text-foreground'
             }`}
           >
             Riwayat ({historyList.length})
@@ -956,6 +1020,8 @@ export function AdminLeavesPage() {
             </>
           ) : null}
         </Modal>
+        </>
+        )}
       </div>
     </AppShell>
   );

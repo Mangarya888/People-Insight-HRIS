@@ -399,7 +399,7 @@ describe('v2.5.1 Wave 3 — P2 Audit Polish Findings', () => {
     render(
       <AuthContext.Provider value={makeAdminAuthState()}>
         <MemoryRouter initialEntries={['/admin/approval-monitoring']}>
-          <AppShell role="admin" pageTitle="Monitoring Persetujuan">
+          <AppShell role="admin" pageTitle="Persetujuan">
             <div>Konten</div>
           </AppShell>
         </MemoryRouter>
@@ -408,7 +408,7 @@ describe('v2.5.1 Wave 3 — P2 Audit Polish Findings', () => {
 
     const monitoringLink = document.querySelector('aside a[href="/admin/approval-monitoring"]');
     const rbacLink = document.querySelector('aside a[href="/admin/access-control"]');
-    expect(monitoringLink?.textContent?.trim()).toBe('Monitoring Persetujuan');
+    expect(monitoringLink?.textContent?.trim()).toBe('Persetujuan');
     expect(rbacLink?.textContent?.trim()).toBe('Hak Akses');
   });
 

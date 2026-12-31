@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { RefreshCw } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { PageHeader } from '@/components/common/PageHeader';
@@ -16,31 +17,46 @@ import {
 import { usePermission } from '@/features/rbac/usePermission';
 import type { Employee, OfficeLocation, OrganizationTreeResponse } from '@/types/domain';
 
-type OrgTab =
-  | 'overview'
-  | 'business-units'
-  | 'branches'
-  | 'departments'
-  | 'grades'
-  | 'positions'
-  | 'assignments'
-  | 'reporting';
+type OrgTab = 'overview' | 'units_branches' | 'depts_positions' | 'assignments_reporting';
+type UnitSubTab = 'business-units' | 'branches';
+type DeptSubTab = 'departments' | 'grades' | 'positions';
+type AssignSubTab = 'assignments' | 'reporting';
 
 const ORG_TABS: { id: OrgTab; label: string }[] = [
-  { id: 'overview', label: 'Ringkasan & Pohon' },
-  { id: 'business-units', label: 'Unit Bisnis' },
-  { id: 'branches', label: 'Cabang' },
-  { id: 'departments', label: 'Departemen' },
-  { id: 'grades', label: 'Job Grade' },
-  { id: 'positions', label: 'Posisi Jabatan' },
-  { id: 'assignments', label: 'Penugasan Karyawan' },
-  { id: 'reporting', label: 'Garis Pelaporan' },
+  { id: 'overview', label: 'Pohon Organisasi' },
+  { id: 'units_branches', label: 'Unit & Cabang' },
+  { id: 'depts_positions', label: 'Departemen & Jabatan' },
+  { id: 'assignments_reporting', label: 'Penugasan & Atasan' },
 ];
+
+function resolveInitialOrgState(rawTab: string | null): {
+  tab: OrgTab;
+  unitSub: UnitSubTab;
+  deptSub: DeptSubTab;
+  assignSub: AssignSubTab;
+} {
+  if (rawTab === 'business-units' || rawTab === 'branches') {
+    return { tab: 'units_branches', unitSub: rawTab, deptSub: 'departments', assignSub: 'assignments' };
+  }
+  if (rawTab === 'departments' || rawTab === 'grades' || rawTab === 'positions') {
+    return { tab: 'depts_positions', unitSub: 'business-units', deptSub: rawTab, assignSub: 'assignments' };
+  }
+  if (rawTab === 'assignments' || rawTab === 'reporting') {
+    return { tab: 'assignments_reporting', unitSub: 'business-units', deptSub: 'departments', assignSub: rawTab };
+  }
+  return { tab: 'overview', unitSub: 'business-units', deptSub: 'departments', assignSub: 'assignments' };
+}
 
 export function AdminOrganizationPage() {
   const { activeCompanyId } = useAuth();
+  const [searchParams] = useSearchParams();
   const canManageOrg = usePermission('organization.manage', 'any').allowed;
-  const [activeTab, setActiveTab] = React.useState<OrgTab>('overview');
+  const initial = resolveInitialOrgState(searchParams.get('tab'));
+
+  const [activeTab, setActiveTab] = React.useState<OrgTab>(initial.tab);
+  const [unitSubTab, setUnitSubTab] = React.useState<UnitSubTab>(initial.unitSub);
+  const [deptSubTab, setDeptSubTab] = React.useState<DeptSubTab>(initial.deptSub);
+  const [assignSubTab, setAssignSubTab] = React.useState<AssignSubTab>(initial.assignSub);
   const [includeInactive, setIncludeInactive] = React.useState(false);
 
   const [tree, setTree] = React.useState<OrganizationTreeResponse | null>(null);
@@ -154,23 +170,125 @@ export function AdminOrganizationPage() {
         ) : tree ? (
           activeTab === 'overview' ? (
             <OrganizationHierarchyPanel tree={tree} />
-          ) : activeTab === 'assignments' || activeTab === 'reporting' ? (
-            <EmployeeAssignmentsPanel
-              mode={activeTab}
-              tree={tree}
-              employees={employees}
-              onChanged={handleChanged}
-              onError={handleError}
-            />
+          ) : activeTab === 'units_branches' ? (
+            <div className="space-y-4">
+              <div
+                role="group"
+                aria-label="Sub-bagian unit bisnis dan cabang"
+                className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-border bg-secondary/45 p-1"
+              >
+                <button
+                  type="button"
+                  aria-pressed={unitSubTab === 'business-units'}
+                  onClick={() => setUnitSubTab('business-units')}
+                  className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                    unitSubTab === 'business-units'
+                      ? 'bg-card text-foreground shadow-xs'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  Unit Bisnis ({tree.business_units.length})
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={unitSubTab === 'branches'}
+                  onClick={() => setUnitSubTab('branches')}
+                  className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                    unitSubTab === 'branches'
+                      ? 'bg-card text-foreground shadow-xs'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  Cabang ({tree.branches.length})
+                </button>
+              </div>
+              <OrganizationMasterPanels
+                section={unitSubTab}
+                tree={tree}
+                employees={employees}
+                officeLocations={offices}
+                onChanged={handleChanged}
+                onError={handleError}
+              />
+            </div>
+          ) : activeTab === 'depts_positions' ? (
+            <div className="space-y-4">
+              <div
+                role="group"
+                aria-label="Sub-bagian departemen, job grade, dan posisi"
+                className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-border bg-secondary/45 p-1"
+              >
+                {(
+                  [
+                    { id: 'departments', label: `Departemen (${tree.departments.length})` },
+                    { id: 'grades', label: `Job Grade (${tree.job_grades.length})` },
+                    { id: 'positions', label: `Posisi Jabatan (${tree.job_positions.length})` },
+                  ] as const
+                ).map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    aria-pressed={deptSubTab === item.id}
+                    onClick={() => setDeptSubTab(item.id)}
+                    className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                      deptSubTab === item.id
+                        ? 'bg-card text-foreground shadow-xs'
+                        : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+              <OrganizationMasterPanels
+                section={deptSubTab}
+                tree={tree}
+                employees={employees}
+                officeLocations={offices}
+                onChanged={handleChanged}
+                onError={handleError}
+              />
+            </div>
           ) : (
-            <OrganizationMasterPanels
-              section={activeTab}
-              tree={tree}
-              employees={employees}
-              officeLocations={offices}
-              onChanged={handleChanged}
-              onError={handleError}
-            />
+            <div className="space-y-4">
+              <div
+                role="group"
+                aria-label="Sub-bagian penugasan karyawan dan garis pelaporan"
+                className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-border bg-secondary/45 p-1"
+              >
+                <button
+                  type="button"
+                  aria-pressed={assignSubTab === 'assignments'}
+                  onClick={() => setAssignSubTab('assignments')}
+                  className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                    assignSubTab === 'assignments'
+                      ? 'bg-card text-foreground shadow-xs'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  Penugasan Karyawan
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={assignSubTab === 'reporting'}
+                  onClick={() => setAssignSubTab('reporting')}
+                  className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                    assignSubTab === 'reporting'
+                      ? 'bg-card text-foreground shadow-xs'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  Garis Pelaporan
+                </button>
+              </div>
+              <EmployeeAssignmentsPanel
+                mode={assignSubTab}
+                tree={tree}
+                employees={employees}
+                onChanged={handleChanged}
+                onError={handleError}
+              />
+            </div>
           )
         ) : null}
       </div>

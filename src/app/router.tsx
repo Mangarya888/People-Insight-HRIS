@@ -16,19 +16,9 @@ const AdminApprovalMonitoringPage = lazy(() =>
     default: m.AdminApprovalMonitoringPage,
   })),
 );
-const AdminApprovalWorkflowsPage = lazy(() =>
-  import('@/features/approvals/AdminApprovalWorkflowsPage').then((m) => ({
-    default: m.AdminApprovalWorkflowsPage,
-  })),
-);
 const DelegatedApprovalsPage = lazy(() =>
   import('@/features/approvals/DelegatedApprovalsPage').then((m) => ({
     default: m.DelegatedApprovalsPage,
-  })),
-);
-const AdminAttendanceCorrectionsPage = lazy(() =>
-  import('@/features/attendance/AdminAttendanceCorrectionsPage').then((m) => ({
-    default: m.AdminAttendanceCorrectionsPage,
   })),
 );
 const AdminAttendancePage = lazy(() =>
@@ -71,11 +61,6 @@ const AdminDataPage = lazy(() =>
     default: m.AdminDataPage,
   })),
 );
-const AdminDocumentsPage = lazy(() =>
-  import('@/features/documents/AdminDocumentsPage').then((m) => ({
-    default: m.AdminDocumentsPage,
-  })),
-);
 const AdminEmployeesPage = lazy(() =>
   import('@/features/employees/AdminEmployeesPage').then((m) => ({
     default: m.AdminEmployeesPage,
@@ -89,11 +74,6 @@ const EmployeeProfilePage = lazy(() =>
 const AdminIntegrationsPage = lazy(() =>
   import('@/features/integrations/AdminIntegrationsPage').then((m) => ({
     default: m.AdminIntegrationsPage,
-  })),
-);
-const AdminLeaveManagementPage = lazy(() =>
-  import('@/features/leaves/AdminLeaveManagementPage').then((m) => ({
-    default: m.AdminLeaveManagementPage,
   })),
 );
 const AdminLeavesPage = lazy(() =>
@@ -237,7 +217,9 @@ export function AppRouter() {
 
           <Route
             element={
-              <ProtectedRoute requiredPermissions={['attendance.view', 'attendance.manage']} />
+              <ProtectedRoute
+                requiredPermissions={['attendance.view', 'attendance.manage', 'attendance.approve']}
+              />
             }
           >
             <Route path="/admin/attendance" element={<AdminAttendancePage />} />
@@ -250,7 +232,7 @@ export function AppRouter() {
           >
             <Route
               path="/admin/attendance-corrections"
-              element={<AdminAttendanceCorrectionsPage />}
+              element={<Navigate to="/admin/attendance?tab=corrections" replace />}
             />
           </Route>
 
@@ -277,11 +259,17 @@ export function AppRouter() {
           </Route>
 
           <Route element={<ProtectedRoute requiredPermissions={['leave.manage']} />}>
-            <Route path="/admin/leave-management" element={<AdminLeaveManagementPage />} />
+            <Route
+              path="/admin/leave-management"
+              element={<Navigate to="/admin/leaves?tab=policies" replace />}
+            />
           </Route>
 
           <Route element={<ProtectedRoute requiredPermissions={['employee.manage']} />}>
-            <Route path="/admin/documents" element={<AdminDocumentsPage />} />
+            <Route
+              path="/admin/documents"
+              element={<Navigate to="/admin/employees?tab=documents" replace />}
+            />
           </Route>
 
           <Route
@@ -359,7 +347,10 @@ export function AppRouter() {
               />
             }
           >
-            <Route path="/admin/approval-workflows" element={<AdminApprovalWorkflowsPage />} />
+            <Route
+              path="/admin/approval-workflows"
+              element={<Navigate to="/admin/approval-monitoring?tab=workflows" replace />}
+            />
           </Route>
 
           <Route
@@ -367,6 +358,8 @@ export function AppRouter() {
               <ProtectedRoute
                 requiredPermissions={[
                   'access_control.view',
+                  'access_control.manage',
+                  'organization.manage',
                   'leave.manage',
                   'attendance.manage',
                   'payroll.approve',

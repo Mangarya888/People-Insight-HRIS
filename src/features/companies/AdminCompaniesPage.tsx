@@ -1,10 +1,12 @@
 import * as React from 'react';
-import { Building2, RefreshCw } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Building2, Plus, RefreshCw } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { PageHeader } from '@/components/common/PageHeader';
 import { StatusChip } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Modal } from '@/components/ui/modal';
 import {
   companyConfigSchema,
   companyGroupSchema,
@@ -18,10 +20,16 @@ import {
   upsertCompany,
   upsertCompanyGroup,
 } from '@/features/companies/companyService';
+import { listProvisionedProfiles } from '@/features/employees/employeeService';
 import { useAuth } from '@/features/auth/useAuth';
 import { usePermission } from '@/features/rbac/usePermission';
 import { formatDisplayRoleLabel } from '@/lib/format';
-import type { CompanyGroup, CompanyMembershipRole, CompanySummary } from '@/types/domain';
+import type {
+  CompanyGroup,
+  CompanyMembershipRole,
+  CompanySummary,
+  ProvisionedProfile,
+} from '@/types/domain';
 
 type CompanyTab = 'companies' | 'groups' | 'settings' | 'memberships';
 
@@ -44,7 +52,10 @@ export function AdminCompaniesPage() {
 
   const [groups, setGroups] = React.useState<CompanyGroup[]>([]);
   const [companies, setCompanies] = React.useState<CompanySummary[]>([]);
+  const [profiles, setProfiles] = React.useState<ProvisionedProfile[]>([]);
   const [selectedCompanyId, setSelectedCompanyId] = React.useState('');
+  const [createCompanyOpen, setCreateCompanyOpen] = React.useState(false);
+  const [createGroupOpen, setCreateGroupOpen] = React.useState(false);
 
   const currentCompany = React.useMemo(
     () =>
@@ -92,12 +103,16 @@ export function AdminCompaniesPage() {
     setLoading(true);
     setErrorMsg(null);
     try {
-      const [coRes, grpRes] = await Promise.all([
+      const [coRes, grpRes, profRes] = await Promise.all([
         getMyCompanies(),
         listCompanyGroups().catch(() => [] as CompanyGroup[]),
+        Promise.resolve()
+          .then(() => listProvisionedProfiles())
+          .catch(() => [] as ProvisionedProfile[]),
       ]);
       setCompanies(coRes.companies);
       setGroups(grpRes);
+      setProfiles(Array.isArray(profRes) ? profRes : []);
       if (!coGroupId && grpRes.length > 0) setCoGroupId(grpRes[0].id);
       const activeId = selectedCompanyId || coRes.active_company_id || coRes.companies[0]?.id || '';
       setSelectedCompanyId(activeId);
@@ -142,6 +157,7 @@ export function AdminCompaniesPage() {
       setGroupCode('');
       setGroupName('');
       setGroupDesc('');
+      setCreateGroupOpen(false);
       setToastMsg('Grup perusahaan berhasil disimpan.');
       await loadAll();
     } catch (err) {
@@ -177,6 +193,7 @@ export function AdminCompaniesPage() {
       setCoCode('');
       setCoLegal('');
       setCoDisplay('');
+      setCreateCompanyOpen(false);
       setToastMsg('Perusahaan baru berhasil ditambahkan dengan konfigurasi HR terisolasi.');
       await loadAll();
     } catch (err) {
@@ -254,16 +271,44 @@ export function AdminCompaniesPage() {
           title="Perusahaan"
           description="Kelola grup perusahaan, entitas perusahaan terisolasi, konfigurasi HR per perusahaan, serta keanggotaan akses pengguna."
           action={
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => void loadAll()}
-              disabled={loading}
-            >
-              <RefreshCw className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-              Muat ulang
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              {tab === 'companies' && canCreateCompany ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => {
+                    setErrorMsg(null);
+                    setCreateCompanyOpen(true);
+                  }}
+                >
+                  <Plus className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                  Tambah Perusahaan
+                </Button>
+              ) : null}
+              {tab === 'groups' && canCreateGroup ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => {
+                    setErrorMsg(null);
+                    setCreateGroupOpen(true);
+                  }}
+                >
+                  <Plus className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                  Tambah Grup
+                </Button>
+              ) : null}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => void loadAll()}
+                disabled={loading}
+              >
+                <RefreshCw className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                Muat ulang
+              </Button>
+            </div>
           }
         />
 
@@ -312,159 +357,53 @@ export function AdminCompaniesPage() {
         </div>
 
         {tab === 'companies' ? (
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            {canCreateCompany ? (
-              <form
-                onSubmit={handleCreateCompany}
-                className="lg:col-span-5 rounded-[10px] border border-border bg-card p-5 space-y-3 h-fit"
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            {companies.map((c) => (
+              <div
+                key={c.id}
+                className="rounded-[10px] border border-border bg-card p-4 flex flex-wrap items-start justify-between gap-3"
               >
-                <h2 className="text-base font-semibold text-foreground">Tambah Perusahaan Baru</h2>
                 <div className="space-y-1">
-                  <label htmlFor="co-group" className="text-xs font-medium text-foreground">
-                    Grup Perusahaan *
-                  </label>
-                  <select
-                    id="co-group"
-                    name="co_group"
-                    value={coGroupId}
-                    onChange={(e) => setCoGroupId(e.target.value)}
-                    className="min-h-[40px] w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"
-                  >
-                    {groups.map((g) => (
-                      <option key={g.id} value={g.id}>
-                        {g.code} · {g.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label htmlFor="co-code" className="text-xs font-medium text-foreground">
-                      Kode *
-                    </label>
-                    <Input id="co-code" value={coCode} onChange={(e) => setCoCode(e.target.value)} placeholder="PI-SG" />
-                  </div>
-                  <div>
-                    <label htmlFor="co-curr" className="text-xs font-medium text-foreground">
-                      Mata Uang (ISO) *
-                    </label>
-                    <Input id="co-curr" value={coCurrency} onChange={(e) => setCoCurrency(e.target.value)} placeholder="IDR" />
-                  </div>
-                </div>
-                <div>
-                  <label htmlFor="co-legal" className="text-xs font-medium text-foreground">
-                    Nama Legal *
-                  </label>
-                  <Input id="co-legal" value={coLegal} onChange={(e) => setCoLegal(e.target.value)} placeholder="PT Contoh Nusantara" />
-                </div>
-                <div>
-                  <label htmlFor="co-display" className="text-xs font-medium text-foreground">
-                    Nama Tampilan *
-                  </label>
-                  <Input id="co-display" value={coDisplay} onChange={(e) => setCoDisplay(e.target.value)} placeholder="Contoh Nusantara" />
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label htmlFor="co-reg" className="text-xs font-medium text-foreground">
-                      No. Registrasi (Demo)
-                    </label>
-                    <Input id="co-reg" value={coReg} onChange={(e) => setCoReg(e.target.value)} />
-                  </div>
-                  <div>
-                    <label htmlFor="co-tax" className="text-xs font-medium text-foreground">
-                      NPWP / Tax ID (Demo)
-                    </label>
-                    <Input id="co-tax" value={coTax} onChange={(e) => setCoTax(e.target.value)} />
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label htmlFor="co-city" className="text-xs font-medium text-foreground">
-                      Kota
-                    </label>
-                    <Input id="co-city" value={coCity} onChange={(e) => setCoCity(e.target.value)} />
-                  </div>
-                  <div>
-                    <label htmlFor="co-tz" className="text-xs font-medium text-foreground">
-                      Timezone *
-                    </label>
-                    <Input id="co-tz" value={coTimezone} onChange={(e) => setCoTimezone(e.target.value)} />
-                  </div>
-                </div>
-                <Button type="submit" className="w-full" disabled={saving}>
-                  {saving ? 'Menyimpan…' : 'Simpan Perusahaan'}
-                </Button>
-              </form>
-            ) : null}
-
-            <div className={`${canCreateCompany ? 'lg:col-span-7' : 'lg:col-span-12'} space-y-3`}>
-              {companies.map((c) => (
-                <div
-                  key={c.id}
-                  className="rounded-[10px] border border-border bg-card p-4 flex flex-wrap items-start justify-between gap-3"
-                >
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <Building2 className="h-4 w-4 text-primary" aria-hidden="true" />
-                      <p className="text-sm font-semibold text-foreground">
-                        {c.display_name} ({c.code})
-                      </p>
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      {c.legal_name} · Grup: {c.group_name}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      Zona waktu: {c.timezone} · Mata uang: {c.currency} · Peran Anda:{' '}
-                      {formatDisplayRoleLabel(c.membership_role)}
-                    </p>
-                  </div>
                   <div className="flex items-center gap-2">
-                    {c.is_current ? <StatusChip label="Aktif Dipilih" tone="info" /> : null}
-                    <StatusChip label={c.is_active ? 'Aktif' : 'Nonaktif'} tone={c.is_active ? 'success' : 'neutral'} />
+                    <Building2 className="h-4 w-4 text-primary" aria-hidden="true" />
+                    <p className="text-sm font-semibold text-foreground">
+                      {c.display_name} ({c.code})
+                    </p>
                   </div>
+                  <p className="text-xs text-muted-foreground">
+                    {c.legal_name} · Grup: {c.group_name}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Zona waktu: {c.timezone} · Mata uang: {c.currency} · Peran Anda:{' '}
+                    {formatDisplayRoleLabel(c.membership_role)}
+                  </p>
                 </div>
-              ))}
-            </div>
+                <div className="flex items-center gap-2">
+                  {c.is_current ? <StatusChip label="Aktif Dipilih" tone="info" /> : null}
+                  <StatusChip
+                    label={c.is_active ? 'Aktif' : 'Nonaktif'}
+                    tone={c.is_active ? 'success' : 'neutral'}
+                  />
+                </div>
+              </div>
+            ))}
           </div>
         ) : tab === 'groups' ? (
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            {canCreateGroup ? (
-              <form
-                onSubmit={handleCreateGroup}
-                className="lg:col-span-5 rounded-[10px] border border-border bg-card p-5 space-y-3 h-fit"
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            {groups.map((g) => (
+              <div
+                key={g.id}
+                className="rounded-[10px] border border-border bg-card p-4 flex items-center justify-between"
               >
-                <h2 className="text-base font-semibold text-foreground">Tambah Grup Perusahaan</h2>
                 <div>
-                  <label htmlFor="grp-code" className="text-xs font-medium text-foreground">Kode Grup *</label>
-                  <Input id="grp-code" value={groupCode} onChange={(e) => setGroupCode(e.target.value)} placeholder="GRP-HOLDING" />
+                  <p className="text-sm font-semibold text-foreground">
+                    {g.name} ({g.code})
+                  </p>
+                  {g.description ? <p className="text-xs text-muted-foreground">{g.description}</p> : null}
                 </div>
-                <div>
-                  <label htmlFor="grp-name" className="text-xs font-medium text-foreground">Nama Grup *</label>
-                  <Input id="grp-name" value={groupName} onChange={(e) => setGroupName(e.target.value)} placeholder="Nusantara Holding Group" />
-                </div>
-                <div>
-                  <label htmlFor="grp-desc" className="text-xs font-medium text-foreground">Deskripsi</label>
-                  <Input id="grp-desc" value={groupDesc} onChange={(e) => setGroupDesc(e.target.value)} />
-                </div>
-                <Button type="submit" className="w-full" disabled={saving}>
-                  {saving ? 'Menyimpan…' : 'Simpan Grup'}
-                </Button>
-              </form>
-            ) : null}
-
-            <div className={`${canCreateGroup ? 'lg:col-span-7' : 'lg:col-span-12'} space-y-3`}>
-              {groups.map((g) => (
-                <div key={g.id} className="rounded-[10px] border border-border bg-card p-4 flex items-center justify-between">
-                  <div>
-                    <p className="text-sm font-semibold text-foreground">
-                      {g.name} ({g.code})
-                    </p>
-                    {g.description ? <p className="text-xs text-muted-foreground">{g.description}</p> : null}
-                  </div>
-                  <StatusChip label={g.is_active ? 'Aktif' : 'Nonaktif'} tone={g.is_active ? 'success' : 'neutral'} />
-                </div>
-              ))}
-            </div>
+                <StatusChip label={g.is_active ? 'Aktif' : 'Nonaktif'} tone={g.is_active ? 'success' : 'neutral'} />
+              </div>
+            ))}
           </div>
         ) : tab === 'settings' ? (
           <form
@@ -557,9 +496,45 @@ export function AdminCompaniesPage() {
                 ))}
               </select>
             </div>
-            <div>
-              <label htmlFor="mem-profile" className="text-xs font-medium text-foreground">Profile UUID Pengguna *</label>
-              <Input id="mem-profile" value={memProfileId} onChange={(e) => setMemProfileId(e.target.value)} placeholder="UUID profil pengguna" />
+            {profiles.length > 0 ? (
+              <div className="space-y-1">
+                <label htmlFor="mem-profile-picker" className="text-xs font-medium text-foreground">
+                  Pilih Akun Pengguna Terdaftar
+                </label>
+                <select
+                  id="mem-profile-picker"
+                  name="mem_profile_picker"
+                  value={profiles.some((p) => p.id === memProfileId) ? memProfileId : ''}
+                  onChange={(e) => setMemProfileId(e.target.value)}
+                  className="min-h-[40px] w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"
+                >
+                  <option value="">— Pilih pengguna dari direktori —</option>
+                  {profiles.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.linked_employee_code ? `${p.linked_employee_code} · ` : ''}
+                      {p.role === 'admin' ? 'Admin' : 'Karyawan'} ({p.id.slice(0, 8)}…)
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : null}
+            <div className="space-y-1">
+              <label htmlFor="mem-profile" className="text-xs font-medium text-foreground">
+                Profile UUID Pengguna *
+              </label>
+              <Input
+                id="mem-profile"
+                value={memProfileId}
+                onChange={(e) => setMemProfileId(e.target.value)}
+                placeholder="Pilih pengguna di atas atau tempel UUID profil"
+              />
+              <p className="text-[11px] text-muted-foreground">
+                Untuk membuat akun login baru atau reset sandi karyawan, gunakan menu{' '}
+                <Link to="/admin/employees" className="font-medium text-primary hover:underline">
+                  Karyawan → Kelola Akun
+                </Link>
+                .
+              </p>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
@@ -596,6 +571,157 @@ export function AdminCompaniesPage() {
             ) : null}
           </form>
         )}
+
+        {/* Create Company Modal */}
+        <Modal
+          open={createCompanyOpen && canCreateCompany}
+          onClose={() => {
+            if (!saving) setCreateCompanyOpen(false);
+          }}
+          title="Tambah Perusahaan Baru"
+          subtitle="Entitas baru akan memiliki konfigurasi HR, departemen, dan data terisolasi."
+          size="lg"
+          closeButtonLabel="Tutup form tambah perusahaan"
+          closeOnBackdrop={!saving}
+          closeOnEscape={!saving}
+          closeDisabled={saving}
+        >
+          <form onSubmit={handleCreateCompany} className="space-y-3">
+            <div className="space-y-1">
+              <label htmlFor="co-group" className="text-xs font-medium text-foreground">
+                Grup Perusahaan *
+              </label>
+              <select
+                id="co-group"
+                name="co_group"
+                value={coGroupId}
+                onChange={(e) => setCoGroupId(e.target.value)}
+                className="min-h-[40px] w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"
+              >
+                {groups.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.code} · {g.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label htmlFor="co-code" className="text-xs font-medium text-foreground">
+                  Kode *
+                </label>
+                <Input id="co-code" value={coCode} onChange={(e) => setCoCode(e.target.value)} placeholder="PI-SG" />
+              </div>
+              <div>
+                <label htmlFor="co-curr" className="text-xs font-medium text-foreground">
+                  Mata Uang (ISO) *
+                </label>
+                <Input id="co-curr" value={coCurrency} onChange={(e) => setCoCurrency(e.target.value)} placeholder="IDR" />
+              </div>
+            </div>
+            <div>
+              <label htmlFor="co-legal" className="text-xs font-medium text-foreground">
+                Nama Legal *
+              </label>
+              <Input id="co-legal" value={coLegal} onChange={(e) => setCoLegal(e.target.value)} placeholder="PT Contoh Nusantara" />
+            </div>
+            <div>
+              <label htmlFor="co-display" className="text-xs font-medium text-foreground">
+                Nama Tampilan *
+              </label>
+              <Input id="co-display" value={coDisplay} onChange={(e) => setCoDisplay(e.target.value)} placeholder="Contoh Nusantara" />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label htmlFor="co-reg" className="text-xs font-medium text-foreground">
+                  No. Registrasi
+                </label>
+                <Input id="co-reg" value={coReg} onChange={(e) => setCoReg(e.target.value)} />
+              </div>
+              <div>
+                <label htmlFor="co-tax" className="text-xs font-medium text-foreground">
+                  NPWP / Tax ID
+                </label>
+                <Input id="co-tax" value={coTax} onChange={(e) => setCoTax(e.target.value)} />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label htmlFor="co-city" className="text-xs font-medium text-foreground">
+                  Kota
+                </label>
+                <Input id="co-city" value={coCity} onChange={(e) => setCoCity(e.target.value)} />
+              </div>
+              <div>
+                <label htmlFor="co-tz" className="text-xs font-medium text-foreground">
+                  Zona Waktu *
+                </label>
+                <Input id="co-tz" value={coTimezone} onChange={(e) => setCoTimezone(e.target.value)} />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setCreateCompanyOpen(false)}
+                disabled={saving}
+              >
+                Batal
+              </Button>
+              <Button type="submit" disabled={saving}>
+                {saving ? 'Menyimpan…' : 'Simpan Perusahaan'}
+              </Button>
+            </div>
+          </form>
+        </Modal>
+
+        {/* Create Group Modal */}
+        <Modal
+          open={createGroupOpen && canCreateGroup}
+          onClose={() => {
+            if (!saving) setCreateGroupOpen(false);
+          }}
+          title="Tambah Grup Perusahaan"
+          size="md"
+          closeButtonLabel="Tutup form tambah grup"
+          closeOnBackdrop={!saving}
+          closeOnEscape={!saving}
+          closeDisabled={saving}
+        >
+          <form onSubmit={handleCreateGroup} className="space-y-3">
+            <div>
+              <label htmlFor="grp-code" className="text-xs font-medium text-foreground">
+                Kode Grup *
+              </label>
+              <Input id="grp-code" value={groupCode} onChange={(e) => setGroupCode(e.target.value)} placeholder="GRP-HOLDING" />
+            </div>
+            <div>
+              <label htmlFor="grp-name" className="text-xs font-medium text-foreground">
+                Nama Grup *
+              </label>
+              <Input id="grp-name" value={groupName} onChange={(e) => setGroupName(e.target.value)} placeholder="Nusantara Holding Group" />
+            </div>
+            <div>
+              <label htmlFor="grp-desc" className="text-xs font-medium text-foreground">
+                Deskripsi
+              </label>
+              <Input id="grp-desc" value={groupDesc} onChange={(e) => setGroupDesc(e.target.value)} />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setCreateGroupOpen(false)}
+                disabled={saving}
+              >
+                Batal
+              </Button>
+              <Button type="submit" disabled={saving}>
+                {saving ? 'Menyimpan…' : 'Simpan Grup'}
+              </Button>
+            </div>
+          </form>
+        </Modal>
       </div>
     </AppShell>
   );

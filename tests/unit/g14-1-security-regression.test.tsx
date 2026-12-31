@@ -292,12 +292,12 @@ describe('G14.1 — Enterprise Multi-Tenant Frontend Security Regression (Mocked
       expect(screen.getByText(/PeopleInsight HQ \(PI-HQ\)/i)).toBeInTheDocument();
     });
 
-    // New Company form hidden for single-company company_admin
-    expect(screen.queryByText('Tambah Perusahaan Baru')).not.toBeInTheDocument();
+    // New Company CTA hidden for single-company company_admin
+    expect(screen.queryByRole('button', { name: /Tambah Perusahaan/i })).not.toBeInTheDocument();
 
-    // New Group form hidden on Groups tab
+    // New Group CTA hidden on Groups tab
     fireEvent.click(screen.getByRole('tab', { name: /Grup \(/i }));
-    expect(screen.queryByText('Tambah Grup Perusahaan')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Tambah Grup/i })).not.toBeInTheDocument();
 
     // group_admin option hidden on Memberships tab
     fireEvent.click(screen.getByRole('tab', { name: /Keanggotaan Pengguna/i }));
@@ -328,11 +328,17 @@ describe('G14.1 — Enterprise Multi-Tenant Frontend Security Regression (Mocked
     );
 
     await waitFor(() => {
-      expect(screen.getByText('Tambah Perusahaan Baru')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Tambah Perusahaan/i })).toBeInTheDocument();
     });
+    fireEvent.click(screen.getByRole('button', { name: /Tambah Perusahaan/i }));
+    expect(screen.getByText('Tambah Perusahaan Baru')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Batal/i }));
 
     fireEvent.click(screen.getByRole('tab', { name: /Grup \(/i }));
+    expect(screen.getByRole('button', { name: /Tambah Grup/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Tambah Grup/i }));
     expect(screen.getByText('Tambah Grup Perusahaan')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Batal/i }));
 
     fireEvent.click(screen.getByRole('tab', { name: /Keanggotaan Pengguna/i }));
     const groupAdminOption = screen.getByRole('option', { name: 'Admin Grup' }) as HTMLOptionElement;

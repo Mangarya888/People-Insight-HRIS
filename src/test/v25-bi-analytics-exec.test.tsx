@@ -494,7 +494,7 @@ describe('v2.5 Sprint BI-2 — Executive Analytics, Group Drill-Down & Approval 
     expect(within(recapSection).getByText('Citra Dewi')).toBeInTheDocument();
 
     // Period deltas on Organization & Leave/Overtime tabs
-    fireEvent.click(screen.getByRole('tab', { name: /Karyawan & Organisasi/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /Tenaga Kerja & Organisasi/i }));
     expect(screen.getByText(/\+10,0% vs bulan lalu/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('tab', { name: /Cuti & Lembur/i }));

@@ -60,7 +60,8 @@ import { triggerReportPdfDownload } from '@/lib/reportPdf';
 import { buildSafeXlsxBytes, triggerXlsxDownload } from '@/lib/xlsx';
 import type { Department } from '@/types/domain';
 
-type AnalyticsTab = 'overview' | 'organization' | 'workforce' | 'leave_overtime' | 'payroll';
+type AnalyticsTab = 'overview' | 'workforce_org' | 'leave_overtime' | 'payroll';
+type WorkforceOrgSubTab = 'organization' | 'workforce';
 
 const STATUS_META: Record<string, { label: string; color: string }> = {
   present: { label: 'Hadir', color: 'var(--chart-1)' },
@@ -108,16 +109,20 @@ function computeAnalyticsPresetRange(
   };
 }
 
-function parseAnalyticsTabParam(raw: string | null): AnalyticsTab {
-  if (
-    raw === 'organization' ||
-    raw === 'workforce' ||
-    raw === 'leave_overtime' ||
-    raw === 'payroll'
-  ) {
-    return raw;
+function parseAnalyticsTabParam(raw: string | null): {
+  tab: AnalyticsTab;
+  subTab: WorkforceOrgSubTab;
+} {
+  if (raw === 'workforce') {
+    return { tab: 'workforce_org', subTab: 'workforce' };
   }
-  return 'overview';
+  if (raw === 'organization' || raw === 'workforce_org') {
+    return { tab: 'workforce_org', subTab: 'organization' };
+  }
+  if (raw === 'leave_overtime' || raw === 'payroll') {
+    return { tab: raw, subTab: 'organization' };
+  }
+  return { tab: 'overview', subTab: 'organization' };
 }
 
 export function AdminAnalyticsPage() {
@@ -133,11 +138,17 @@ export function AdminAnalyticsPage() {
   const todayLocal = getTodayInTimezoneISO(activeTimezone);
   const defaultStart = `${todayLocal.slice(0, 7)}-01`;
 
-  const [tab, setTab] = React.useState<AnalyticsTab>(() =>
-    parseAnalyticsTabParam(searchParams.get('tab')),
+  const initialTabState = parseAnalyticsTabParam(searchParams.get('tab'));
+  const [tab, setTab] = React.useState<AnalyticsTab>(initialTabState.tab);
+  const [workforceOrgSubTab, setWorkforceOrgSubTab] = React.useState<WorkforceOrgSubTab>(
+    initialTabState.subTab,
   );
   React.useEffect(() => {
-    setTab(parseAnalyticsTabParam(searchParams.get('tab')));
+    const parsed = parseAnalyticsTabParam(searchParams.get('tab'));
+    setTab(parsed.tab);
+    if (searchParams.get('tab') === 'workforce' || searchParams.get('tab') === 'organization') {
+      setWorkforceOrgSubTab(parsed.subTab);
+    }
   }, [searchParams]);
 
   const handleTabChange = (next: AnalyticsTab) => {
@@ -145,9 +156,18 @@ export function AdminAnalyticsPage() {
     const nextParams = new URLSearchParams(searchParams);
     if (next === 'overview') {
       nextParams.delete('tab');
+    } else if (next === 'workforce_org') {
+      nextParams.set('tab', workforceOrgSubTab);
     } else {
       nextParams.set('tab', next);
     }
+    setSearchParams(nextParams, { replace: true });
+  };
+
+  const handleWorkforceOrgSubTabChange = (nextSub: WorkforceOrgSubTab) => {
+    setWorkforceOrgSubTab(nextSub);
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.set('tab', nextSub);
     setSearchParams(nextParams, { replace: true });
   };
 
@@ -565,27 +585,50 @@ export function AdminAnalyticsPage() {
           />
         ) : null}
 
-        {/* Domain Tabs */}
+        {/* Domain Tabs (5 -> 4 consolidated domain tabs) */}
         <PageTabs<AnalyticsTab>
           value={tab}
           onChange={handleTabChange}
           ariaLabel="Tab domain analitik"
           items={[
             { id: 'overview', label: 'Ringkasan & Absensi' },
-            { id: 'organization', label: 'Karyawan & Organisasi' },
-            { id: 'workforce', label: 'Analitik Tenaga Kerja' },
+            { id: 'workforce_org', label: 'Tenaga Kerja & Organisasi' },
             { id: 'leave_overtime', label: 'Cuti & Lembur' },
             ...(payAna ? [{ id: 'payroll' as const, label: `Payroll Final (${activeCurrency})` }] : []),
           ]}
         />
 
-        {tab === 'workforce' ? (
-          <WorkforceAnalyticsContent
-            embedded
-            externalStartDate={startDate}
-            externalEndDate={endDate}
-            externalDepartmentId={departmentId}
-          />
+        {tab === 'workforce_org' && workforceOrgSubTab === 'workforce' ? (
+          <div className="space-y-4">
+            <div
+              role="group"
+              aria-label="Sub-tampilan tenaga kerja dan organisasi"
+              className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-border bg-secondary/45 p-1"
+            >
+              <button
+                type="button"
+                aria-pressed={false}
+                onClick={() => handleWorkforceOrgSubTabChange('organization')}
+                className="rounded-md px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
+              >
+                Demografi &amp; Organisasi
+              </button>
+              <button
+                type="button"
+                aria-pressed={true}
+                onClick={() => handleWorkforceOrgSubTabChange('workforce')}
+                className="rounded-md bg-card px-3 py-1.5 text-xs font-medium text-foreground shadow-xs transition-colors"
+              >
+                Analitik Tenaga Kerja
+              </button>
+            </div>
+            <WorkforceAnalyticsContent
+              embedded
+              externalStartDate={startDate}
+              externalEndDate={endDate}
+              externalDepartmentId={departmentId}
+            />
+          </div>
         ) : loading || !kpis ? (
           <div
             className="rounded-[10px] border border-border bg-card p-8 text-center text-sm text-muted-foreground"
@@ -967,8 +1010,30 @@ export function AdminAnalyticsPage() {
               expiringContracts={expiringContracts}
             />
           </>
-        ) : tab === 'organization' && empAna && wfDist ? (
+        ) : tab === 'workforce_org' && empAna && wfDist ? (
           <div className="space-y-5">
+            <div
+              role="group"
+              aria-label="Sub-tampilan tenaga kerja dan organisasi"
+              className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-border bg-secondary/45 p-1"
+            >
+              <button
+                type="button"
+                aria-pressed={true}
+                onClick={() => handleWorkforceOrgSubTabChange('organization')}
+                className="rounded-md bg-card px-3 py-1.5 text-xs font-medium text-foreground shadow-xs transition-colors"
+              >
+                Demografi &amp; Organisasi
+              </button>
+              <button
+                type="button"
+                aria-pressed={false}
+                onClick={() => handleWorkforceOrgSubTabChange('workforce')}
+                className="rounded-md px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
+              >
+                Analitik Tenaga Kerja
+              </button>
+            </div>
             <KpiStrip columns={5} ariaLabel="Ringkasan karyawan dan organisasi">
               <MetricCard variant="strip" label="Total karyawan" value={String(empAna.total_employees)} helper="Seluruh status" />
               <MetricCard variant="strip" label="Karyawan aktif" value={String(empAna.active_employees)} helper="Status active" />

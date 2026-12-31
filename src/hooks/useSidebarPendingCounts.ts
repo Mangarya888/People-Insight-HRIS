@@ -98,7 +98,10 @@ export async function fetchAdminSidebarPendingCounts(
 
   const next: Record<string, number> = {};
   if (leaveCount > 0) next['/admin/leaves'] = leaveCount;
-  if (corrCount > 0) next['/admin/attendance-corrections'] = corrCount;
+  if (corrCount > 0) {
+    next['/admin/attendance'] = corrCount;
+    next['/admin/attendance-corrections'] = corrCount;
+  }
   if (otCount > 0) next['/admin/overtime'] = otCount;
   if (monitoringTotal > 0) next['/admin/approval-monitoring'] = monitoringTotal;
 

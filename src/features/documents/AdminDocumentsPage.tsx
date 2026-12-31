@@ -37,7 +37,7 @@ const DOC_STATUS_MAP: Record<DocumentStatus, { label: string; tone: StatusTone }
   rejected: { label: 'Ditolak', tone: 'danger' },
 };
 
-export function AdminDocumentsPage() {
+export function AdminDocumentsPage({ embedded = false }: { embedded?: boolean } = {}) {
   const canManageDocuments = usePermission('employee.manage', 'any').allowed;
   const [loading, setLoading] = React.useState(true);
   const [loadError, setLoadError] = React.useState<string | null>(null);
@@ -164,13 +164,14 @@ export function AdminDocumentsPage() {
     }
   };
 
-  return (
-    <AppShell role="admin" pageTitle="Dokumen">
+  const content = (
       <div className="space-y-5">
-        <PageHeader
-          title="Dokumen"
-          description="Periksa dan verifikasi dokumen karyawan dari penyimpanan aman."
-        />
+        {!embedded ? (
+          <PageHeader
+            title="Dokumen"
+            description="Periksa dan verifikasi dokumen karyawan dari penyimpanan aman."
+          />
+        ) : null}
 
         {toastMsg ? (
           <div
@@ -467,6 +468,13 @@ export function AdminDocumentsPage() {
           ) : null}
         </Modal>
       </div>
+  );
+
+  if (embedded) return content;
+
+  return (
+    <AppShell role="admin" pageTitle="Dokumen">
+      {content}
     </AppShell>
   );
 }

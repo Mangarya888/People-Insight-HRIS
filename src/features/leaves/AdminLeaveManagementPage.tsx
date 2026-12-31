@@ -35,7 +35,7 @@ const OPERATION_SUBTABS: Array<{ id: OperationSubTab; label: string }> = [
   { id: 'adjustments', label: 'Penyesuaian & Pembatalan' },
 ];
 
-export function AdminLeaveManagementPage() {
+export function AdminLeaveManagementPage({ embedded = false }: { embedded?: boolean } = {}) {
   const { activeCompanyId } = useAuth();
   const [tab, setTab] = React.useState<LeaveAdminTab>('policies_types');
   const [policySubTab, setPolicySubTab] = React.useState<PolicySubTab>('leave_types');
@@ -146,14 +146,15 @@ export function AdminLeaveManagementPage() {
   const activeLeaveTypeCount = leaveTypes.filter((lt) => lt.is_active).length;
   const activePolicyCount = policies.filter((p) => p.is_active).length;
 
-  return (
-    <AppShell role="admin" pageTitle="Kebijakan Cuti">
+  const content = (
       <div className="space-y-5">
-        <PageHeader
-          title="Kebijakan Cuti"
-          description="Atur jenis izin, kebijakan cuti, penugasan karyawan, serta operasi alokasi dan saldo tahunan."
-          action={<RealtimeLiveBadge status={realtimeStatus} />}
-        />
+        {!embedded ? (
+          <PageHeader
+            title="Kebijakan Cuti"
+            description="Atur jenis izin, kebijakan cuti, penugasan karyawan, serta operasi alokasi dan saldo tahunan."
+            action={<RealtimeLiveBadge status={realtimeStatus} />}
+          />
+        ) : null}
 
         {errorMsg ? (
           <div
@@ -309,6 +310,13 @@ export function AdminLeaveManagementPage() {
           />
         ) : null}
       </div>
+  );
+
+  if (embedded) return content;
+
+  return (
+    <AppShell role="admin" pageTitle="Kebijakan Cuti">
+      {content}
     </AppShell>
   );
 }

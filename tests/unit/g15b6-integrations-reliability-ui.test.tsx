@@ -312,8 +312,9 @@ describe('G15-B.6 Enterprise Integration & Reliability UI + P3 Polish Closure', 
     fireEvent.click(screen.getByRole('tab', { name: /Webhook Endpoints/i }));
     expect(screen.getByText('Local Sim Listener')).toBeInTheDocument();
 
-    // API Keys tab: issue one-time key + revoke existing key
+    // API Keys tab: open modal, issue one-time key + revoke existing key
     fireEvent.click(screen.getByRole('tab', { name: /API Keys Sintetis/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Terbitkan API Key/i }));
     fireEvent.change(screen.getByLabelText('Nama API Key'), {
       target: { value: 'BI Warehouse Key' },
     });

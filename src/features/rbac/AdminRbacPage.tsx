@@ -2,7 +2,7 @@ import * as React from 'react';
 import { RefreshCw, ShieldCheck } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { EmptyState } from '@/components/common/EmptyState';
-import { MetricCard } from '@/components/common/MetricCard';
+import { KpiStrip, MetricCard } from '@/components/common/MetricCard';
 import { PageHeader } from '@/components/common/PageHeader';
 import { PageTabs } from '@/components/common/PageTabs';
 import { StatusChip } from '@/components/common/StatusChip';
@@ -16,12 +16,11 @@ import { adminListRbacOverview } from '@/features/rbac/rbacService';
 import { usePermission } from '@/features/rbac/usePermission';
 import type { OrganizationTreeResponse, RbacOverviewResponse } from '@/types/domain';
 
-type RbacTab = 'dashboard' | 'roles' | 'permissions' | 'assignments' | 'delegations' | 'audit';
+type RbacTab = 'roles' | 'assignments' | 'delegations' | 'audit';
+type RoleSubTab = 'roles' | 'permissions';
 
 const RBAC_TABS: { id: RbacTab; label: string }[] = [
-  { id: 'dashboard', label: 'Ringkasan Akses' },
   { id: 'roles', label: 'Role & Matriks' },
-  { id: 'permissions', label: 'Katalog Izin' },
   { id: 'assignments', label: 'Penugasan Role' },
   { id: 'delegations', label: 'Delegasi' },
   { id: 'audit', label: 'Audit Log RBAC' },
@@ -96,7 +95,8 @@ export function AdminRbacPage() {
   const { refreshPermissions, activeCompanyId, companySwitchNonce } = useAuth();
   const canManage = usePermission('access_control.manage');
 
-  const [activeTab, setActiveTab] = React.useState<RbacTab>('dashboard');
+  const [activeTab, setActiveTab] = React.useState<RbacTab>('roles');
+  const [roleSubTab, setRoleSubTab] = React.useState<RoleSubTab>('roles');
   const [overview, setOverview] = React.useState<RbacOverviewResponse | null>(null);
   const [orgTree, setOrgTree] = React.useState<OrganizationTreeResponse | null>(null);
   const [loading, setLoading] = React.useState(true);
@@ -200,6 +200,15 @@ export function AdminRbacPage() {
           </div>
         )}
 
+        {overview ? (
+          <KpiStrip columns={4} ariaLabel="Ringkasan hak akses aktif">
+            <MetricCard variant="strip" label="Total peran aktif" value={String(overview.summary.total_roles)} />
+            <MetricCard variant="strip" label="Total izin" value={String(overview.summary.total_permissions)} />
+            <MetricCard variant="strip" label="Penugasan peran aktif" value={String(overview.summary.active_assignments)} />
+            <MetricCard variant="strip" label="Delegasi aktif" value={String(overview.summary.active_delegations)} />
+          </KpiStrip>
+        ) : null}
+
         <PageTabs
           items={RBAC_TABS}
           value={activeTab}
@@ -212,69 +221,45 @@ export function AdminRbacPage() {
             Memuat data kontrol akses…
           </div>
         ) : overview ? (
-          activeTab === 'dashboard' ? (
-            <div className="space-y-6">
-              <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-                <MetricCard label="Total peran aktif" value={String(overview.summary.total_roles)} />
-                <MetricCard label="Total izin" value={String(overview.summary.total_permissions)} />
-                <MetricCard label="Penugasan peran aktif" value={String(overview.summary.active_assignments)} />
-                <MetricCard label="Delegasi aktif" value={String(overview.summary.active_delegations)} />
+          activeTab === 'roles' ? (
+            <div className="space-y-4">
+              <div
+                role="group"
+                aria-label="Sub-bagian peran dan katalog izin"
+                className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-border bg-secondary/45 p-1"
+              >
+                <button
+                  type="button"
+                  aria-pressed={roleSubTab === 'roles'}
+                  onClick={() => setRoleSubTab('roles')}
+                  className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                    roleSubTab === 'roles'
+                      ? 'bg-card text-foreground shadow-xs'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  Matriks Peran ({overview.roles.length})
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={roleSubTab === 'permissions'}
+                  onClick={() => setRoleSubTab('permissions')}
+                  className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                    roleSubTab === 'permissions'
+                      ? 'bg-card text-foreground shadow-xs'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  Katalog Izin ({overview.permissions.length})
+                </button>
               </div>
-
-              <div className="rounded-[12px] border border-border bg-card p-4">
-                <h3 className="text-sm font-semibold text-foreground">
-                  Aktivitas Keamanan Hak Akses Terbaru
-                </h3>
-                {overview.audit_logs.length === 0 ? (
-                  <EmptyState
-                    compact
-                    icon={ShieldCheck}
-                    title="Belum ada aktivitas perubahan hak akses"
-                    description="Setiap perubahan peran, izin, cakupan, atau delegasi akan tercatat otomatis di sini."
-                  />
-                ) : (
-                  <div className="mt-3 overflow-x-auto">
-                    <table className="w-full text-left text-xs">
-                      <thead>
-                        <tr className="border-b border-border text-[var(--muted-foreground)]">
-                          <th className="py-2 pr-3">Waktu</th>
-                          <th className="py-2 pr-3">Aktor</th>
-                          <th className="py-2 pr-3">Aksi</th>
-                          <th className="py-2 pr-3">Target</th>
-                          <th className="py-2">Cakupan</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {overview.audit_logs.slice(0, 10).map((log) => (
-                          <tr key={log.id} className="border-b border-border/60">
-                            <td className="py-2 pr-3 tabular-nums text-muted-foreground">
-                              {log.created_at.slice(0, 19).replace('T', ' ')}
-                            </td>
-                            <td className="py-2 pr-3 font-medium text-foreground">{log.actor_name}</td>
-                            <td className="py-2 pr-3">
-                              <StatusChip label={formatRbacActionLabel(log.action)} tone="info" />
-                            </td>
-                            <td className="py-2 pr-3 font-mono text-muted-foreground">
-                              {log.target_type}:{log.target_id.slice(0, 8)}
-                            </td>
-                            <td className="py-2 text-foreground">
-                              {formatRbacScopeLabel(log.scope_type)}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </div>
+              <RbacMatrixPanels
+                mode={roleSubTab}
+                overview={overview}
+                onChanged={handleChanged}
+                onError={handleError}
+              />
             </div>
-          ) : activeTab === 'roles' || activeTab === 'permissions' ? (
-            <RbacMatrixPanels
-              mode={activeTab}
-              overview={overview}
-              onChanged={handleChanged}
-              onError={handleError}
-            />
           ) : activeTab === 'assignments' || activeTab === 'delegations' ? (
             <RbacAssignmentDelegationPanels
               mode={activeTab}

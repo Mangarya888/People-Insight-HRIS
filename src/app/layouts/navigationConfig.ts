@@ -48,7 +48,7 @@ export const ADMIN_GROUP_ORDER = [
 export const COLLAPSIBLE_ADMIN_GROUPS = new Set<string>(['Sistem & Pengaturan']);
 
 export const ADMIN_NAV_ITEMS: NavItem[] = [
-  // 1. Utama
+  // 1. Utama (3)
   {
     label: 'Ringkasan SDM',
     keywords: 'beranda home dashboard ikhtisar ringkasan',
@@ -84,22 +84,14 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
     requiredPermissions: ['reports.view', 'organization.view', 'payroll.approve', 'access_control.view'],
   },
 
-  // 2. Karyawan & Organisasi
+  // 2. Karyawan & Organisasi (3 — Dokumen merged into Karyawan ?tab=documents)
   {
     label: 'Karyawan',
-    keywords: 'karyawan pegawai staf employee directory onboarding offboarding',
+    keywords: 'karyawan pegawai staf employee directory onboarding offboarding dokumen berkas ktp cv verifikasi',
     to: '/admin/employees',
     icon: UsersRound,
     group: 'Karyawan & Organisasi',
     requiredPermissions: ['employee.view', 'employee.create', 'employee.update', 'employee.manage'],
-  },
-  {
-    label: 'Dokumen',
-    keywords: 'dokumen berkas ktp cv verifikasi document',
-    to: '/admin/documents',
-    icon: FolderLock,
-    group: 'Karyawan & Organisasi',
-    requiredPermissions: ['employee.manage'],
   },
   {
     label: 'Struktur Organisasi',
@@ -118,26 +110,35 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
     requiredPermissions: ['organization.view', 'organization.manage', 'access_control.manage'],
   },
 
-  // 3. Operasional & Penggajian
+  // 3. Operasional & Penggajian (6 — Persetujuan promoted + merged Alur; Koreksi -> Absensi; Kebijakan -> Izin & Cuti)
+  {
+    label: 'Persetujuan',
+    keywords: 'persetujuan antrean monitoring alur workflow approval sla eskalasi',
+    to: '/admin/approval-monitoring',
+    icon: ClipboardCheck,
+    group: 'Operasional & Penggajian',
+    requiredPermissions: [
+      'access_control.view',
+      'access_control.manage',
+      'organization.manage',
+      'leave.manage',
+      'attendance.manage',
+      'payroll.approve',
+      'reports.view',
+    ],
+    requiredScope: 'company',
+  },
   {
     label: 'Absensi',
-    keywords: 'absen absensi hadir kehadiran check-in check-out clock attendance',
+    keywords: 'absen absensi hadir kehadiran check-in check-out clock attendance koreksi perbaikan lupa absen',
     to: '/admin/attendance',
     icon: Clock,
     group: 'Operasional & Penggajian',
-    requiredPermissions: ['attendance.view', 'attendance.manage'],
-  },
-  {
-    label: 'Koreksi Absensi',
-    keywords: 'koreksi perbaikan lupa absen correction',
-    to: '/admin/attendance-corrections',
-    icon: FileCheck2,
-    group: 'Operasional & Penggajian',
-    requiredPermissions: ['attendance.manage', 'attendance.approve'],
+    requiredPermissions: ['attendance.view', 'attendance.manage', 'attendance.approve'],
   },
   {
     label: 'Shift & Jadwal',
-    keywords: 'shift jadwal rotasi kalender schedule',
+    keywords: 'shift jadwal rotasi kalender schedule hari libur',
     to: '/admin/workforce-scheduling',
     icon: CalendarClock,
     group: 'Operasional & Penggajian',
@@ -145,19 +146,11 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
   },
   {
     label: 'Izin & Cuti',
-    keywords: 'cuti izin sakit tahunan leave',
+    keywords: 'cuti izin sakit tahunan leave kebijakan saldo kuota akrual leave policy',
     to: '/admin/leaves',
     icon: CalendarDays,
     group: 'Operasional & Penggajian',
     requiredPermissions: ['leave.view', 'leave.approve', 'leave.manage'],
-  },
-  {
-    label: 'Kebijakan Cuti',
-    keywords: 'kebijakan saldo kuota akrual leave policy',
-    to: '/admin/leave-management',
-    icon: BookOpenCheck,
-    group: 'Operasional & Penggajian',
-    requiredPermissions: ['leave.manage'],
   },
   {
     label: 'Lembur',
@@ -170,36 +163,21 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
   {
     label: 'Payroll',
     labelSuffix: ' & Pajak',
-    keywords: 'gaji slip pajak pph bpjs thr salary payslip bank batch',
+    keywords: 'gaji slip pajak pph bpjs thr salary payslip bank batch komponen',
     to: '/admin/payroll',
     icon: Wallet,
     group: 'Operasional & Penggajian',
     requiredPermissions: ['payroll.view', 'payroll.manage', 'payroll.approve'],
   },
 
-  // 4. Sistem & Pengaturan
+  // 4. Sistem & Pengaturan (4 — collapsed by default)
   {
-    label: 'Alur Persetujuan',
-    keywords: 'alur persetujuan workflow approval sla',
-    to: '/admin/approval-workflows',
-    icon: GitBranch,
+    label: 'Manajemen Data',
+    keywords: 'data csv impor import etl ekspor export laporan sinkronisasi',
+    to: '/admin/data',
+    icon: Database,
     group: 'Sistem & Pengaturan',
-    requiredPermissions: ['access_control.view', 'access_control.manage', 'organization.manage'],
-  },
-  {
-    label: 'Monitoring Persetujuan',
-    keywords: 'monitoring antrean persetujuan approval sla eskalasi',
-    to: '/admin/approval-monitoring',
-    icon: ClipboardCheck,
-    group: 'Sistem & Pengaturan',
-    requiredPermissions: [
-      'access_control.view',
-      'leave.manage',
-      'attendance.manage',
-      'payroll.approve',
-      'reports.view',
-    ],
-    requiredScope: 'company',
+    requiredPermissions: ['reports.export', 'employee.create', 'attendance.manage'],
   },
   {
     label: 'Hak Akses',
@@ -210,6 +188,14 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
     requiredPermissions: ['access_control.view', 'access_control.manage'],
   },
   {
+    label: 'Pengaturan Kantor',
+    keywords: 'pengaturan kantor lokasi gps geofence radius jam kerja settings',
+    to: '/admin/settings',
+    icon: Settings,
+    group: 'Sistem & Pengaturan',
+    requiredPermissions: ['attendance.manage', 'access_control.manage'],
+  },
+  {
     label: 'Integrasi & Reliabilitas',
     keywords: 'integrasi webhook api key outbox audit reliabilitas',
     to: '/admin/integrations',
@@ -217,21 +203,44 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
     group: 'Sistem & Pengaturan',
     requiredPermissions: ['access_control.manage', 'organization.manage'],
   },
+];
+
+/**
+ * Direct tab shortcuts indexed in QuickJumpPalette (Ctrl+K) for modules consolidated
+ * into parent tabs in v3.1.0 so HR can still jump straight to them via keyboard search.
+ */
+export const ADMIN_QUICK_JUMP_ALIASES: NavItem[] = [
   {
-    label: 'Manajemen Data',
-    keywords: 'data csv impor import etl ekspor export laporan',
-    to: '/admin/data',
-    icon: Database,
-    group: 'Sistem & Pengaturan',
-    requiredPermissions: ['reports.export', 'employee.create', 'attendance.manage'],
+    label: 'Verifikasi Dokumen Karyawan',
+    keywords: 'dokumen berkas ktp cv ijazah npwp verifikasi document',
+    to: '/admin/employees?tab=documents',
+    icon: FolderLock,
+    group: 'Pintasan Modul',
+    requiredPermissions: ['employee.manage'],
   },
   {
-    label: 'Pengaturan Kantor',
-    keywords: 'pengaturan kantor lokasi gps geofence radius jam kerja settings',
-    to: '/admin/settings',
-    icon: Settings,
-    group: 'Sistem & Pengaturan',
-    requiredPermissions: ['attendance.manage', 'access_control.manage'],
+    label: 'Koreksi Absensi',
+    keywords: 'koreksi perbaikan lupa absen check-in check-out correction',
+    to: '/admin/attendance?tab=corrections',
+    icon: FileCheck2,
+    group: 'Pintasan Modul',
+    requiredPermissions: ['attendance.manage', 'attendance.approve'],
+  },
+  {
+    label: 'Kebijakan & Saldo Cuti',
+    keywords: 'kebijakan cuti saldo kuota akrual carry forward leave policy',
+    to: '/admin/leaves?tab=policies',
+    icon: BookOpenCheck,
+    group: 'Pintasan Modul',
+    requiredPermissions: ['leave.manage'],
+  },
+  {
+    label: 'Atur Alur Persetujuan',
+    keywords: 'alur persetujuan workflow approval sla builder',
+    to: '/admin/approval-monitoring?tab=workflows',
+    icon: GitBranch,
+    group: 'Pintasan Modul',
+    requiredPermissions: ['access_control.view', 'access_control.manage', 'organization.manage'],
   },
 ];
 

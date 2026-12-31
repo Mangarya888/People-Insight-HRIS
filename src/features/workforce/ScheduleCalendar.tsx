@@ -323,10 +323,12 @@ export function ScheduleCalendar({
           </select>
         </div>
 
-        <Button onClick={() => openAssignModal()}>
-          <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />
-          Atur Jadwal Karyawan
-        </Button>
+        {displayMode === 'list' ? (
+          <Button onClick={() => openAssignModal()}>
+            <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />
+            Atur Jadwal Karyawan
+          </Button>
+        ) : null}
       </div>
 
       {toastMsg ? (

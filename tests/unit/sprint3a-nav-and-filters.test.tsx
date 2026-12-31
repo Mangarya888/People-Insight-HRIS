@@ -271,8 +271,12 @@ describe('Sprint 3A — [UX-P2-1] Slimmer Collapsible Sidebar, Merged Analytics 
     );
 
     await waitFor(() => {
-      const wfTab = screen.getByRole('tab', { name: /Analitik Tenaga Kerja/i });
+      const wfTab = screen.getByRole('tab', { name: /Tenaga Kerja & Organisasi/i });
       expect(wfTab).toHaveAttribute('aria-selected', 'true');
+      expect(screen.getByRole('button', { name: /Analitik Tenaga Kerja/i })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
     });
   });
 

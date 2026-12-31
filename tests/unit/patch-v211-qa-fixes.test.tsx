@@ -259,8 +259,12 @@ describe('Patch v2.1.1 — Live QA Findings Regression Suite (QA-V21-01..05)', (
 
     await waitFor(
       () => {
-        const wfTab = screen.getByRole('tab', { name: /Analitik Tenaga Kerja/i });
+        const wfTab = screen.getByRole('tab', { name: /Tenaga Kerja & Organisasi/i });
         expect(wfTab).toHaveAttribute('aria-selected', 'true');
+        expect(screen.getByRole('button', { name: /Analitik Tenaga Kerja/i })).toHaveAttribute(
+          'aria-pressed',
+          'true',
+        );
       },
       { timeout: 10000 },
     );
@@ -289,8 +293,12 @@ describe('Patch v2.1.1 — Live QA Findings Regression Suite (QA-V21-01..05)', (
 
     await waitFor(
       () => {
-        expect(screen.getByRole('tab', { name: /Analitik Tenaga Kerja/i })).toHaveAttribute(
+        expect(screen.getByRole('tab', { name: /Tenaga Kerja & Organisasi/i })).toHaveAttribute(
           'aria-selected',
+          'true',
+        );
+        expect(screen.getByRole('button', { name: /Analitik Tenaga Kerja/i })).toHaveAttribute(
+          'aria-pressed',
           'true',
         );
       },

@@ -345,10 +345,11 @@ describe('G13B Organization Structure & Cross-Department Assignments', () => {
     expect(screen.getByText('Pengembangan Sistem')).toBeInTheDocument();
     expect(screen.getByText('Solid')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Unit Bisnis' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Unit & Cabang' }));
     expect(screen.getByText('Operasional Regional')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Job Grade' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Departemen & Jabatan' }));
+    fireEvent.click(screen.getByRole('button', { name: /Job Grade/i }));
     expect(screen.getByText('Senior Specialist')).toBeInTheDocument();
   });
 
@@ -401,10 +402,10 @@ describe('G13B Organization Structure & Cross-Department Assignments', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByRole('tab', { name: 'Penugasan Karyawan' })).toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: 'Penugasan & Atasan' })).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Penugasan Karyawan' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Penugasan & Atasan' }));
     const empSelect = screen.getByLabelText('Pilih karyawan untuk dikelola & lihat riwayat');
     fireEvent.change(empSelect, { target: { value: EMP1_ID } });
 
@@ -422,7 +423,7 @@ describe('G13B Organization Structure & Cross-Department Assignments', () => {
       );
     });
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Garis Pelaporan' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Garis Pelaporan' }));
     fireEvent.change(screen.getByLabelText('Atasan Pelaporan *'), { target: { value: EMP2_ID } });
     fireEvent.click(screen.getByRole('button', { name: 'Simpan Garis Pelaporan' }));
 

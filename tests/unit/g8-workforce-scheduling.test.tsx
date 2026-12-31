@@ -328,6 +328,7 @@ describe('HRIS 2.0 G8 Task 08B — Shift Management & Workforce Scheduling', () 
       />,
     );
 
+    fireEvent.click(screen.getByRole('button', { name: /Tabel Daftar/i }));
     fireEvent.click(screen.getByRole('button', { name: /Atur Jadwal Karyawan/i }));
     fireEvent.click(screen.getByRole('button', { name: /Simpan Jadwal/i }));
 

@@ -8,6 +8,7 @@ import { StatusChip } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Modal } from '@/components/ui/modal';
+import { AdminAttendanceCorrectionsPage } from '@/features/attendance/AdminAttendanceCorrectionsPage';
 import {
   createAttendancePhotoSignedUrl,
   listAdminAttendances,
@@ -50,10 +51,16 @@ function parseIsoDateParam(raw: string | null): string | null {
 
 export function AdminAttendancePage() {
   const { activeCompanyId, companies } = useAuth();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const activeCompany = (companies ?? []).find((c) => c.id === activeCompanyId) ?? null;
   const activeTimezone = activeCompany?.timezone ?? 'Asia/Makassar';
   const canManageAttendance = usePermission('attendance.manage', 'any').allowed;
+  const canApproveAttendance = usePermission('attendance.approve', 'any').allowed;
+  const canViewCorrectionsTab = canManageAttendance || canApproveAttendance;
+  const urlTabParam = searchParams.get('tab');
+  const [pageTab, setPageTab] = React.useState<'daily' | 'corrections'>(() =>
+    urlTabParam === 'corrections' && canViewCorrectionsTab ? 'corrections' : 'daily',
+  );
   const urlDateParam = parseIsoDateParam(searchParams.get('date'));
   const urlStatusParam = parseAttendanceStatusParam(searchParams.get('status'));
   const [dateFilter, setDateFilter] = React.useState(
@@ -67,6 +74,25 @@ export function AdminAttendancePage() {
   const [loading, setLoading] = React.useState(true);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
   const [records, setRecords] = React.useState<AttendanceRecord[]>([]);
+
+  React.useEffect(() => {
+    if (urlTabParam === 'corrections' && canViewCorrectionsTab) {
+      setPageTab('corrections');
+    } else if (urlTabParam === 'daily') {
+      setPageTab('daily');
+    }
+  }, [urlTabParam, canViewCorrectionsTab]);
+
+  const handlePageTabChange = (next: 'daily' | 'corrections') => {
+    setPageTab(next);
+    const nextParams = new URLSearchParams(searchParams);
+    if (next === 'daily') {
+      nextParams.delete('tab');
+    } else {
+      nextParams.set('tab', next);
+    }
+    setSearchParams(nextParams, { replace: true });
+  };
 
   React.useEffect(() => {
     if (urlDateParam !== null) {
@@ -149,6 +175,22 @@ export function AdminAttendancePage() {
     });
   }, [records, searchQuery, departmentFilter, statusFilter, activeTimezone]);
 
+  const statusCounts = React.useMemo(() => {
+    let present = 0;
+    let late = 0;
+    let incomplete = 0;
+    for (const rec of records) {
+      if (isRecordIncomplete(rec, activeTimezone)) {
+        incomplete += 1;
+      } else if (rec.late_minutes > 0) {
+        late += 1;
+      } else {
+        present += 1;
+      }
+    }
+    return { all: records.length, present, late, incomplete };
+  }, [records, activeTimezone]);
+
   const hasExtraFilters = Boolean(searchQuery.trim() || departmentFilter || statusFilter !== 'all');
 
   const openDetail = async (rec: AttendanceRecord) => {
@@ -174,7 +216,7 @@ export function AdminAttendancePage() {
       <div className="space-y-5">
         <PageHeader
           title="Absensi"
-          description="Pantau waktu server, keterlambatan, dan bukti foto di penyimpanan aman."
+          description="Pantau catatan kehadiran harian, keterlambatan, bukti foto privat, dan pengajuan koreksi absensi."
           action={
             <div className="flex flex-wrap items-center gap-2">
               <RealtimeLiveBadge status={realtimeStatus} />
@@ -189,6 +231,72 @@ export function AdminAttendancePage() {
             </div>
           }
         />
+
+        {canViewCorrectionsTab ? (
+          <div className="flex flex-wrap gap-6 border-b border-border" role="tablist">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={pageTab === 'daily'}
+              onClick={() => handlePageTabChange('daily')}
+              className={`border-b-2 pb-2.5 text-sm font-medium ${
+                pageTab === 'daily'
+                  ? 'border-primary text-foreground'
+                  : 'border-transparent text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              Catatan Harian
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={pageTab === 'corrections'}
+              onClick={() => handlePageTabChange('corrections')}
+              className={`border-b-2 pb-2.5 text-sm font-medium ${
+                pageTab === 'corrections'
+                  ? 'border-primary text-foreground'
+                  : 'border-transparent text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              Koreksi Absensi
+            </button>
+          </div>
+        ) : null}
+
+        {pageTab === 'corrections' && canViewCorrectionsTab ? (
+          <AdminAttendanceCorrectionsPage embedded />
+        ) : (
+        <>
+        {/* [SIMP-10] Clickable Quick Status Summary Pills */}
+        <div
+          role="group"
+          aria-label="Ringkasan status absensi cepat"
+          className="flex flex-wrap items-center gap-2"
+        >
+          {(
+            [
+              { id: 'all', label: 'Semua', count: statusCounts.all },
+              { id: 'present', label: 'Tepat waktu', count: statusCounts.present },
+              { id: 'late', label: 'Terlambat', count: statusCounts.late },
+              { id: 'incomplete', label: 'Belum lengkap', count: statusCounts.incomplete },
+            ] as const
+          ).map((pill) => (
+            <button
+              key={pill.id}
+              type="button"
+              aria-pressed={statusFilter === pill.id}
+              onClick={() => setStatusFilter(pill.id)}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                statusFilter === pill.id
+                  ? 'border-primary bg-accent text-foreground'
+                  : 'border-border bg-card text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              <span>{pill.label}</span>
+              <span className="tabular-nums font-semibold">{pill.count}</span>
+            </button>
+          ))}
+        </div>
 
         <div className="flex flex-wrap items-end gap-3">
           <div className="space-y-1">
@@ -265,7 +373,7 @@ export function AdminAttendancePage() {
           </div>
           {dateFilter ? (
             <Button variant="outline" size="sm" onClick={() => setDateFilter('')}>
-              Tampilkan terbaru
+              Semua tanggal terbaru
             </Button>
           ) : null}
           {hasExtraFilters ? (
@@ -331,6 +439,15 @@ export function AdminAttendancePage() {
                             pastikan lokasi &amp; jam kerja kantor sudah diatur.
                           </p>
                           <div className="flex flex-wrap justify-center gap-2 pt-1">
+                            {dateFilter ? (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setDateFilter('')}
+                              >
+                                Lihat semua tanggal terbaru
+                              </Button>
+                            ) : null}
                             <Link to="/admin/settings">
                               <Button variant="outline" size="sm">
                                 Pengaturan kantor
@@ -473,6 +590,8 @@ export function AdminAttendancePage() {
             </div>
           ) : null}
         </Modal>
+        </>
+        )}
       </div>
     </AppShell>
   );

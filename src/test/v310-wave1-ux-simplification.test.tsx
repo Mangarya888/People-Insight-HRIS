@@ -531,7 +531,7 @@ describe('v3.1.0 Wave 1 UX Simplification (SIMP-01 to SIMP-05)', () => {
     expect(screen.queryByLabelText('Filter status izin')).not.toBeInTheDocument();
 
     // Shown on Riwayat
-    fireEvent.click(screen.getByRole('tab', { name: /Riwayat/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /^Riwayat \(/i }));
     expect(screen.getByLabelText('Filter status izin')).toBeInTheDocument();
     unmount();
 
@@ -669,9 +669,10 @@ describe('v3.1.0 Wave 1 UX Simplification (SIMP-01 to SIMP-05)', () => {
       </AuthContext.Provider>,
     );
     await waitFor(() => {
-      expect(screen.getByText('Delegasi Dibuat')).toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: 'Audit Log RBAC' })).toBeInTheDocument();
     });
     fireEvent.click(screen.getByRole('tab', { name: 'Audit Log RBAC' }));
+    expect(screen.getAllByText('Delegasi Dibuat').length).toBeGreaterThanOrEqual(2);
     expect(screen.getByRole('cell', { name: 'Perusahaan' })).toBeInTheDocument();
     expect(screen.getByText('Cuti tahunan')).toBeInTheDocument();
     expect(screen.queryByText(/\{"role_code"/)).not.toBeInTheDocument();

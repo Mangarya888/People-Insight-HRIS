@@ -5,6 +5,7 @@ import { PageHeader } from '@/components/common/PageHeader';
 import { StatusChip } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Modal } from '@/components/ui/modal';
 import {
   approvalWorkflowFormSchema,
   type ApprovalStepFormValues,
@@ -20,7 +21,7 @@ import { listEmployees } from '@/features/employees/employeeService';
 import { adminGetOrganizationTree } from '@/features/organization/organizationService';
 import { usePermission } from '@/features/rbac/usePermission';
 import { mapFriendlyError } from '@/lib/friendlyErrors';
-import { getTodayWitaISO } from '@/lib/geo';
+import { getTodayInTimezoneISO } from '@/lib/geo';
 import type {
   ApprovalEscalationTarget,
   ApprovalModuleType,
@@ -44,8 +45,10 @@ const DEFAULT_STEP: ApprovalStepFormValues = {
   escalation_target: 'hr',
 };
 
-export function AdminApprovalWorkflowsPage() {
+export function AdminApprovalWorkflowsPage({ embedded = false }: { embedded?: boolean } = {}) {
   const { activeCompanyId, companies, companySwitchNonce } = useAuth();
+  const activeTimezone =
+    (companies ?? []).find((c) => c.id === activeCompanyId)?.timezone || 'Asia/Makassar';
   const canManageAccess = usePermission('access_control.manage', 'any').allowed;
   const canManageOrg = usePermission('organization.manage', 'any').allowed;
   const canEdit = canManageAccess || canManageOrg;
@@ -56,6 +59,7 @@ export function AdminApprovalWorkflowsPage() {
   const [moduleFilter, setModuleFilter] = React.useState<ApprovalModuleType | ''>('');
   const [loading, setLoading] = React.useState(true);
   const [saving, setSaving] = React.useState(false);
+  const [builderOpen, setBuilderOpen] = React.useState(false);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
   const [successMsg, setSuccessMsg] = React.useState<string | null>(null);
 
@@ -66,8 +70,23 @@ export function AdminApprovalWorkflowsPage() {
   const [description, setDescription] = React.useState('');
   const [scopeType, setScopeType] = React.useState<RbacScopeType>('global');
   const [scopeId, setScopeId] = React.useState('');
-  const [effectiveFrom, setEffectiveFrom] = React.useState(getTodayWitaISO());
+  const [effectiveFrom, setEffectiveFrom] = React.useState(() =>
+    getTodayInTimezoneISO(activeTimezone),
+  );
   const [steps, setSteps] = React.useState<ApprovalStepFormValues[]>([DEFAULT_STEP]);
+
+  const openNewBuilder = () => {
+    setWorkflowCode('leave_custom');
+    setModuleType('leave');
+    setName('');
+    setDescription('');
+    setScopeType('global');
+    setScopeId('');
+    setEffectiveFrom(getTodayInTimezoneISO(activeTimezone));
+    setSteps([DEFAULT_STEP]);
+    setErrorMsg(null);
+    setBuilderOpen(true);
+  };
 
   const loadWorkflows = React.useCallback(async () => {
     setLoading(true);
@@ -126,7 +145,7 @@ export function AdminApprovalWorkflowsPage() {
     setDescription(wf.description ?? '');
     setScopeType(wf.scope_type);
     setScopeId(wf.scope_id ?? '');
-    setEffectiveFrom(getTodayWitaISO());
+    setEffectiveFrom(getTodayInTimezoneISO(activeTimezone));
     setSteps(
       wf.steps.map((s) => ({
         step_order: s.step_order,
@@ -142,6 +161,8 @@ export function AdminApprovalWorkflowsPage() {
         escalation_target: s.escalation_target,
       })),
     );
+    setErrorMsg(null);
+    setBuilderOpen(true);
     setSuccessMsg(`Template ${wf.workflow_code} v${wf.version} dimuat ke editor untuk membuat versi baru.`);
   };
 
@@ -171,8 +192,9 @@ export function AdminApprovalWorkflowsPage() {
     setSaving(true);
     try {
       const res = await upsertApprovalWorkflow(parsed.data);
+      setBuilderOpen(false);
       setSuccessMsg(
-        `Workflow ${res.workflow_code} v${res.version} (${res.step_count} langkah) berhasil disimpan.`,
+        `Alur ${res.workflow_code} v${res.version} (${res.step_count} langkah) berhasil disimpan.`,
       );
       await loadWorkflows();
     } catch (err) {
@@ -182,25 +204,34 @@ export function AdminApprovalWorkflowsPage() {
     }
   };
 
-  return (
-    <AppShell role="admin" pageTitle="Alur Persetujuan">
-      <div className="space-y-6">
-        <PageHeader
-          title="Alur Persetujuan"
-          description="Susun alur persetujuan berversi (sekuensial & paralel), batas SLA, delegasi, serta target eskalasi untuk Cuti, Lembur, Koreksi Absensi, dan Payroll."
-          action={
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => void loadWorkflows()}
-              disabled={loading}
-            >
-              <RefreshCw className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-              Muat ulang
-            </Button>
-          }
-        />
+  const content = (
+      <div className="space-y-5">
+        {!embedded ? (
+          <PageHeader
+            title="Alur Persetujuan"
+            description="Susun alur persetujuan berversi (sekuensial & paralel), batas SLA, delegasi, serta target eskalasi untuk Cuti, Lembur, Koreksi Absensi, dan Payroll."
+            action={
+              <div className="flex flex-wrap items-center gap-2">
+                {canEdit ? (
+                  <Button type="button" size="sm" onClick={openNewBuilder}>
+                    <Plus className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                    Buat Alur Baru
+                  </Button>
+                ) : null}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void loadWorkflows()}
+                  disabled={loading}
+                >
+                  <RefreshCw className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                  Muat ulang
+                </Button>
+              </div>
+            }
+          />
+        ) : null}
 
         <div className="flex items-start gap-2.5 rounded-lg border border-[var(--info-border)] bg-[var(--info-bg)]/55 px-4 py-2.5 text-xs text-[var(--info-text)]">
           <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
@@ -212,7 +243,7 @@ export function AdminApprovalWorkflowsPage() {
           </p>
         </div>
 
-        {errorMsg ? (
+        {errorMsg && !builderOpen ? (
           <div
             role="alert"
             className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-4 py-3 text-xs text-[var(--danger-text)]"
@@ -230,374 +261,13 @@ export function AdminApprovalWorkflowsPage() {
           </div>
         ) : null}
 
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          {/* Workflow Builder */}
-          {canEdit ? (
-            <form
-              onSubmit={handleSaveWorkflow}
-              className="lg:col-span-5 rounded-[10px] border border-border bg-card p-5 space-y-4 h-fit"
-            >
-              <div>
-                <h2 className="text-base font-semibold text-foreground">
-                  Builder Workflow (Berversi)
-                </h2>
-                <p className="text-xs text-muted-foreground">
-                  Menyimpan kode yang sudah ada otomatis membuat versi baru agar pengajuan lama tetap utuh.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div className="space-y-1">
-                  <label htmlFor="wf-code" className="text-xs font-medium text-foreground">
-                    Kode Workflow *
-                  </label>
-                  <Input
-                    id="wf-code"
-                    value={workflowCode}
-                    onChange={(e) => setWorkflowCode(e.target.value)}
-                    placeholder="leave_default"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label htmlFor="wf-module" className="text-xs font-medium text-foreground">
-                    Modul *
-                  </label>
-                  <select
-                    id="wf-module"
-                    name="workflow_module_type"
-                    value={moduleType}
-                    onChange={(e) => setModuleType(e.target.value as ApprovalModuleType)}
-                    className="min-h-[40px] w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"
-                  >
-                    <option value="leave">Izin &amp; Cuti</option>
-                    <option value="overtime">Lembur</option>
-                    <option value="attendance_correction">Koreksi Absensi</option>
-                    <option value="payroll">Payroll</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="space-y-1">
-                <label htmlFor="wf-name" className="text-xs font-medium text-foreground">
-                  Nama Workflow *
-                </label>
-                <Input
-                  id="wf-name"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Contoh: Persetujuan Cuti Multi-Tahap"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div className="space-y-1">
-                  <label htmlFor="wf-scope-type" className="text-xs font-medium text-foreground">
-                    Scope Workflow *
-                  </label>
-                  <select
-                    id="wf-scope-type"
-                    name="workflow_scope_type"
-                    value={scopeType}
-                    onChange={(e) => {
-                      const next = e.target.value as RbacScopeType;
-                      setScopeType(next);
-                      setScopeId(next === 'company' ? (activeCompanyId ?? '') : '');
-                    }}
-                    className="min-h-[40px] w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"
-                  >
-                    <option value="global">Global</option>
-                    <option value="company">Perusahaan</option>
-                    <option value="department">Departemen</option>
-                    <option value="branch">Cabang</option>
-                    <option value="business_unit">Unit Bisnis</option>
-                  </select>
-                </div>
-                {scopeType !== 'global' ? (
-                  <div className="space-y-1">
-                    <label htmlFor="wf-scope-id" className="text-xs font-medium text-foreground">
-                      Target Scope *
-                    </label>
-                    <select
-                      id="wf-scope-id"
-                      name="workflow_scope_id"
-                      value={scopeId}
-                      onChange={(e) => setScopeId(e.target.value)}
-                      className="min-h-[40px] w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"
-                    >
-                      <option value="">Pilih entitas</option>
-                      {scopeType === 'company'
-                        ? (companies ?? []).map((c) => (
-                            <option key={c.id} value={c.id}>{c.code} — {c.display_name}</option>
-                          ))
-                        : scopeType === 'department'
-                          ? (orgTree?.departments ?? []).map((d) => (
-                              <option key={d.id} value={d.id}>{d.code} — {d.name}</option>
-                            ))
-                          : scopeType === 'branch'
-                            ? (orgTree?.branches ?? []).map((b) => (
-                                <option key={b.id} value={b.id}>{b.code} — {b.name}</option>
-                              ))
-                            : (orgTree?.business_units ?? []).map((bu) => (
-                                <option key={bu.id} value={bu.id}>{bu.code} — {bu.name}</option>
-                              ))}
-                    </select>
-                  </div>
-                ) : null}
-              </div>
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div className="space-y-1">
-                  <label htmlFor="wf-eff" className="text-xs font-medium text-foreground">
-                    Berlaku Mulai *
-                  </label>
-                  <Input
-                    id="wf-eff"
-                    type="date"
-                    value={effectiveFrom}
-                    onChange={(e) => setEffectiveFrom(e.target.value)}
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label htmlFor="wf-desc" className="text-xs font-medium text-foreground">
-                    Deskripsi Singkat
-                  </label>
-                  <Input
-                    id="wf-desc"
-                    value={description}
-                    onChange={(e) => setDescription(e.target.value)}
-                    placeholder="Opsional"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-3 border-t border-border pt-3">
-                <div className="flex items-center justify-between">
-                  <p className="text-xs font-semibold text-foreground">
-                    Langkah Persetujuan ({steps.length})
-                  </p>
-                  <Button type="button" variant="outline" size="sm" onClick={handleAddStep}>
-                    <Plus className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-                    Tambah langkah
-                  </Button>
-                </div>
-
-                {steps.map((step, idx) => (
-                  <div
-                    key={idx}
-                    className="rounded-lg border border-border bg-secondary/40 p-3 space-y-2.5"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-foreground">
-                        Tahap #{step.step_order}
-                      </span>
-                      {steps.length > 1 ? (
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveStep(idx)}
-                          className="rounded p-1 text-muted-foreground hover:text-[var(--danger-text)]"
-                          aria-label={`Hapus langkah ${idx + 1}`}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      ) : null}
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2">
-                      <div>
-                        <label className="text-[11px] text-muted-foreground">Urutan (sama = paralel)</label>
-                        <Input
-                          type="number"
-                          min={1}
-                          max={20}
-                          value={step.step_order}
-                          onChange={(e) =>
-                            handleUpdateStep(idx, { step_order: Math.max(1, Number(e.target.value) || 1) })
-                          }
-                        />
-                      </div>
-                      <div>
-                        <label
-                          htmlFor={`wf-step-${idx}-mode`}
-                          className="text-[11px] text-muted-foreground"
-                        >
-                          Mode Grup
-                        </label>
-                        <select
-                          id={`wf-step-${idx}-mode`}
-                          name={`step_${idx}_approval_mode`}
-                          value={step.approval_mode}
-                          onChange={(e) =>
-                            handleUpdateStep(idx, { approval_mode: e.target.value as 'all' | 'any' })
-                          }
-                          className="min-h-[40px] w-full rounded-lg border border-input bg-card px-2.5 text-xs text-foreground"
-                        >
-                          <option value="all">Semua (AND)</option>
-                          <option value="any">Salah Satu (OR)</option>
-                        </select>
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="text-[11px] text-muted-foreground">Nama Langkah</label>
-                      <Input
-                        value={step.step_name}
-                        onChange={(e) => handleUpdateStep(idx, { step_name: e.target.value })}
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2">
-                      <div>
-                        <label
-                          htmlFor={`wf-step-${idx}-approver-type`}
-                          className="text-[11px] text-muted-foreground"
-                        >
-                          Tipe Approver
-                        </label>
-                        <select
-                          id={`wf-step-${idx}-approver-type`}
-                          name={`step_${idx}_approver_type`}
-                          value={step.approver_type}
-                          onChange={(e) =>
-                            handleUpdateStep(idx, {
-                              approver_type: e.target.value as ApprovalStepFormValues['approver_type'],
-                              target_role_code: e.target.value === 'specific_role' ? 'company_admin' : null,
-                              target_employee_id: null,
-                            })
-                          }
-                          className="min-h-[40px] w-full rounded-lg border border-input bg-card px-2.5 text-xs text-foreground"
-                        >
-                          <option value="solid_manager">Atasan Langsung</option>
-                          <option value="department_head">Kepala Departemen</option>
-                          <option value="hr">HR</option>
-                          <option value="finance">Finance</option>
-                          <option value="specific_role">Role Spesifik</option>
-                          <option value="specific_employee">Karyawan Spesifik</option>
-                        </select>
-                      </div>
-                      <div>
-                        <label className="text-[11px] text-muted-foreground">SLA (Jam)</label>
-                        <Input
-                          type="number"
-                          min={1}
-                          max={720}
-                          value={step.sla_hours}
-                          onChange={(e) =>
-                            handleUpdateStep(idx, { sla_hours: Math.max(1, Number(e.target.value) || 24) })
-                          }
-                        />
-                      </div>
-                    </div>
-
-                    {step.approver_type === 'specific_role' ? (
-                      <div>
-                        <label
-                          htmlFor={`wf-step-${idx}-target-role`}
-                          className="text-[11px] text-muted-foreground"
-                        >
-                          Kode Role Target
-                        </label>
-                        <select
-                          id={`wf-step-${idx}-target-role`}
-                          name={`step_${idx}_target_role_code`}
-                          value={step.target_role_code ?? 'company_admin'}
-                          onChange={(e) => handleUpdateStep(idx, { target_role_code: e.target.value })}
-                          className="min-h-[40px] w-full rounded-lg border border-input bg-card px-2.5 text-xs text-foreground"
-                        >
-                          <option value="super_admin">Super Admin</option>
-                          <option value="company_admin">Admin Perusahaan</option>
-                          <option value="hr_manager">Manajer SDM</option>
-                          <option value="finance_approver">Approver Keuangan</option>
-                          <option value="department_manager">Manajer Departemen</option>
-                        </select>
-                      </div>
-                    ) : null}
-
-                    {step.approver_type === 'specific_employee' ? (
-                      <div>
-                        <label
-                          htmlFor={`wf-step-${idx}-target-emp`}
-                          className="text-[11px] text-muted-foreground"
-                        >
-                          Karyawan Target
-                        </label>
-                        <select
-                          id={`wf-step-${idx}-target-emp`}
-                          name={`step_${idx}_target_employee_id`}
-                          value={step.target_employee_id ?? ''}
-                          onChange={(e) =>
-                            handleUpdateStep(idx, { target_employee_id: e.target.value || null })
-                          }
-                          className="min-h-[40px] w-full rounded-lg border border-input bg-card px-2.5 text-xs text-foreground"
-                        >
-                          <option value="">Pilih karyawan aktif</option>
-                          {employees.map((emp) => (
-                            <option key={emp.id} value={emp.id}>
-                              {emp.employee_code} — {emp.full_name}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    ) : null}
-
-                    <div>
-                      <label
-                        htmlFor={`wf-step-${idx}-escalation`}
-                        className="text-[11px] text-muted-foreground"
-                      >
-                        Target Eskalasi SLA
-                      </label>
-                      <select
-                        id={`wf-step-${idx}-escalation`}
-                        name={`step_${idx}_escalation_target`}
-                        value={step.escalation_target}
-                        onChange={(e) =>
-                          handleUpdateStep(idx, {
-                            escalation_target: e.target.value as ApprovalEscalationTarget,
-                          })
-                        }
-                        className="min-h-[40px] w-full rounded-lg border border-input bg-card px-2.5 text-xs text-foreground"
-                      >
-                        <option value="hr">HR Manager / Admin</option>
-                        <option value="finance">Finance Approver</option>
-                        <option value="company_admin">Company Admin</option>
-                        <option value="super_admin">Super Admin</option>
-                      </select>
-                    </div>
-
-                    <div className="flex flex-wrap gap-4 text-[11px] text-foreground">
-                      <label className="flex items-center gap-1.5">
-                        <input
-                          type="checkbox"
-                          checked={step.allow_delegation}
-                          onChange={(e) => handleUpdateStep(idx, { allow_delegation: e.target.checked })}
-                        />
-                        Izinkan delegasi
-                      </label>
-                      <label className="flex items-center gap-1.5">
-                        <input
-                          type="checkbox"
-                          checked={step.skip_if_unassigned}
-                          onChange={(e) => handleUpdateStep(idx, { skip_if_unassigned: e.target.checked })}
-                        />
-                        Lewati jika kosong
-                      </label>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              <Button type="submit" className="w-full" disabled={saving}>
-                {saving ? 'Menyimpan versi…' : 'Simpan Versi Workflow'}
-              </Button>
-            </form>
-          ) : null}
-
-          {/* Existing Workflows List */}
-          <div className={`${canEdit ? 'lg:col-span-7' : 'lg:col-span-12'} space-y-4`}>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-base font-semibold text-foreground">
-                Daftar Versi Workflow ({workflows.length})
-              </h2>
+        {/* Full-Width Existing Workflows Directory */}
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-semibold text-foreground">
+              Daftar Alur Persetujuan ({workflows.length})
+            </h2>
+            <div className="flex flex-wrap items-center gap-2">
               <select
                 id="wf-list-module-filter"
                 name="workflow_list_module_filter"
@@ -612,23 +282,31 @@ export function AdminApprovalWorkflowsPage() {
                 <option value="attendance_correction">Koreksi Absensi</option>
                 <option value="payroll">Payroll</option>
               </select>
+              {embedded && canEdit ? (
+                <Button type="button" size="sm" onClick={openNewBuilder}>
+                  <Plus className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                  Buat Alur Baru
+                </Button>
+              ) : null}
             </div>
+          </div>
 
-            {loading ? (
-              <div className="rounded-[10px] border border-border bg-card p-8 text-center text-sm text-muted-foreground">
-                Memuat workflow persetujuan…
-              </div>
-            ) : workflows.length === 0 ? (
-              <div className="rounded-[10px] border border-border bg-card p-8 text-center text-sm text-muted-foreground">
-                Belum ada workflow persetujuan terdaftar.
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {workflows.map((wf) => (
-                  <div
-                    key={wf.id}
-                    className="rounded-[10px] border border-border bg-card p-4 space-y-3"
-                  >
+          {loading ? (
+            <div className="rounded-[10px] border border-border bg-card p-8 text-center text-sm text-muted-foreground">
+              Memuat daftar alur persetujuan…
+            </div>
+          ) : workflows.length === 0 ? (
+            <div className="rounded-[10px] border border-border bg-card p-8 text-center text-sm text-muted-foreground">
+              Belum ada alur persetujuan terdaftar.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+              {workflows.map((wf) => (
+                <div
+                  key={wf.id}
+                  className="rounded-[10px] border border-border bg-card p-4 space-y-3 flex flex-col justify-between"
+                >
+                  <div className="space-y-3">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div>
                         <p className="text-sm font-semibold text-foreground">
@@ -638,7 +316,7 @@ export function AdminApprovalWorkflowsPage() {
                           </span>
                         </p>
                         <p className="text-xs text-muted-foreground">
-                          Modul: {APPROVAL_MODULE_LABELS[wf.module_type]} · Scope: {wf.scope_type} ·
+                          Modul: {APPROVAL_MODULE_LABELS[wf.module_type]} · Cakupan: {wf.scope_type} ·
                           Efektif {wf.effective_from}
                         </p>
                       </div>
@@ -658,7 +336,7 @@ export function AdminApprovalWorkflowsPage() {
                           className="flex flex-wrap items-center justify-between gap-2 rounded bg-secondary/50 px-2.5 py-1.5"
                         >
                           <span className="font-medium text-foreground">
-                            Tahap {s.step_order} ({s.approval_mode.toUpperCase()}): {s.step_name} —{' '}
+                            Tahap {s.step_order} ({s.approval_mode === 'all' ? 'Semua' : 'Salah Satu'}): {s.step_name} —{' '}
                             {APPROVER_TYPE_LABELS[s.approver_type] ?? s.approver_type}
                           </span>
                           <span className="text-muted-foreground">
@@ -667,26 +345,434 @@ export function AdminApprovalWorkflowsPage() {
                         </li>
                       ))}
                     </ol>
+                  </div>
 
-                    {canEdit ? (
-                      <div className="flex justify-end">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleCloneToBuilder(wf)}
-                        >
-                          Buat Versi Baru dari Ini
-                        </Button>
-                      </div>
+                  {canEdit ? (
+                    <div className="flex justify-end pt-1">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleCloneToBuilder(wf)}
+                      >
+                        Buat Versi Baru dari Ini
+                      </Button>
+                    </div>
+                  ) : null}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Workflow Builder Modal */}
+        <Modal
+          open={builderOpen && canEdit}
+          onClose={() => {
+            if (!saving) setBuilderOpen(false);
+          }}
+          title="Editor Alur Persetujuan (Berversi)"
+          subtitle="Menyimpan kode yang sudah ada otomatis membuat versi baru agar pengajuan lama tetap utuh."
+          size="xl"
+          closeButtonLabel="Tutup editor alur persetujuan"
+          closeOnBackdrop={!saving}
+          closeOnEscape={!saving}
+          closeDisabled={saving}
+        >
+          <form onSubmit={handleSaveWorkflow} className="space-y-4">
+            {errorMsg ? (
+              <div
+                role="alert"
+                className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3 py-2 text-xs text-[var(--danger-text)]"
+              >
+                {errorMsg}
+              </div>
+            ) : null}
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <label htmlFor="wf-code" className="text-xs font-medium text-foreground">
+                  Kode Alur *
+                </label>
+                <Input
+                  id="wf-code"
+                  value={workflowCode}
+                  onChange={(e) => setWorkflowCode(e.target.value)}
+                  placeholder="leave_default"
+                />
+              </div>
+              <div className="space-y-1">
+                <label htmlFor="wf-module" className="text-xs font-medium text-foreground">
+                  Modul *
+                </label>
+                <select
+                  id="wf-module"
+                  name="workflow_module_type"
+                  value={moduleType}
+                  onChange={(e) => setModuleType(e.target.value as ApprovalModuleType)}
+                  className="min-h-[40px] w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"
+                >
+                  <option value="leave">Izin &amp; Cuti</option>
+                  <option value="overtime">Lembur</option>
+                  <option value="attendance_correction">Koreksi Absensi</option>
+                  <option value="payroll">Payroll</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <label htmlFor="wf-name" className="text-xs font-medium text-foreground">
+                Nama Alur *
+              </label>
+              <Input
+                id="wf-name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Contoh: Persetujuan Cuti Multi-Tahap"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <label htmlFor="wf-scope-type" className="text-xs font-medium text-foreground">
+                  Cakupan Alur *
+                </label>
+                <select
+                  id="wf-scope-type"
+                  name="workflow_scope_type"
+                  value={scopeType}
+                  onChange={(e) => {
+                    const next = e.target.value as RbacScopeType;
+                    setScopeType(next);
+                    setScopeId(next === 'company' ? (activeCompanyId ?? '') : '');
+                  }}
+                  className="min-h-[40px] w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"
+                >
+                  <option value="global">Global</option>
+                  <option value="company">Perusahaan</option>
+                  <option value="department">Departemen</option>
+                  <option value="branch">Cabang</option>
+                  <option value="business_unit">Unit Bisnis</option>
+                </select>
+              </div>
+              {scopeType !== 'global' ? (
+                <div className="space-y-1">
+                  <label htmlFor="wf-scope-id" className="text-xs font-medium text-foreground">
+                    Target Cakupan *
+                  </label>
+                  <select
+                    id="wf-scope-id"
+                    name="workflow_scope_id"
+                    value={scopeId}
+                    onChange={(e) => setScopeId(e.target.value)}
+                    className="min-h-[40px] w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"
+                  >
+                    <option value="">Pilih entitas</option>
+                    {scopeType === 'company'
+                      ? (companies ?? []).map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.code} — {c.display_name}
+                          </option>
+                        ))
+                      : scopeType === 'department'
+                        ? (orgTree?.departments ?? []).map((d) => (
+                            <option key={d.id} value={d.id}>
+                              {d.code} — {d.name}
+                            </option>
+                          ))
+                        : scopeType === 'branch'
+                          ? (orgTree?.branches ?? []).map((b) => (
+                              <option key={b.id} value={b.id}>
+                                {b.code} — {b.name}
+                              </option>
+                            ))
+                          : (orgTree?.business_units ?? []).map((bu) => (
+                              <option key={bu.id} value={bu.id}>
+                                {bu.code} — {bu.name}
+                              </option>
+                            ))}
+                  </select>
+                </div>
+              ) : null}
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <label htmlFor="wf-eff" className="text-xs font-medium text-foreground">
+                  Berlaku Mulai *
+                </label>
+                <Input
+                  id="wf-eff"
+                  type="date"
+                  value={effectiveFrom}
+                  onChange={(e) => setEffectiveFrom(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1">
+                <label htmlFor="wf-desc" className="text-xs font-medium text-foreground">
+                  Deskripsi Singkat
+                </label>
+                <Input
+                  id="wf-desc"
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="Opsional"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-3 border-t border-border pt-3">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-semibold text-foreground">
+                  Langkah Persetujuan ({steps.length})
+                </p>
+                <Button type="button" variant="outline" size="sm" onClick={handleAddStep}>
+                  <Plus className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+                  Tambah langkah
+                </Button>
+              </div>
+
+              {steps.map((step, idx) => (
+                <div
+                  key={idx}
+                  className="rounded-lg border border-border bg-secondary/40 p-3 space-y-2.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-foreground">
+                      Tahap #{step.step_order}
+                    </span>
+                    {steps.length > 1 ? (
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveStep(idx)}
+                        className="rounded p-1 text-muted-foreground hover:text-[var(--danger-text)]"
+                        aria-label={`Hapus langkah ${idx + 1}`}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
                     ) : null}
                   </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="text-[11px] text-muted-foreground">
+                        Urutan (sama = paralel)
+                      </label>
+                      <Input
+                        type="number"
+                        min={1}
+                        max={20}
+                        value={step.step_order}
+                        onChange={(e) =>
+                          handleUpdateStep(idx, {
+                            step_order: Math.max(1, Number(e.target.value) || 1),
+                          })
+                        }
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor={`wf-step-${idx}-mode`}
+                        className="text-[11px] text-muted-foreground"
+                      >
+                        Mode Persetujuan
+                      </label>
+                      <select
+                        id={`wf-step-${idx}-mode`}
+                        name={`step_${idx}_approval_mode`}
+                        value={step.approval_mode}
+                        onChange={(e) =>
+                          handleUpdateStep(idx, { approval_mode: e.target.value as 'all' | 'any' })
+                        }
+                        className="min-h-[40px] w-full rounded-lg border border-input bg-card px-2.5 text-xs text-foreground"
+                      >
+                        <option value="all">Semua (AND)</option>
+                        <option value="any">Salah Satu (OR)</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="text-[11px] text-muted-foreground">Nama Langkah</label>
+                    <Input
+                      value={step.step_name}
+                      onChange={(e) => handleUpdateStep(idx, { step_name: e.target.value })}
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label
+                        htmlFor={`wf-step-${idx}-approver-type`}
+                        className="text-[11px] text-muted-foreground"
+                      >
+                        Pihak Penyetuju
+                      </label>
+                      <select
+                        id={`wf-step-${idx}-approver-type`}
+                        name={`step_${idx}_approver_type`}
+                        value={step.approver_type}
+                        onChange={(e) =>
+                          handleUpdateStep(idx, {
+                            approver_type: e.target.value as ApprovalStepFormValues['approver_type'],
+                            target_role_code:
+                              e.target.value === 'specific_role' ? 'company_admin' : null,
+                            target_employee_id: null,
+                          })
+                        }
+                        className="min-h-[40px] w-full rounded-lg border border-input bg-card px-2.5 text-xs text-foreground"
+                      >
+                        <option value="solid_manager">Atasan Langsung</option>
+                        <option value="department_head">Kepala Departemen</option>
+                        <option value="hr">HR</option>
+                        <option value="finance">Finance</option>
+                        <option value="specific_role">Peran Spesifik</option>
+                        <option value="specific_employee">Karyawan Spesifik</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="text-[11px] text-muted-foreground">Batas SLA (Jam)</label>
+                      <Input
+                        type="number"
+                        min={1}
+                        max={720}
+                        value={step.sla_hours}
+                        onChange={(e) =>
+                          handleUpdateStep(idx, {
+                            sla_hours: Math.max(1, Number(e.target.value) || 24),
+                          })
+                        }
+                      />
+                    </div>
+                  </div>
+
+                  {step.approver_type === 'specific_role' ? (
+                    <div>
+                      <label
+                        htmlFor={`wf-step-${idx}-target-role`}
+                        className="text-[11px] text-muted-foreground"
+                      >
+                        Peran Target
+                      </label>
+                      <select
+                        id={`wf-step-${idx}-target-role`}
+                        name={`step_${idx}_target_role_code`}
+                        value={step.target_role_code ?? 'company_admin'}
+                        onChange={(e) =>
+                          handleUpdateStep(idx, { target_role_code: e.target.value })
+                        }
+                        className="min-h-[40px] w-full rounded-lg border border-input bg-card px-2.5 text-xs text-foreground"
+                      >
+                        <option value="super_admin">Super Admin</option>
+                        <option value="company_admin">Admin Perusahaan</option>
+                        <option value="hr_manager">Manajer SDM</option>
+                        <option value="finance_approver">Approver Keuangan</option>
+                        <option value="department_manager">Manajer Departemen</option>
+                      </select>
+                    </div>
+                  ) : null}
+
+                  {step.approver_type === 'specific_employee' ? (
+                    <div>
+                      <label
+                        htmlFor={`wf-step-${idx}-target-emp`}
+                        className="text-[11px] text-muted-foreground"
+                      >
+                        Karyawan Target
+                      </label>
+                      <select
+                        id={`wf-step-${idx}-target-emp`}
+                        name={`step_${idx}_target_employee_id`}
+                        value={step.target_employee_id ?? ''}
+                        onChange={(e) =>
+                          handleUpdateStep(idx, { target_employee_id: e.target.value || null })
+                        }
+                        className="min-h-[40px] w-full rounded-lg border border-input bg-card px-2.5 text-xs text-foreground"
+                      >
+                        <option value="">Pilih karyawan aktif</option>
+                        {employees.map((emp) => (
+                          <option key={emp.id} value={emp.id}>
+                            {emp.employee_code} — {emp.full_name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  ) : null}
+
+                  <div>
+                    <label
+                      htmlFor={`wf-step-${idx}-escalation`}
+                      className="text-[11px] text-muted-foreground"
+                    >
+                      Target Eskalasi SLA
+                    </label>
+                    <select
+                      id={`wf-step-${idx}-escalation`}
+                      name={`step_${idx}_escalation_target`}
+                      value={step.escalation_target}
+                      onChange={(e) =>
+                        handleUpdateStep(idx, {
+                          escalation_target: e.target.value as ApprovalEscalationTarget,
+                        })
+                      }
+                      className="min-h-[40px] w-full rounded-lg border border-input bg-card px-2.5 text-xs text-foreground"
+                    >
+                      <option value="hr">HR Manager / Admin</option>
+                      <option value="finance">Finance Approver</option>
+                      <option value="company_admin">Admin Perusahaan</option>
+                      <option value="super_admin">Super Admin</option>
+                    </select>
+                  </div>
+
+                  <div className="flex flex-wrap gap-4 text-[11px] text-foreground">
+                    <label className="flex items-center gap-1.5">
+                      <input
+                        type="checkbox"
+                        checked={step.allow_delegation}
+                        onChange={(e) =>
+                          handleUpdateStep(idx, { allow_delegation: e.target.checked })
+                        }
+                      />
+                      Izinkan delegasi
+                    </label>
+                    <label className="flex items-center gap-1.5">
+                      <input
+                        type="checkbox"
+                        checked={step.skip_if_unassigned}
+                        onChange={(e) =>
+                          handleUpdateStep(idx, { skip_if_unassigned: e.target.checked })
+                        }
+                      />
+                      Lewati jika kosong
+                    </label>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setBuilderOpen(false)}
+                disabled={saving}
+              >
+                Batal
+              </Button>
+              <Button type="submit" disabled={saving}>
+                {saving ? 'Menyimpan versi…' : 'Simpan Versi Workflow'}
+              </Button>
+            </div>
+          </form>
+        </Modal>
       </div>
+  );
+
+  if (embedded) return content;
+
+  return (
+    <AppShell role="admin" pageTitle="Alur Persetujuan">
+      {content}
     </AppShell>
   );
 }

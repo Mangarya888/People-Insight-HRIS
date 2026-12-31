@@ -5,6 +5,7 @@ import {
   Copy,
   Eye,
   KeyRound,
+  Plus,
   RefreshCw,
   RotateCcw,
   Send,
@@ -82,6 +83,7 @@ export function AdminIntegrationsPage() {
     () => `EVT-${getTodayInTimezoneISO(activeTimezone)}`,
   );
   const [emitting, setEmitting] = React.useState(false);
+  const [emitModalOpen, setEmitModalOpen] = React.useState(false);
 
   // Webhook endpoints
   const [endpoints, setEndpoints] = React.useState<IntegrationWebhookEndpoint[]>([]);
@@ -90,6 +92,7 @@ export function AdminIntegrationsPage() {
   const [epEvents, setEpEvents] = React.useState('payroll.finalized,employee.offboarded');
   const [epRetries, setEpRetries] = React.useState('3');
   const [savingEndpoint, setSavingEndpoint] = React.useState(false);
+  const [webhookModalOpen, setWebhookModalOpen] = React.useState(false);
 
   // Synthetic API keys
   const [apiKeys, setApiKeys] = React.useState<IntegrationApiKey[]>([]);
@@ -98,6 +101,7 @@ export function AdminIntegrationsPage() {
   const [keyRateLimit, setKeyRateLimit] = React.useState('60');
   const [keyExpireDays, setKeyExpireDays] = React.useState('90');
   const [issuingKey, setIssuingKey] = React.useState(false);
+  const [apiKeyModalOpen, setApiKeyModalOpen] = React.useState(false);
   const [revealedKey, setRevealedKey] = React.useState<IssuedSyntheticApiKey | null>(null);
   const [copied, setCopied] = React.useState(false);
 
@@ -281,6 +285,7 @@ export function AdminIntegrationsPage() {
         isActive: true,
       });
       setEpName('');
+      setWebhookModalOpen(false);
       setToastMsg('Webhook endpoint sintetis berhasil disimpan.');
       await loadAll();
     } catch (err) {
@@ -342,6 +347,7 @@ export function AdminIntegrationsPage() {
       setRevealedKey(issued);
       setCopied(false);
       setKeyName('');
+      setApiKeyModalOpen(false);
       setToastMsg(
         `Synthetic API key ${issued.key_prefix}… diterbitkan (hanya ditampilkan sekali; DB menyimpan hash SHA-256).`,
       );
@@ -543,67 +549,35 @@ export function AdminIntegrationsPage() {
           </div>
         ) : tab === 'outbox' ? (
           <div className="space-y-4">
-            <p className="text-xs text-muted-foreground">
-              <strong className="font-medium text-foreground">
-                Transactional Outbox &amp; Dead-Letter Queue:
-              </strong>{' '}
-              Setiap kejadian penting (seperti finalisasi payroll) dicatat aman dalam antrean
-              sebelum dikirim; jika gagal berulang kali, item masuk ke <code>dead_letter</code> agar
-              dapat dikirim ulang (replay) tanpa kehilangan data.
-            </p>
-            <form
-              onSubmit={handleEmitEvent}
-              className="flex flex-wrap items-end gap-3 rounded-[10px] border border-border bg-card p-4"
-            >
-              <div className="space-y-1 min-w-[180px] flex-1 sm:flex-none">
-                <label htmlFor="emit-type" className="text-xs font-medium text-foreground">
-                  Jenis Event Outbox
-                </label>
-                <select
-                  id="emit-type"
-                  name="emit_type"
-                  value={emitEventType}
-                  onChange={(e) => setEmitEventType(e.target.value)}
-                  className="min-h-[40px] w-full rounded-lg border border-input bg-card px-3 text-xs text-foreground"
-                >
-                  <option value="payroll.finalized">payroll.finalized</option>
-                  <option value="employee.offboarded">employee.offboarded</option>
-                  <option value="attendance.period_locked">attendance.period_locked</option>
-                  <option value="reliability.audit_completed">reliability.audit_completed</option>
-                </select>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {(['all', 'pending', 'retrying', 'dead_letter', 'delivered'] as const).map((st) => (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() => setStatusFilter(st)}
+                    className={`rounded-lg border px-3 py-1.5 text-xs font-medium ${
+                      statusFilter === st
+                        ? 'border-primary bg-accent text-foreground'
+                        : 'border-border bg-card text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    {st === 'all' ? 'Semua' : st}
+                  </button>
+                ))}
               </div>
-              <div className="space-y-1 min-w-[180px] flex-1 sm:flex-none">
-                <label htmlFor="emit-idem" className="text-xs font-medium text-foreground">
-                  Idempotency Key
-                </label>
-                <Input
-                  id="emit-idem"
-                  value={emitIdemKey}
-                  onChange={(e) => setEmitIdemKey(e.target.value)}
-                  placeholder="EVT-2026-01"
-                />
-              </div>
-              <Button type="submit" size="sm" disabled={emitting || !companyId}>
-                <Send className="h-3.5 w-3.5" aria-hidden="true" />
-                {emitting ? 'Mengirim…' : 'Enqueue Event Simulasi'}
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => {
+                  setErrorMsg(null);
+                  setEmitModalOpen(true);
+                }}
+                disabled={!companyId}
+              >
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                Emit Event Simulasi
               </Button>
-            </form>
-
-            <div className="flex flex-wrap items-center gap-2">
-              {(['all', 'pending', 'retrying', 'dead_letter', 'delivered'] as const).map((st) => (
-                <button
-                  key={st}
-                  type="button"
-                  onClick={() => setStatusFilter(st)}
-                  className={`rounded-lg border px-3 py-1.5 text-xs font-medium ${
-                    statusFilter === st
-                      ? 'border-primary bg-accent text-foreground'
-                      : 'border-border bg-card text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  {st === 'all' ? 'Semua' : st}
-                </button>
-              ))}
             </div>
 
             <div className="rounded-[10px] border border-border bg-card overflow-hidden">
@@ -672,74 +646,24 @@ export function AdminIntegrationsPage() {
           </div>
         ) : tab === 'webhooks' ? (
           <div className="space-y-4">
-            <p className="text-xs text-muted-foreground">
-              <strong className="font-medium text-foreground">Webhook Endpoints:</strong> Daftarkan
-              alamat URL sistem penerima agar PeopleInsight dapat meneruskan notifikasi event
-              otomatis secara aman melalui HTTPS.
-            </p>
-            <form
-              onSubmit={handleSaveEndpoint}
-              className="rounded-[10px] border border-border bg-card p-4 space-y-3"
-            >
-              <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                <Webhook className="h-4 w-4 text-primary" aria-hidden="true" />
-                <h2>Daftarkan Webhook Endpoint (SSRF-Hardened)</h2>
-              </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs text-muted-foreground">
-                Hanya menerima <code>https://</code> atau <code>http://127.0.0.1</code>; alamat
-                metadata cloud (<code>169.254.169.254</code>) diblokir PostgreSQL. Secret disimpan
-                hanya sebagai hash <code>SHA-256</code>.
+                <strong className="font-medium text-foreground">Webhook Endpoints:</strong>{' '}
+                Alamat tujuan notifikasi event otomatis melalui HTTPS (SSRF-hardened).
               </p>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <div className="space-y-1">
-                  <label htmlFor="ep-name" className="text-xs font-medium text-foreground">
-                    Nama Endpoint
-                  </label>
-                  <Input
-                    id="ep-name"
-                    value={epName}
-                    onChange={(e) => setEpName(e.target.value)}
-                    placeholder="ERP Payroll Listener"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label htmlFor="ep-url" className="text-xs font-medium text-foreground">
-                    Target URL
-                  </label>
-                  <Input
-                    id="ep-url"
-                    value={epUrl}
-                    onChange={(e) => setEpUrl(e.target.value)}
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label htmlFor="ep-events" className="text-xs font-medium text-foreground">
-                    Event (pisah koma)
-                  </label>
-                  <Input
-                    id="ep-events"
-                    value={epEvents}
-                    onChange={(e) => setEpEvents(e.target.value)}
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label htmlFor="ep-retries" className="text-xs font-medium text-foreground">
-                    Max Retries (1–10)
-                  </label>
-                  <Input
-                    id="ep-retries"
-                    type="number"
-                    min={1}
-                    max={10}
-                    value={epRetries}
-                    onChange={(e) => setEpRetries(e.target.value)}
-                  />
-                </div>
-              </div>
-              <Button type="submit" size="sm" disabled={savingEndpoint || !companyId}>
-                {savingEndpoint ? 'Menyimpan…' : 'Simpan Webhook Endpoint'}
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => {
+                  setErrorMsg(null);
+                  setWebhookModalOpen(true);
+                }}
+                disabled={!companyId}
+              >
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                Tambah Webhook
               </Button>
-            </form>
+            </div>
 
             <div className="rounded-[10px] border border-border bg-card overflow-hidden">
               <div className="overflow-x-auto">
@@ -801,11 +725,25 @@ export function AdminIntegrationsPage() {
           </div>
         ) : (
           <div className="space-y-4">
-            <p className="text-xs text-muted-foreground">
-              <strong className="font-medium text-foreground">Synthetic API Keys:</strong> Kunci
-              akses simulasi berbatas izin (scoped) yang hanya ditampilkan satu kali saat dibuat dan
-              disimpan sebagai hash SHA-256 tanpa teks asli di database.
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs text-muted-foreground">
+                <strong className="font-medium text-foreground">API Keys Sintetis:</strong> Kunci
+                akses berbatas izin yang hanya ditampilkan sekali saat diterbitkan (disimpan sebagai
+                hash SHA-256).
+              </p>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => {
+                  setErrorMsg(null);
+                  setApiKeyModalOpen(true);
+                }}
+                disabled={!companyId}
+              >
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                Terbitkan API Key
+              </Button>
+            </div>
             {revealedKey ? (
               <div
                 role="status"
@@ -836,68 +774,6 @@ export function AdminIntegrationsPage() {
                 </p>
               </div>
             ) : null}
-
-            <form
-              onSubmit={handleIssueKey}
-              className="rounded-[10px] border border-border bg-card p-4 space-y-3"
-            >
-              <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                <KeyRound className="h-4 w-4 text-primary" aria-hidden="true" />
-                <h2>Terbitkan Synthetic API Key (Zero Plaintext Storage)</h2>
-              </div>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <div className="space-y-1">
-                  <label htmlFor="key-name" className="text-xs font-medium text-foreground">
-                    Nama API Key
-                  </label>
-                  <Input
-                    id="key-name"
-                    value={keyName}
-                    onChange={(e) => setKeyName(e.target.value)}
-                    placeholder="ERP Reporting Read-Only"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label htmlFor="key-scopes" className="text-xs font-medium text-foreground">
-                    Scopes (pisah koma)
-                  </label>
-                  <Input
-                    id="key-scopes"
-                    value={keyScopes}
-                    onChange={(e) => setKeyScopes(e.target.value)}
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label htmlFor="key-rate" className="text-xs font-medium text-foreground">
-                    Rate Limit / Menit
-                  </label>
-                  <Input
-                    id="key-rate"
-                    type="number"
-                    min={1}
-                    max={1000}
-                    value={keyRateLimit}
-                    onChange={(e) => setKeyRateLimit(e.target.value)}
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label htmlFor="key-days" className="text-xs font-medium text-foreground">
-                    Masa Berlaku (Hari)
-                  </label>
-                  <Input
-                    id="key-days"
-                    type="number"
-                    min={1}
-                    max={365}
-                    value={keyExpireDays}
-                    onChange={(e) => setKeyExpireDays(e.target.value)}
-                  />
-                </div>
-              </div>
-              <Button type="submit" size="sm" disabled={issuingKey || !companyId}>
-                {issuingKey ? 'Menerbitkan…' : 'Terbitkan API Key Sintetis'}
-              </Button>
-            </form>
 
             <div className="rounded-[10px] border border-border bg-card overflow-hidden">
               <div className="overflow-x-auto">
@@ -961,6 +837,249 @@ export function AdminIntegrationsPage() {
             </div>
           </div>
         )}
+
+        {/* Emit Outbox Event Modal */}
+        <Modal
+          open={emitModalOpen}
+          onClose={() => {
+            if (!emitting) setEmitModalOpen(false);
+          }}
+          title="Emit Event Outbox Simulasi"
+          subtitle="Catat event simulasi ke antrean outbox transaksional dengan idempotency key."
+          size="md"
+          closeButtonLabel="Tutup form emit event"
+          closeOnBackdrop={!emitting}
+          closeOnEscape={!emitting}
+          closeDisabled={emitting}
+        >
+          <form
+            onSubmit={async (e) => {
+              await handleEmitEvent(e);
+              setEmitModalOpen(false);
+            }}
+            className="space-y-3"
+          >
+            <div className="space-y-1">
+              <label htmlFor="emit-type" className="text-xs font-medium text-foreground">
+                Jenis Event Outbox
+              </label>
+              <select
+                id="emit-type"
+                name="emit_type"
+                value={emitEventType}
+                onChange={(e) => setEmitEventType(e.target.value)}
+                className="min-h-[40px] w-full rounded-lg border border-input bg-card px-3 text-xs text-foreground"
+              >
+                <option value="payroll.finalized">payroll.finalized</option>
+                <option value="employee.offboarded">employee.offboarded</option>
+                <option value="attendance.period_locked">attendance.period_locked</option>
+                <option value="reliability.audit_completed">reliability.audit_completed</option>
+              </select>
+            </div>
+            <div className="space-y-1">
+              <label htmlFor="emit-idem" className="text-xs font-medium text-foreground">
+                Idempotency Key
+              </label>
+              <Input
+                id="emit-idem"
+                value={emitIdemKey}
+                onChange={(e) => setEmitIdemKey(e.target.value)}
+                placeholder="EVT-2026-01"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setEmitModalOpen(false)}
+                disabled={emitting}
+              >
+                Batal
+              </Button>
+              <Button type="submit" size="sm" disabled={emitting || !companyId}>
+                <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                {emitting ? 'Mengirim…' : 'Enqueue Event Simulasi'}
+              </Button>
+            </div>
+          </form>
+        </Modal>
+
+        {/* Webhook Endpoint Modal */}
+        <Modal
+          open={webhookModalOpen}
+          onClose={() => {
+            if (!savingEndpoint) setWebhookModalOpen(false);
+          }}
+          title="Daftarkan Webhook Endpoint (SSRF-Hardened)"
+          subtitle="Hanya menerima https:// atau http://127.0.0.1; secret disimpan sebagai hash SHA-256."
+          size="lg"
+          closeButtonLabel="Tutup form tambah webhook"
+          closeOnBackdrop={!savingEndpoint}
+          closeOnEscape={!savingEndpoint}
+          closeDisabled={savingEndpoint}
+        >
+          <form onSubmit={handleSaveEndpoint} className="space-y-3">
+            {errorMsg ? (
+              <div
+                role="alert"
+                className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3 py-2 text-xs text-[var(--danger-text)]"
+              >
+                {errorMsg}
+              </div>
+            ) : null}
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+              <Webhook className="h-4 w-4 text-primary shrink-0" aria-hidden="true" />
+              <span>Alamat metadata cloud (<code>169.254.169.254</code>) diblokir PostgreSQL.</span>
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <label htmlFor="ep-name" className="text-xs font-medium text-foreground">
+                  Nama Endpoint
+                </label>
+                <Input
+                  id="ep-name"
+                  value={epName}
+                  onChange={(e) => setEpName(e.target.value)}
+                  placeholder="ERP Payroll Listener"
+                />
+              </div>
+              <div className="space-y-1">
+                <label htmlFor="ep-url" className="text-xs font-medium text-foreground">
+                  Target URL
+                </label>
+                <Input id="ep-url" value={epUrl} onChange={(e) => setEpUrl(e.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <label htmlFor="ep-events" className="text-xs font-medium text-foreground">
+                  Event (pisah koma)
+                </label>
+                <Input
+                  id="ep-events"
+                  value={epEvents}
+                  onChange={(e) => setEpEvents(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1">
+                <label htmlFor="ep-retries" className="text-xs font-medium text-foreground">
+                  Max Retries (1–10)
+                </label>
+                <Input
+                  id="ep-retries"
+                  type="number"
+                  min={1}
+                  max={10}
+                  value={epRetries}
+                  onChange={(e) => setEpRetries(e.target.value)}
+                />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setWebhookModalOpen(false)}
+                disabled={savingEndpoint}
+              >
+                Batal
+              </Button>
+              <Button type="submit" size="sm" disabled={savingEndpoint || !companyId}>
+                {savingEndpoint ? 'Menyimpan…' : 'Simpan Webhook Endpoint'}
+              </Button>
+            </div>
+          </form>
+        </Modal>
+
+        {/* Issue API Key Modal */}
+        <Modal
+          open={apiKeyModalOpen}
+          onClose={() => {
+            if (!issuingKey) setApiKeyModalOpen(false);
+          }}
+          title="Terbitkan Synthetic API Key (Zero Plaintext Storage)"
+          subtitle="Key hanya tampil satu kali setelah diterbitkan dan disimpan sebagai hash SHA-256."
+          size="lg"
+          closeButtonLabel="Tutup form terbitkan API key"
+          closeOnBackdrop={!issuingKey}
+          closeOnEscape={!issuingKey}
+          closeDisabled={issuingKey}
+        >
+          <form onSubmit={handleIssueKey} className="space-y-3">
+            {errorMsg ? (
+              <div
+                role="alert"
+                className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3 py-2 text-xs text-[var(--danger-text)]"
+              >
+                {errorMsg}
+              </div>
+            ) : null}
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+              <KeyRound className="h-4 w-4 text-primary shrink-0" aria-hidden="true" />
+              <span>Gunakan scope minimal sesuai kebutuhan integrasi.</span>
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <label htmlFor="key-name" className="text-xs font-medium text-foreground">
+                  Nama API Key
+                </label>
+                <Input
+                  id="key-name"
+                  value={keyName}
+                  onChange={(e) => setKeyName(e.target.value)}
+                  placeholder="ERP Reporting Read-Only"
+                />
+              </div>
+              <div className="space-y-1">
+                <label htmlFor="key-scopes" className="text-xs font-medium text-foreground">
+                  Scopes (pisah koma)
+                </label>
+                <Input
+                  id="key-scopes"
+                  value={keyScopes}
+                  onChange={(e) => setKeyScopes(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1">
+                <label htmlFor="key-rate" className="text-xs font-medium text-foreground">
+                  Rate Limit / Menit
+                </label>
+                <Input
+                  id="key-rate"
+                  type="number"
+                  min={1}
+                  max={1000}
+                  value={keyRateLimit}
+                  onChange={(e) => setKeyRateLimit(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1">
+                <label htmlFor="key-days" className="text-xs font-medium text-foreground">
+                  Masa Berlaku (Hari)
+                </label>
+                <Input
+                  id="key-days"
+                  type="number"
+                  min={1}
+                  max={365}
+                  value={keyExpireDays}
+                  onChange={(e) => setKeyExpireDays(e.target.value)}
+                />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setApiKeyModalOpen(false)}
+                disabled={issuingKey}
+              >
+                Batal
+              </Button>
+              <Button type="submit" size="sm" disabled={issuingKey || !companyId}>
+                {issuingKey ? 'Menerbitkan…' : 'Terbitkan API Key Sintetis'}
+              </Button>
+            </div>
+          </form>
+        </Modal>
 
         {/* Slide-Over Detail Drawer for Outbox Event Payload, Delivery Attempts & DLQ Replay */}
         <Modal

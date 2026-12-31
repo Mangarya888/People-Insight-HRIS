@@ -20,6 +20,7 @@ import {
 import {
   ADMIN_GROUP_ORDER,
   ADMIN_NAV_ITEMS,
+  ADMIN_QUICK_JUMP_ALIASES,
   COLLAPSIBLE_ADMIN_GROUPS,
   EMPLOYEE_BOTTOM_NAV,
   EMPLOYEE_NAV_ITEMS,
@@ -558,6 +559,28 @@ function AppShellInner({ role, pageTitle, children, isPersistent = false }: AppS
         keywords: item.keywords ?? '',
         icon: item.icon,
       }));
+      for (const alias of ADMIN_QUICK_JUMP_ALIASES) {
+        if (
+          !alias.requiredPermissions ||
+          evaluateOperationalPermissions(
+            permissions,
+            effectiveRole,
+            alias.requiredPermissions,
+            {
+              scope: alias.requiredScope ?? 'any',
+              activeCompanyId,
+            },
+          )
+        ) {
+          list.push({
+            label: getFullNavItemLabel(alias),
+            to: alias.to,
+            group: alias.group ?? 'Pintasan Modul',
+            keywords: alias.keywords ?? '',
+            icon: alias.icon,
+          });
+        }
+      }
       if (effectiveRole === 'employee') {
         list.push(
           {

@@ -280,7 +280,7 @@ describe('v2.2.0 Batch 3 + Showcase Elevation Polish', () => {
     });
 
     const tablist = screen.getByRole('tablist', { name: /Tab struktur organisasi/i });
-    expect(within(tablist).getAllByRole('tab')).toHaveLength(8);
+    expect(within(tablist).getAllByRole('tab')).toHaveLength(4);
   });
 
   it('[UI-P1-3] EmployeeCsvImportTab renders custom Indonesian drag-and-drop CSV upload zone with template button', () => {

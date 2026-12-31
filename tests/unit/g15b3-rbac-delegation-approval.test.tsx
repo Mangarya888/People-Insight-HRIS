@@ -418,7 +418,8 @@ describe('G15-B.3 — RBAC, Delegation Edit, Workflow Scope, Monitoring Dept Fil
       </AuthContext.Provider>,
     );
 
-    expect(await screen.findByLabelText(/Scope Workflow/i)).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: /Buat Alur Baru/i }));
+    expect(await screen.findByLabelText(/Cakupan Alur/i)).toBeInTheDocument();
     expect(screen.getByText(/Target Eskalasi SLA/i)).toBeInTheDocument();
   });
 });

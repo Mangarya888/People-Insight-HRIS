@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { AlertTriangle, ClipboardCheck, Download, FileSpreadsheet, RefreshCw } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { EmptyState } from '@/components/common/EmptyState';
@@ -7,6 +8,7 @@ import { PageHeader } from '@/components/common/PageHeader';
 import { StatusChip } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/ui/modal';
+import { AdminApprovalWorkflowsPage } from '@/features/approvals/AdminApprovalWorkflowsPage';
 import {
   APPROVAL_MODULE_LABELS,
   escalateOverdueApprovals,
@@ -48,11 +50,29 @@ import type {
   OvertimeRequest,
 } from '@/types/domain';
 
+type ApprovalHubTab = 'monitoring' | 'hr_queue' | 'inbox' | 'history' | 'workflows';
+
+function parseApprovalTabParam(raw: string | null): ApprovalHubTab | null {
+  if (
+    raw === 'monitoring' ||
+    raw === 'hr_queue' ||
+    raw === 'inbox' ||
+    raw === 'history' ||
+    raw === 'workflows'
+  ) {
+    return raw;
+  }
+  return null;
+}
+
 export function AdminApprovalMonitoringPage() {
   const { activeCompanyId, companies, companySwitchNonce } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
   const activeTimezone =
     (companies ?? []).find((c) => c.id === activeCompanyId)?.timezone || 'Asia/Makassar';
+  const canViewAccess = usePermission('access_control.view', 'any').allowed;
   const canEscalateAccess = usePermission('access_control.manage', 'any').allowed;
+  const canManageOrg = usePermission('organization.manage', 'any').allowed;
   const canEscalateLeave = usePermission('leave.manage', 'any').allowed;
   const canEscalateAttendance = usePermission('attendance.manage', 'any').allowed;
   const canManageOvertime = usePermission('overtime.manage', 'any').allowed;
@@ -60,10 +80,33 @@ export function AdminApprovalMonitoringPage() {
   const canEscalatePayroll = usePermission('payroll.approve', 'any').allowed;
   const canEscalate =
     canEscalateAccess || canEscalateLeave || canEscalateAttendance || canEscalatePayroll;
+  const canAccessWorkflows = canViewAccess || canEscalateAccess || canManageOrg;
 
-  const [activeTab, setActiveTab] = React.useState<
-    'monitoring' | 'hr_queue' | 'inbox' | 'history'
-  >('monitoring');
+  const urlTabParam = parseApprovalTabParam(searchParams.get('tab'));
+  const [activeTab, setActiveTab] = React.useState<ApprovalHubTab>(() => {
+    if (urlTabParam === 'workflows' && !canAccessWorkflows) return 'monitoring';
+    return urlTabParam ?? 'monitoring';
+  });
+  const userPickedTabRef = React.useRef(Boolean(urlTabParam));
+
+  React.useEffect(() => {
+    if (!urlTabParam) return;
+    if (urlTabParam === 'workflows' && !canAccessWorkflows) return;
+    userPickedTabRef.current = true;
+    setActiveTab(urlTabParam);
+  }, [urlTabParam, canAccessWorkflows]);
+
+  const handleTabChange = (next: ApprovalHubTab) => {
+    userPickedTabRef.current = true;
+    setActiveTab(next);
+    const nextParams = new URLSearchParams(searchParams);
+    if (next === 'monitoring') {
+      nextParams.delete('tab');
+    } else {
+      nextParams.set('tab', next);
+    }
+    setSearchParams(nextParams, { replace: true });
+  };
   const [rows, setRows] = React.useState<ApprovalMonitoringRow[]>([]);
   const [inboxRows, setInboxRows] = React.useState<ApprovalInboxItem[]>([]);
   const [myHistoryRows, setMyHistoryRows] = React.useState<MyApprovalHistoryRow[]>([]);
@@ -266,6 +309,18 @@ export function AdminApprovalMonitoringPage() {
       }),
     [hrLeaves, hrOvertimes, hrCorrections, employees, departments],
   );
+
+  // [SIMP-06] Default to Antrean Tindakan HR when actionable HR items exist and user hasn't picked another tab
+  React.useEffect(() => {
+    if (
+      !userPickedTabRef.current &&
+      !hrQueueLoading &&
+      unifiedHrQueueItems.length > 0 &&
+      activeTab === 'monitoring'
+    ) {
+      setActiveTab('hr_queue');
+    }
+  }, [activeTab, hrQueueLoading, unifiedHrQueueItems.length]);
   const mtta = React.useMemo(() => computeApprovalMttaHours(rows), [rows]);
   const bottleneckData = React.useMemo(() => buildApprovalBottleneckByModule(rows), [rows]);
   const activeCompanyName =
@@ -299,55 +354,57 @@ export function AdminApprovalMonitoringPage() {
   };
 
   return (
-    <AppShell role="admin" pageTitle="Monitoring Persetujuan">
+    <AppShell role="admin" pageTitle="Persetujuan">
       <div className="space-y-6">
         <PageHeader
-          title="Monitoring Persetujuan"
-          description="Pantau antrean persetujuan lintas modul, deteksi pelanggaran SLA, dan kelola riwayat eskalasi secara terkontrol."
+          title="Persetujuan"
+          description="Proses antrean tindakan HR, pantau SLA lintas modul, riwayat keputusan, dan kelola alur persetujuan."
           action={
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => handleExportSla('csv')}
-                disabled={loading || rows.length === 0}
-              >
-                <Download className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-                Ekspor CSV
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => handleExportSla('xlsx')}
-                disabled={loading || rows.length === 0}
-              >
-                <FileSpreadsheet className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-                Ekspor XLSX
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => void loadMonitoring()}
-                disabled={loading}
-              >
-                <RefreshCw className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-                Muat ulang
-              </Button>
-              {canEscalate ? (
+            activeTab !== 'workflows' ? (
+              <div className="flex flex-wrap items-center gap-2">
                 <Button
                   type="button"
+                  variant="outline"
                   size="sm"
-                  onClick={() => void handleEscalate()}
-                  disabled={escalating || overdueCount === 0}
+                  onClick={() => handleExportSla('csv')}
+                  disabled={loading || rows.length === 0}
                 >
-                  <AlertTriangle className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-                  {escalating ? 'Mengeskalasi…' : `Eskalasi Melewati SLA (${overdueCount})`}
+                  <Download className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                  Ekspor CSV
                 </Button>
-              ) : null}
-            </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handleExportSla('xlsx')}
+                  disabled={loading || rows.length === 0}
+                >
+                  <FileSpreadsheet className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                  Ekspor XLSX
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void loadMonitoring()}
+                  disabled={loading}
+                >
+                  <RefreshCw className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                  Muat ulang
+                </Button>
+                {canEscalate ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => void handleEscalate()}
+                    disabled={escalating || overdueCount === 0}
+                  >
+                    <AlertTriangle className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                    {escalating ? 'Mengeskalasi…' : `Eskalasi Melewati SLA (${overdueCount})`}
+                  </Button>
+                ) : null}
+              </div>
+            ) : undefined
           }
         />
 
@@ -390,21 +447,8 @@ export function AdminApprovalMonitoringPage() {
           <button
             type="button"
             role="tab"
-            aria-selected={activeTab === 'monitoring'}
-            onClick={() => setActiveTab('monitoring')}
-            className={`border-b-2 pb-2.5 text-sm font-medium ${
-              activeTab === 'monitoring'
-                ? 'border-primary text-foreground'
-                : 'border-transparent text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            Monitoring &amp; SLA ({rows.length})
-          </button>
-          <button
-            type="button"
-            role="tab"
             aria-selected={activeTab === 'hr_queue'}
-            onClick={() => setActiveTab('hr_queue')}
+            onClick={() => handleTabChange('hr_queue')}
             className={`border-b-2 pb-2.5 text-sm font-medium ${
               activeTab === 'hr_queue'
                 ? 'border-primary text-foreground'
@@ -416,8 +460,21 @@ export function AdminApprovalMonitoringPage() {
           <button
             type="button"
             role="tab"
+            aria-selected={activeTab === 'monitoring'}
+            onClick={() => handleTabChange('monitoring')}
+            className={`border-b-2 pb-2.5 text-sm font-medium ${
+              activeTab === 'monitoring'
+                ? 'border-primary text-foreground'
+                : 'border-transparent text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            Monitoring &amp; SLA ({rows.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
             aria-selected={activeTab === 'inbox'}
-            onClick={() => setActiveTab('inbox')}
+            onClick={() => handleTabChange('inbox')}
             className={`border-b-2 pb-2.5 text-sm font-medium ${
               activeTab === 'inbox'
                 ? 'border-primary text-foreground'
@@ -430,7 +487,7 @@ export function AdminApprovalMonitoringPage() {
             type="button"
             role="tab"
             aria-selected={activeTab === 'history'}
-            onClick={() => setActiveTab('history')}
+            onClick={() => handleTabChange('history')}
             className={`border-b-2 pb-2.5 text-sm font-medium ${
               activeTab === 'history'
                 ? 'border-primary text-foreground'
@@ -439,9 +496,26 @@ export function AdminApprovalMonitoringPage() {
           >
             Riwayat Keputusan ({myHistoryRows.length})
           </button>
+          {canAccessWorkflows ? (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'workflows'}
+              onClick={() => handleTabChange('workflows')}
+              className={`border-b-2 pb-2.5 text-sm font-medium ${
+                activeTab === 'workflows'
+                  ? 'border-primary text-foreground'
+                  : 'border-transparent text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              Atur Alur
+            </button>
+          ) : null}
         </div>
 
-        {activeTab === 'hr_queue' ? (
+        {activeTab === 'workflows' && canAccessWorkflows ? (
+          <AdminApprovalWorkflowsPage embedded />
+        ) : activeTab === 'hr_queue' ? (
           <UnifiedHrActionQueueTab
             items={unifiedHrQueueItems}
             loading={hrQueueLoading}

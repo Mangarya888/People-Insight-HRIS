@@ -48,7 +48,9 @@ const TYPE_LABEL: Record<CorrectionType, string> = {
   both_times: 'Koreksi Masuk & Pulang',
 };
 
-export function AdminAttendanceCorrectionsPage() {
+export function AdminAttendanceCorrectionsPage({
+  embedded = false,
+}: { embedded?: boolean } = {}) {
   const { activeCompanyId, companies } = useAuth();
   const activeCompany = (companies ?? []).find((c) => c.id === activeCompanyId) ?? null;
   const activeTimezone = activeCompany?.timezone ?? 'Asia/Makassar';
@@ -323,24 +325,25 @@ export function AdminAttendanceCorrectionsPage() {
     );
   };
 
-  return (
-    <AppShell role="admin" pageTitle="Koreksi Absensi">
-      <div className="space-y-6">
-        <PageHeader
-          title="Koreksi Absensi"
-          description="Tinjau perbaikan check-in/check-out karyawan beserta bukti lampiran dan riwayat audit."
-          action={
-            <div className="flex flex-wrap items-center gap-2.5">
-              <RealtimeLiveBadge status={realtimeStatus} />
-              {canExportCsv ? (
-                <Button variant="outline" size="sm" onClick={handleExportCsv} disabled={items.length === 0}>
-                  <Download className="mr-1.5 h-4 w-4" aria-hidden="true" />
-                  Ekspor CSV
-                </Button>
-              ) : null}
-            </div>
-          }
-        />
+  const content = (
+      <div className="space-y-5">
+        {!embedded ? (
+          <PageHeader
+            title="Koreksi Absensi"
+            description="Tinjau perbaikan check-in/check-out karyawan beserta bukti lampiran dan riwayat audit."
+            action={
+              <div className="flex flex-wrap items-center gap-2.5">
+                <RealtimeLiveBadge status={realtimeStatus} />
+                {canExportCsv ? (
+                  <Button variant="outline" size="sm" onClick={handleExportCsv} disabled={items.length === 0}>
+                    <Download className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                    Ekspor CSV
+                  </Button>
+                ) : null}
+              </div>
+            }
+          />
+        ) : null}
 
         {errorMsg ? (
           <div
@@ -359,46 +362,87 @@ export function AdminAttendanceCorrectionsPage() {
           </div>
         ) : null}
 
-        <div className="flex flex-wrap gap-4 border-b border-border" role="tablist">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'pending_hr'}
-            onClick={() => setTab('pending_hr')}
-            className={`border-b-2 pb-2 text-sm font-medium ${
-              tab === 'pending_hr'
-                ? 'border-primary text-foreground'
-                : 'border-transparent text-muted-foreground hover:text-foreground'
-            }`}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div
+            className={
+              embedded
+                ? 'inline-flex flex-wrap items-center gap-1 rounded-lg border border-border bg-secondary/45 p-1'
+                : 'flex flex-wrap gap-4 border-b border-border flex-1'
+            }
+            role="tablist"
+            aria-label="Filter tahap koreksi absensi"
           >
-            Menunggu HR ({pendingHr.length})
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'pending_manager'}
-            onClick={() => setTab('pending_manager')}
-            className={`border-b-2 pb-2 text-sm font-medium ${
-              tab === 'pending_manager'
-                ? 'border-primary text-foreground'
-                : 'border-transparent text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            Menunggu Atasan / Revisi ({pendingMgr.length})
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'history'}
-            onClick={() => setTab('history')}
-            className={`border-b-2 pb-2 text-sm font-medium ${
-              tab === 'history'
-                ? 'border-primary text-foreground'
-                : 'border-transparent text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            Riwayat ({historyList.length})
-          </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'pending_hr'}
+              onClick={() => setTab('pending_hr')}
+              className={
+                embedded
+                  ? `rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                      tab === 'pending_hr'
+                        ? 'bg-card text-foreground shadow-xs'
+                        : 'text-muted-foreground hover:text-foreground'
+                    }`
+                  : `border-b-2 pb-2 text-sm font-medium ${
+                      tab === 'pending_hr'
+                        ? 'border-primary text-foreground'
+                        : 'border-transparent text-muted-foreground hover:text-foreground'
+                    }`
+              }
+            >
+              Menunggu HR ({pendingHr.length})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'pending_manager'}
+              onClick={() => setTab('pending_manager')}
+              className={
+                embedded
+                  ? `rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                      tab === 'pending_manager'
+                        ? 'bg-card text-foreground shadow-xs'
+                        : 'text-muted-foreground hover:text-foreground'
+                    }`
+                  : `border-b-2 pb-2 text-sm font-medium ${
+                      tab === 'pending_manager'
+                        ? 'border-primary text-foreground'
+                        : 'border-transparent text-muted-foreground hover:text-foreground'
+                    }`
+              }
+            >
+              Menunggu Atasan / Revisi ({pendingMgr.length})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'history'}
+              onClick={() => setTab('history')}
+              className={
+                embedded
+                  ? `rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                      tab === 'history'
+                        ? 'bg-card text-foreground shadow-xs'
+                        : 'text-muted-foreground hover:text-foreground'
+                    }`
+                  : `border-b-2 pb-2 text-sm font-medium ${
+                      tab === 'history'
+                        ? 'border-primary text-foreground'
+                        : 'border-transparent text-muted-foreground hover:text-foreground'
+                    }`
+              }
+            >
+              Riwayat ({historyList.length})
+            </button>
+          </div>
+
+          {embedded && canExportCsv ? (
+            <Button variant="outline" size="sm" onClick={handleExportCsv} disabled={items.length === 0}>
+              <Download className="mr-1.5 h-4 w-4" aria-hidden="true" />
+              Ekspor CSV
+            </Button>
+          ) : null}
         </div>
 
         {showBulkSelection ? (
@@ -715,7 +759,7 @@ export function AdminAttendanceCorrectionsPage() {
                     </div>
                   ) : (
                     <p className="text-xs text-muted-foreground">
-                      Persetujuan akhir koreksi absensi memerlukan hak akses <code>attendance.manage</code>.
+                      Persetujuan akhir koreksi absensi hanya dapat dilakukan oleh admin HR yang berwenang.
                     </p>
                   )}
                 </div>
@@ -724,6 +768,13 @@ export function AdminAttendanceCorrectionsPage() {
           ) : null}
         </Modal>
       </div>
+  );
+
+  if (embedded) return content;
+
+  return (
+    <AppShell role="admin" pageTitle="Koreksi Absensi">
+      {content}
     </AppShell>
   );
 }
