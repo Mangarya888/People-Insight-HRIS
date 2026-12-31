@@ -1,13 +1,14 @@
-# PeopleInsight HRIS (v2.8.0)
+# PeopleInsight HRIS (v3.1.0)
 
 **Multi-Company Human Resource Information System & Exception-Driven HR Business Intelligence**
 
-[](https://peopleinsight.vercel.app)
-[](https://github.com/Mangarya888/People-Insight-HRIS)
-[](#)
-[](#)
+[![Release v3.1.0](https://img.shields.io/badge/release-v3.1.0-2F6660?style=flat-square)](https://github.com/Mangarya888/People-Insight-HRIS/releases/tag/v3.1.0)
+[![Live Demo](https://img.shields.io/badge/live-peopleinsight.vercel.app-13222E?style=flat-square)](https://peopleinsight.vercel.app)
+[![PostgreSQL RLS](https://img.shields.io/badge/PostgreSQL%20RLS-82%2F82%20(100%25)-2F6660?style=flat-square)](#verified-engineering--quality-metrics)
+[![Vitest](https://img.shields.io/badge/Vitest-353%2F353%20PASS-2F6660?style=flat-square)](#verified-engineering--quality-metrics)
+[![Bundle Size](https://img.shields.io/badge/entry%20bundle-392.55%20kB-13222E?style=flat-square)](#verified-engineering--quality-metrics)
 
-PeopleInsight HRIS is a production-grade, multi-entity HRIS and workforce intelligence platform built to unify daily employee operations, automated payroll, and executive HR analytics across multiple subsidiaries, timezones (`WIB`, `WITA`, `WIT`, `SGT`), and currencies (`IDR`, `SGD`).
+PeopleInsight HRIS is a production-grade, multi-entity HRIS and workforce intelligence platform built to unify daily employee operations, shift rostering, automated payroll, and executive HR analytics across multiple subsidiaries, timezones (`WIB`, `WITA`, `WIT`, `SGT`), and currencies (`IDR`, `SGD`).
 
 **Live Application:** [https://peopleinsight.vercel.app](https://peopleinsight.vercel.app)
 
@@ -15,62 +16,69 @@ PeopleInsight HRIS is a production-grade, multi-entity HRIS and workforce intell
 
 ## The Problem & Product Thesis
 
-Growing multi-entity organizations frequently manage HR across disconnected tools: attendance in biometric exports or spreadsheets, leave and overtime requests in chat apps, payroll calculations done manually at month-end, and executive summaries compiled after problems have already compounded.
+Growing multi-entity organizations frequently manage HR across disconnected tools: attendance in biometric exports or spreadsheets, shift coverage in chat threads, leave and overtime requests in ad-hoc forms, payroll calculations done manually at month-end, and executive summaries compiled after problems have already compounded.
 
 Most entry-level HRIS tools act solely as passive record-keeping databases. **PeopleInsight HRIS** was designed around three engineering and product principles:
 
-1. **Exception-Driven HR BI over Passive Dashboards:** Instead of forcing HR teams to hunt through tables, the workspace surfaces live daily anomalies (*Absent*, *Late*, *Unscheduled*, *SLA-breaching Approvals*), 60-day contract/probation expiry radars, and approval bottleneck metrics (*Mean Time To Approve*) right on the front page.
-2. **Native Multi-Company & Multi-Currency Isolation:** A single user can hold distinct roles across multiple legal entities (for example, `Finance Approver` in Bali HQ and `Company Admin` in Singapore) with instant company switching, timezone-aware shift evaluation, and strict currency separation (`IDR` vs `SGD`) in group consolidation.
-3. **Database-First Zero-Trust Security:** Access control is enforced at the PostgreSQL layer—not just in frontend routes—with 100% Row-Level Security coverage and real-time session revocation when an account is suspended.
+1. **Exception-Driven HR BI over Passive Dashboards:** Instead of forcing HR teams to hunt through tables, the workspace surfaces live daily anomalies (*Absent by Shift*, *Late*, *Unclosed Check-Out*, *SLA-Breaching Approvals*), 60-day contract/probation expiry radars at both company and group levels, pre-payroll readiness checks, and approval bottleneck metrics (*Mean Time To Approve*) right where action is taken.
+2. **Native Multi-Company & Multi-Currency Isolation:** A single user can hold distinct roles across multiple legal entities (for example, `Finance Approver` in Bali HQ and `Company Admin` in Singapore) with instant company switching, company-timezone shift evaluation, per-company holiday calendars, and strict currency separation (`IDR` vs `SGD`) in group consolidation.
+3. **Database-First Zero-Trust Security:** Access control is enforced at the PostgreSQL layer—not just in frontend routes—with 100% Row-Level Security coverage, hardened `SECURITY DEFINER` RPCs, strict CORS allowlisting, anti-privilege-escalation checks, and real-time session revocation when an account is suspended.
 
 ---
 
 ## Verified Engineering & Quality Metrics
 
-| Engineering Pillar | Verified Production Status (`v2.8.0`) |
+| Engineering Pillar | Verified Production Status (`v3.1.0`) |
 | :--- | :--- |
-| **Database Schema** | 40 sequential PostgreSQL migrations (`0001`–`0040`) on Supabase |
-| **Row-Level Security (RLS)** | **81 / 81** public tables protected with active RLS policies (`100%`) |
-| **Server-Side Functions** | **217 / 217** `SECURITY DEFINER` functions hardened with locked `search_path` |
-| **Automated Test Suite** | **70 / 70** test suites, **303 / 303** Vitest unit tests passing |
+| **Database Schema** | **44** sequential PostgreSQL migrations (`0001`–`0044`) on Supabase |
+| **Row-Level Security (RLS)** | **82 / 82** public tables protected with active RLS policies (`100%`) |
+| **Server-Side Functions** | **226 / 226** `SECURITY DEFINER` functions hardened with locked `search_path` |
+| **Account Lifecycle Edge Function** | `admin-account-lifecycle` **v4** (strict CORS allowlist, `group_admin` anti-escalation guard, proactive JWT refresh) |
+| **Automated Test Suite** | **81 / 81** test files, **353 / 353** Vitest unit tests passing (`100%`) |
 | **Static Analysis** | `0` TypeScript errors (`tsc --noEmit`), `0` ESLint errors/warnings |
-| **Production Bundle** | `389.18 kB` entry JS chunk (`< 500 kB` budget), `0` horizontal overflow |
-| **Code Hygiene** | `0` `console.log`, `0` `dangerouslySetInnerHTML`, `0` hardcoded hex in TSX |
-| **Live E2E Audit Score** | **9.5 / 10** (Production-Ready, `0` P0 blockers across 3 live entities) |
+| **Production Bundle** | **`392.55 kB`** entry JS chunk (`123.44 kB` gzip, `< 500 kB` budget) |
+| **Responsive & Preview Hygiene** | `0` horizontal overflow (`1280×800`, `1366×768`, `390×844`), `0` `<iframe>` PDF previews |
+| **Code & Security Hygiene** | `0` hardcoded hex in TSX, `0` `window.alert`/`confirm`, `0` `dangerouslySetInnerHTML`, HSTS + strict CSP (`vercel.json`) |
+| **Information Architecture** | **16-menu** streamlined sidebar (`12` visible on load, `0` clipping, `0` duplicate icons, `5` backward-compatible redirects) |
+| **Live Production Audit (`v3.1.0`)** | **100% PASS** across Desktop & Mobile (`0` app HTTP `4xx/5xx`, `0` uncaught JS errors, `0` bugs) |
 
 ---
 
 ## Core Capabilities
 
-### 1. Exception-Driven HR BI & Multi-Entity Group Consolidation
-- **Daily Attendance Exception Panel:** Real-time 4-tab triage (*Not Checked In*, *Late*, *No Shift Assigned*, *All Anomalies*) for immediate operational follow-up.
-- **Interactive KPI Strip & Drill-Downs:** Single-row editorial `KpiStrip` metrics that deep-link into pre-filtered operational views via URL query parameters.
-- **Workforce Analytics (`/admin/analytics`):** Interactive department cross-filtering, Month-over-Month (MoM) deltas, Top 5 Attendance Risk ranking, overtime-to-payroll cost ratio, and an automated **Contract & Probation Expiry Radar (`<= 60 days`)**.
-- **Group Executive Dashboard (`/admin/group`):** Cross-entity horizontal bar comparisons with one-click entity drill-down (`switchCompany`) and clean multi-currency totals (`IDR` and `SGD` separated accurately).
-- **Approval Operations Monitoring:** Tracks *Mean Time To Approve* (MTTA in hours), identifies approval bottlenecks by stage/department, and supports CSV/XLSX export.
+### 1. Exception-Driven HR BI, Shift-Aware Triage & Group Consolidation (`v3.0.0`)
+- **Shift-Aware Morning Triage (`/admin/dashboard`):** Cross-references today's `employee_schedules` to separate genuinely absent morning staff from scheduled afternoon/night shifts and `Day Off` staff, paired with 1-click **WhatsApp (`wa.me`)** & **Copy Phone** follow-up actions and an auto-collapsing `HrQuickStartGuide` once setup milestones are complete.
+- **Unified HR Actionable Queue (`/admin/approval-monitoring`):** Auto-defaults to **`Antrean Tindakan HR`** whenever pending HR-stage leaves, overtime, or attendance corrections exist—combining cross-module filtering, bulk actions, SLA monitoring, *Mean Time To Approve* (MTTA), and workflow management in one workspace.
+- **Visual 7-Day Roster Matrix & Standby Picker (`/admin/workforce-scheduling`):** Toggle between **`Matriks Mingguan`** (Employee × Mon–Sun grid) and **`Tabel Daftar`**, with an inline **"Rekomendasi Pengganti Hari Ini"** standby picker inside the cell edit modal and a slide-over `Riwayat` audit drawer.
+- **Per-Company Holiday Calendar (`0044`):** Dedicated `public.company_holidays` table with RLS and localized holiday presets (`Indonesia` / `Singapura`) per legal entity.
+- **Group Executive Radar & Contextual Drill-Down (`/admin/group-dashboard`):** Surfaces cross-entity **Contract & Probation Expiry Radar (`<= 60 days`)**, defaults to hiding zero-staff entities, keeps `IDR` and `SGD` strictly separated, and lets executives jump directly into an entity's **`Ringkasan`**, **`Analitik`**, or **`Payroll`** view.
 
-### 2. Database-First RBAC & Real-Time Account Lifecycle
+### 2. Streamlined 16-Menu Information Architecture & UX Simplification (`v3.1.0` — `SIMP-01..10`)
+- **Zero-Clipping 16-Menu Sidebar:** Consolidated 4 tightly coupled sibling pages into clean parent tabs (`Verifikasi Dokumen` → `Karyawan`, `Koreksi Absensi` → `Absensi`, `Kebijakan & Saldo` → `Izin & Cuti`, `Atur Alur` → `Persetujuan`) with `Sistem & Pengaturan` collapsed by default so all 12 daily modules fit cleanly at `1280×800` and `1366×768` with `0` top-label clipping and `0` duplicate icons.
+- **100% Backward-Compatible URL Redirects & `Ctrl+K` Quick Jump:** Legacy routes (`/admin/group`, `/admin/documents`, `/admin/attendance-corrections`, `/admin/leave-management`, `/admin/approval-workflows`) redirect cleanly to their parent tabs behind identical RBAC guards, while `Ctrl+K` surfaces instant module tab shortcuts.
+- **Low-Clutter Operational Screens:**
+  - `Struktur Organisasi`: Slimmed to 4 focused tabs (`Pohon Organisasi`, `Unit & Cabang`, `Departemen & Jabatan`, `Penugasan & Atasan`) with clean sub-toggles and `0` raw `<code>` tags.
+  - `Payroll & Pajak`: Slimmed to 5 tabs with a 1-line `PayrollWorkflowStepper` + `Panduan` toggle, collapsible `Ringkasan per Departemen`, and responsive HTML payslip preview (`0` `<iframe>`).
+  - `Hak Akses`: 4 tabs with structured Indonesian badges in `Audit Log RBAC` (`0` raw JSON dumps).
+  - Modal-based creation workflows in `Perusahaan`, `Integrasi & Reliabilitas`, and `Atur Alur Persetujuan`, plus jargon-free plain-Indonesian copy in `Manajemen Data` and `Pengaturan Kantor`.
+
+### 3. Payroll Readiness, Statutory Hardening & Bulk Operations
+- **Pre-Payroll Readiness Strip & Net Variance (`Δ %`):** Non-blocking pre-flight checks on `/admin/payroll` highlight pending requests, past unclosed check-outs, and employees missing salary/PTKP setup before draft generation, paired with **`Δ vs Periode Lalu`** variance badges in draft tables and the record inspector.
+- **Hardened Statutory Payroll Engine (`0042`):** Idempotent mid-month prorata lookup (`effective_from <= period_end`), accurate financial computation for `post_lock_adjustment_queue` rows, fixed/variable custom payroll components (with 5 Indonesian presets & PPh 21 taxability flags), BPJS & PPh 21 calculations, `Draft -> Final -> Paid` immutability, and responsive HTML + native PDF payslips.
+- **Zero-Dependency Bulk Attendance Import (`CSV` & `.xlsx`):** Parses up to 1,000 rows per batch with localized aliases, timezone-aware shift evaluation (`compute_shift_window_tz`), `skip` / `overwrite` duplicate modes, locked-period protection, and automatic analytics refresh.
+- **13-Template Report Export Center (`/admin/data`):** Dynamic date ranges + quick presets with in-app **Preview, CSV, XLSX, and PDF** exports, `report_export_logs` auditing, and PII scrubbing (excluding raw GPS coordinates and sensitive medical notes).
+
+### 4. Mobile-First Employee Self-Service (`390×844`) & Manager Workflows
+- **9 Mobile-Optimized Views (`0` horizontal overflow):** Dashboard, Attendance, Attendance Corrections, Leaves, Overtime, Digital Payslips, Team Approvals, Profile, and Settings.
+- **Overnight vs Forgot-Checkout Disambiguation (`UX-1`):** Explicitly detects unclosed prior-day sessions (`Sesi kemarin belum check-out`) with two clear paths (`Check-out Shift Malam` vs `Lupa Check-out Kemarin → Ajukan Koreksi` with automatic `?date=&type=missing_checkout` form prefill) and classifies past unclosed records as **`Belum Check-out`**.
+- **Resilient Geofenced Check-In (`UX-6`):** Auto-retries indoor GPS warm-up once when accuracy exceeds `50 m`, provides a 1-tap escape hatch to Attendance Corrections, evaluates office radius against the active company timezone, and stores selfie photos in private Storage via short-lived signed URLs.
+- **Backdated `H-7` Sick & Emergency Leave (`0043`):** Allows employees to file **Sakit** or emergency **Izin Pribadi** up to 7 days back on unlocked periods (while keeping regular **Cuti Tahunan** locked to `>= today`), with an inline **`Sisa kuota tersedia`** pill right in the request form.
+- **Rich Manager Approval Inbox (`/employee/approvals`):** Defaults to `Kotak Masuk Persetujuan` hydrated with leave dates, duration, reasons, bulk approval support, and live **`Bentrok Tim`** same-department overlap warnings.
+
+### 5. Database-First RBAC, Account Lifecycle (`v4`) & Resilience (`v2.9.0`–`v2.9.1`)
 - **6 Granular Roles:** `Group Executive / Super Admin`, `Company Admin`, `Finance Approver`, `Department Manager`, `Scoped HR Operator`, and `Employee Self-Service (ESS)`.
-- **Strict Scope Isolation:** Every non-global permission grant is bound to `company_id`, and `department_manager` visibility is enforced directly in PostgreSQL RLS (`employee.view`).
-- **In-App Account Provisioning (`admin-account-lifecycle` v2):** Admins can create login accounts alongside employee onboarding, trigger password resets, enforce first-login password updates (`must_change_password`), and suspend or reactivate accounts in-app.
-- **Real-Time Session Revocation:** Suspending a user immediately invokes `internal_revoke_user_sessions(uuid)` and flags `is_current_user_suspended()`, terminating active sessions to `/login` with a clear suspension notice.
-- **Proactive JWT Refresh:** Edge Function calls inspect token expiry (`<= 60s`) for proactive refresh and perform a single automatic retry on `401`.
-
-### 3. Mobile-First Employee Self-Service (ESS)
-- **9 Mobile-Optimized Views (`390×844`, 0 horizontal overflow):** Dashboard, Attendance, Leaves, Overtime, Attendance Corrections, Digital Payslips, Delegated Approvals, Real-Time Notifications, and Account Settings.
-- **Geofenced GPS + Selfie Check-In:** Validates employee coordinates against office radius (rejecting out-of-range check-ins with exact distance) and stores selfie evidence in private Supabase Storage (`attendance-photos`) served via short-lived signed URLs.
-- **Delegated Approval Inbox (`/employee/approvals`):** Defaults to the unified approval engine inbox with `?tab=` deep-linking and automatic legacy queue fallback.
-
-### 4. Bulk Operations, Payroll Engine & Export Catalog
-- **Zero-Dependency Bulk Attendance Import (`v2.6.1`):** Parses CSV and OOXML Excel (`.xlsx`) files up to 1,000 rows per batch with localized column aliases, timezone-aware shift lateness calculation (`compute_shift_window_tz`), `skip` / `overwrite` duplicate modes, locked-period protection, and automatic analytics fact table refresh.
-- **Bulk Shift & Copy Schedule:** Mass-assign shifts and replicate monthly schedules across periods without conflicts.
-- **Bulk Approval & Leave Balance Ledger:** Multi-select approvals for leaves, overtime, and attendance corrections with atomic leave ledger deductions.
-- **Custom Payroll Components & Itemized PDF Payslips (v2):** Supports fixed/variable custom allowances (with 5 Indonesian presets and PPh 21 taxability flags), bulk component assignment, BPJS & PPh 21 calculations, double-submit guards (`submittingRef` + busy lock), and `Draft -> Final -> Paid` period locking.
-- **13-Template Report Export Center (`/admin/data`):** Dynamic date ranges + 4 quick presets with in-app **Preview, CSV, XLSX, and PDF** exports, audit logging (`report_export_logs`), and PII scrubbing (excluding raw GPS coordinates and medical notes).
-
-### 5. Editorial Anti-Slop Design (`v2.7.0`) & Atmospheric Glass Atelier Login (`v2.8.0`)
-- **Typography & Palette:** Self-hosted `Plus Jakarta Sans` and `IBM Plex Mono` paired with a restrained *Prussian & Celadon* palette (`#13222E`, `#2F6660`, `#98C4BA`, `#F4F7F6`) and a persistent 6-pillar mini-rail shell (`PersistentAppShell`).
-- **Time-Aware Login Experience (`/login`):** Features a 5-phase diurnal sky, automatic dusk-to-dawn glass polarity switching, a 2D interactive canvas (*Glass Sun-Glint* by day, *Organic Fireflies* from dusk to dawn), a BI diurnal spark-curve, interactive timezone chips (`WIB` / `WITA` / `WIT` / `SGT`), and a compact form-only centered mobile layout (`<= 767px`).
+- **Zero-Trust Account Lifecycle (`admin-account-lifecycle` v4):** In-app provisioning, temporary password generation, forced first-login password updates (`must_change_password`), suspension with immediate session revocation (`internal_revoke_user_sessions`), `group_admin` anti-privilege-escalation enforcement, and strict CORS allowlisting (`STATIC_ALLOWED_ORIGINS` + `ALLOWED_ORIGINS`).
+- **Frontend Production Resilience:** React `ErrorBoundary` wrapping both the application root and `AppShell` outlet, stale-permission `/403` flash guard during company switches, HSTS + hardened CSP security headers in `vercel.json`, and self-hosted *Prussian & Celadon* editorial typography (`Plus Jakarta Sans` + `IBM Plex Mono`) with the **Time-Aware Atmospheric Glass Atelier Login (`/login`)**.
 
 ---
 
@@ -79,17 +87,17 @@ Most entry-level HRIS tools act solely as passive record-keeping databases. **Pe
 ```mermaid
 flowchart LR
     subgraph Client["Frontend (React + TypeScript + Vite)"]
-        UI["Editorial Admin BI & Mobile ESS"]
-        AUTH["AuthContext + Proactive JWT Refresh"]
+        UI["16-Menu Editorial Admin BI & Mobile ESS"]
+        AUTH["AuthContext + Switch Guard + ErrorBoundary"]
         PARSER["Zero-Dep CSV & OOXML .xlsx Parser"]
     end
 
     subgraph Supabase["Supabase Cloud (Singapore)"]
-        PG["PostgreSQL (40 Migrations, 81/81 RLS)"]
-        RPC["217 Hardened SECURITY DEFINER RPCs"]
-        RT["Realtime Engine (5 Live Tables)"]
-        EF["Edge Function: admin-account-lifecycle v2"]
-        ST["Private Buckets (Signed URLs)"]
+        PG["PostgreSQL (44 Migrations, 82/82 RLS)"]
+        RPC["226 Hardened SECURITY DEFINER RPCs"]
+        RT["Realtime Engine (Live Operational Tables)"]
+        EF["Edge Function: admin-account-lifecycle v4"]
+        ST["Private Buckets (Short-Lived Signed URLs)"]
     end
 
     UI --> AUTH
@@ -103,37 +111,18 @@ flowchart LR
 ```
 
 ### Tech Stack
-- **Frontend:** React, TypeScript, Vite, Tailwind CSS, Recharts, `@fontsource/plus-jakarta-sans`, `@fontsource/ibm-plex-mono`
+- **Frontend:** React, TypeScript (`strict`), Vite, Tailwind CSS, Recharts, jsPDF, `@fontsource/plus-jakarta-sans`, `@fontsource/ibm-plex-mono`
 - **Backend & Database:** Supabase (PostgreSQL, Row-Level Security, Realtime, Private Storage, Deno Edge Functions)
-- **Testing & Tooling:** Vitest, Testing Library, ESLint, TypeScript (`strict`)
-- **Deployment:** Vercel (Frontend) + Supabase Cloud (Backend)
-
----
-
-## Visual Showcase
-
-> Drop screenshots or short GIF captures into `docs/assets/` using the filenames below to render the visual gallery directly on GitHub.
-
-| View | Preview Path |
-| :--- | :--- |
-| **Atmospheric Glass Atelier Login (`v2.8.0`)** | `docs/assets/login-atelier.png` |
-| **Admin Dashboard & Daily Exception Panel** | `docs/assets/admin-dashboard-bi.png` |
-| **Multi-Company Group Consolidation (`IDR` / `SGD`)** | `docs/assets/group-dashboard.png` |
-| **Mobile ESS & Geofenced Attendance (`390×844`)** | `docs/assets/mobile-ess.png` |
+- **Testing & Tooling:** Vitest, Testing Library, ESLint, TypeScript
+- **Deployment:** Vercel (Frontend + HSTS/CSP Security Headers) + Supabase Cloud (Backend)
 
 ---
 
 ## Live Production Sandbox Overview
 
-The live deployment at [peopleinsight.vercel.app](https://peopleinsight.vercel.app) is populated end-to-end through the web UI (zero SQL seed scripts) under a synthetic multi-entity holding group **`PeopleInsight Holdings (GRP-E2E)`**:
+The live deployment at [peopleinsight.vercel.app](https://peopleinsight.vercel.app) showcases multi-entity operations under **`PeopleInsight Holdings (GRP-E2E)`** across multiple legal entities (`PI-HQ` in `IDR · WITA`, `PI-JKT` in `IDR · WIB`, and `PI-SG` in `SGD · SGT`) with live attendance logs, shift schedules, pending approval queues, and finalized multi-currency payroll periods (`2026-06` & `2026-07`).
 
-| Entity Code | Subsidiary | Currency & Timezone | Active Staff | Attendance Records (`2026-06..12`) | Finalized Payroll (`2026-06` & `2026-07`) |
-| :--- | :--- | :--- | :---: | :---: | :--- |
-| `PI-HQ` | Bali HQ | `IDR` · `Asia/Makassar` (WITA) | 8 | 778 (CSV + Live GPS/Selfie) | Rp 131,985,554 |
-| `PI-JKT` | PT PeopleInsight Jakarta | `IDR` · `Asia/Jakarta` (WIB) | 3 | 450 (Excel `.xlsx` Import) | Rp 57,900,636 |
-| `PI-SG` | PeopleInsight Singapore Pte Ltd | `SGD` · `Asia/Singapore` (SGT) | 2 | 300 (CSV Import + Overwrite) | SGD 13,960 |
-
-*For security, demo credentials are intentionally omitted from this public repository. For a guided walkthrough or temporary sandbox access, please reach out directly.*
+*For security, account credentials are intentionally excluded from this public repository. For a guided walkthrough or temporary sandbox access, please reach out directly.*
 
 ---
 
@@ -141,7 +130,7 @@ The live deployment at [peopleinsight.vercel.app](https://peopleinsight.vercel.a
 
 ### Prerequisites
 - Node.js `18+` and npm
-- A Supabase project configured with migrations `0001`–`0040` and the `admin-account-lifecycle` Edge Function
+- A Supabase project configured with migrations `0001`–`0044` and the `admin-account-lifecycle` Edge Function (`v4`)
 
 ### Setup
 ```bash
@@ -152,9 +141,9 @@ cd People-Insight-HRIS
 # 2. Install dependencies
 npm install
 
-# 3. Configure environment variables (never commit .env)
-cp .env.example .env
-# Populate VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY
+# 3. Configure environment variables (placeholders only; never commit .env.local)
+cp .env.example .env.local
+# Populate VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY
 
 # 4. Run development server
 npm run dev
@@ -164,14 +153,17 @@ npm run dev
 ```bash
 npm run typecheck   # TypeScript strict check (0 errors)
 npm run lint        # ESLint check (0 errors, 0 warnings)
-npm test            # Vitest suite (70 files, 303 tests)
-npm run build       # Production Vite bundle
+npm test            # Vitest suite (81 files, 353 tests)
+npm run build       # Production Vite bundle (392.55 kB entry chunk)
 ```
 
 ---
 
 ## Release Highlights
 
+- **`v3.1.0`** — *UX Simplification (`SIMP-01..10`)*: 16-menu zero-clipping Sidebar IA with 5 backward-compatible redirects & `Ctrl+K` shortcuts, 4-tab `Struktur Organisasi`, 5-tab `Payroll & Pajak` with 1-line stepper & collapsed department summary, structured Indonesian `Audit Log RBAC`, slide-over schedule history drawer, modal creation workflows, and clean Indonesian operational copy.
+- **`v3.0.0`** — *Real-User Daily Operations & Field Comfort (Wave A / B / C)*: Shift-aware morning triage with WhatsApp/Copy Phone actions, overnight vs forgot-checkout disambiguation, GPS indoor retry, rich Manager approvals with `Bentrok Tim` alerts, Pre-Payroll Readiness Strip & `Δ %` net variance, Group Contract Expiry Radar & contextual drill-down, backdated `H-7` sick/emergency leave (`0043`), Visual 7-Day Roster Matrix + standby picker, Unified HR Actionable Queue, and Per-Company Holiday Calendar (`0044`).
+- **`v2.9.0 – v2.9.1`** — *Security, Statutory & Production Resilience Hardening*: Edge Function `v4` (`group_admin` anti-escalation + strict CORS allowlist), migration `0042` idempotent mid-month prorata & post-lock adjustments, React `ErrorBoundary`, HSTS/CSP headers, responsive HTML payslip preview (`0` `<iframe>`), and company-timezone ESS queries.
 - **`v2.8.0`** — *Atmospheric Glass Atelier* login redesign (5-phase diurnal sky, sun-glint & firefly canvas, BI diurnal curve, timezone chips, compact mobile-only form view).
 - **`v2.7.0 – v2.7.1`** — *Anti-Slop Design Elevation* (`KpiStrip`, self-hosted typography, hairline banners, left-border callouts) and E2E simulation UX refinements.
 - **`v2.6.1`** — Zero-dependency bulk CSV/XLSX attendance import with shift-aware lateness calculation and locked-period guards.
