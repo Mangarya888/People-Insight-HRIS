@@ -191,14 +191,14 @@ describe('Responsive HTML Payslip Preview (desktop & mobile without iframe)', ()
     );
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /Pratinjau PDF/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Pratinjau Slip/i })).toBeInTheDocument();
     });
     // Ensure details loaded
     await waitFor(() => {
       expect(screen.getByText(/Potongan Kasbon/i)).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /Pratinjau PDF/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Pratinjau Slip/i }));
     const dialog = screen.getByRole('dialog');
 
     expect(within(dialog).queryByTitle('Pratinjau Slip Gaji PDF')).not.toBeInTheDocument();

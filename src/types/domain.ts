@@ -21,6 +21,7 @@ export interface EmployeeDocument {
     id: string;
     employee_code: string;
     full_name: string;
+    department_id?: string | null;
   } | null;
 }
 
@@ -37,6 +38,7 @@ export interface SalaryComponent {
     id: string;
     employee_code: string;
     full_name: string;
+    department_id?: string | null;
   } | null;
 }
 
@@ -206,6 +208,7 @@ export interface AttendanceRecord {
     id: string;
     employee_code: string;
     full_name: string;
+    department_id?: string | null;
   } | null;
   department?: {
     id: string;
@@ -278,6 +281,7 @@ export interface LeaveRequest {
     id: string;
     employee_code: string;
     full_name: string;
+    department_id?: string | null;
   } | null;
   assigned_manager?: {
     id: string;
@@ -1311,6 +1315,7 @@ export interface EmployeeTaxProfile {
     id: string;
     employee_code: string;
     full_name: string;
+    department_id?: string | null;
   } | null;
 }
 
@@ -1492,6 +1497,7 @@ export interface EmployeeOffboardingSummary {
     id: string;
     employee_code: string;
     full_name: string;
+    department_id?: string | null;
   } | null;
 }
 

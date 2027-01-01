@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Modal } from '@/components/ui/modal';
 import {
   approvalWorkflowFormSchema,
+  slugifyWorkflowCode,
   type ApprovalStepFormValues,
 } from '@/features/approvals/approvalEngineSchemas';
 import {
@@ -65,6 +66,7 @@ export function AdminApprovalWorkflowsPage({ embedded = false }: { embedded?: bo
 
   // Builder form state
   const [workflowCode, setWorkflowCode] = React.useState('leave_custom');
+  const [codeManuallyEdited, setCodeManuallyEdited] = React.useState(false);
   const [moduleType, setModuleType] = React.useState<ApprovalModuleType>('leave');
   const [name, setName] = React.useState('');
   const [description, setDescription] = React.useState('');
@@ -77,6 +79,7 @@ export function AdminApprovalWorkflowsPage({ embedded = false }: { embedded?: bo
 
   const openNewBuilder = () => {
     setWorkflowCode('leave_custom');
+    setCodeManuallyEdited(false);
     setModuleType('leave');
     setName('');
     setDescription('');
@@ -86,6 +89,22 @@ export function AdminApprovalWorkflowsPage({ embedded = false }: { embedded?: bo
     setSteps([DEFAULT_STEP]);
     setErrorMsg(null);
     setBuilderOpen(true);
+  };
+
+  const handleNameChange = (nextName: string) => {
+    setName(nextName);
+    if (!codeManuallyEdited) {
+      const slug = slugifyWorkflowCode(nextName, moduleType);
+      setWorkflowCode(slug || `${moduleType}_custom`);
+    }
+  };
+
+  const handleModuleTypeChange = (nextModule: ApprovalModuleType) => {
+    setModuleType(nextModule);
+    if (!codeManuallyEdited) {
+      const slug = slugifyWorkflowCode(name, nextModule);
+      setWorkflowCode(slug || `${nextModule}_custom`);
+    }
   };
 
   const loadWorkflows = React.useCallback(async () => {
@@ -140,6 +159,7 @@ export function AdminApprovalWorkflowsPage({ embedded = false }: { embedded?: bo
 
   const handleCloneToBuilder = (wf: ApprovalWorkflowWithSteps) => {
     setWorkflowCode(wf.workflow_code);
+    setCodeManuallyEdited(true);
     setModuleType(wf.module_type);
     setName(wf.name);
     setDescription(wf.description ?? '');
@@ -389,6 +409,18 @@ export function AdminApprovalWorkflowsPage({ embedded = false }: { embedded?: bo
               </div>
             ) : null}
 
+            <div className="space-y-1">
+              <label htmlFor="wf-name" className="text-xs font-medium text-foreground">
+                Nama Alur *
+              </label>
+              <Input
+                id="wf-name"
+                value={name}
+                onChange={(e) => handleNameChange(e.target.value)}
+                placeholder="Contoh: Persetujuan Cuti Multi-Tahap"
+              />
+            </div>
+
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1">
                 <label htmlFor="wf-code" className="text-xs font-medium text-foreground">
@@ -397,9 +429,15 @@ export function AdminApprovalWorkflowsPage({ embedded = false }: { embedded?: bo
                 <Input
                   id="wf-code"
                   value={workflowCode}
-                  onChange={(e) => setWorkflowCode(e.target.value)}
+                  onChange={(e) => {
+                    setCodeManuallyEdited(true);
+                    setWorkflowCode(e.target.value);
+                  }}
                   placeholder="leave_default"
                 />
+                <p className="text-[11px] text-muted-foreground">
+                  Otomatis dibuat dari Nama Alur (huruf kecil &amp; underscore); dapat diedit manual.
+                </p>
               </div>
               <div className="space-y-1">
                 <label htmlFor="wf-module" className="text-xs font-medium text-foreground">
@@ -409,7 +447,7 @@ export function AdminApprovalWorkflowsPage({ embedded = false }: { embedded?: bo
                   id="wf-module"
                   name="workflow_module_type"
                   value={moduleType}
-                  onChange={(e) => setModuleType(e.target.value as ApprovalModuleType)}
+                  onChange={(e) => handleModuleTypeChange(e.target.value as ApprovalModuleType)}
                   className="min-h-[40px] w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"
                 >
                   <option value="leave">Izin &amp; Cuti</option>
@@ -418,18 +456,6 @@ export function AdminApprovalWorkflowsPage({ embedded = false }: { embedded?: bo
                   <option value="payroll">Payroll</option>
                 </select>
               </div>
-            </div>
-
-            <div className="space-y-1">
-              <label htmlFor="wf-name" className="text-xs font-medium text-foreground">
-                Nama Alur *
-              </label>
-              <Input
-                id="wf-name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Contoh: Persetujuan Cuti Multi-Tahap"
-              />
             </div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

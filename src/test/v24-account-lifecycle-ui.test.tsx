@@ -367,12 +367,16 @@ describe('v2.4 Fase 2B — Account Lifecycle Service, Modal, Directory Badges & 
       });
     });
 
-    // 2. Suspend account
+    // 2. Suspend account (inline 2-click confirmation + immediate Status Akses update)
     invokeMock.mockResolvedValueOnce({
       data: { user_id: 'u-emp-2', is_suspended: true },
       error: null,
     });
     fireEvent.click(within(dialog).getByRole('button', { name: /Tangguhkan Akses Login/i }));
+    expect(
+      within(dialog).getByRole('button', { name: /Ya, Tangguhkan Akses/i }),
+    ).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: /Ya, Tangguhkan Akses/i }));
     await waitFor(() => {
       expect(invokeMock).toHaveBeenCalledWith('admin-account-lifecycle', {
         body: {
@@ -383,6 +387,7 @@ describe('v2.4 Fase 2B — Account Lifecycle Service, Modal, Directory Badges & 
         },
       });
     });
+    expect(within(dialog).getByText('Ditangguhkan')).toBeInTheDocument();
 
     // 3. Inline 2-click Reset Password (0 window.confirm) -> shows credential card
     invokeMock.mockResolvedValueOnce({

@@ -73,3 +73,30 @@ export const approvalWorkflowFormSchema = z
 
 export type ApprovalWorkflowFormValues = z.infer<typeof approvalWorkflowFormSchema>;
 export type ApprovalStepFormValues = z.infer<typeof approvalStepSchema>;
+
+/**
+ * Generates a valid lowercase snake_case workflow code (`^[a-z][a-z0-9_]{1,59}$`)
+ * from a human-readable Indonesian/English workflow title.
+ */
+export function slugifyWorkflowCode(name: string, fallbackPrefix = 'wf'): string {
+  const normalized = name
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/_+/g, '_')
+    .replace(/^_+|_+$/g, '');
+
+  if (!normalized) return '';
+
+  const safePrefix = fallbackPrefix.toLowerCase().replace(/[^a-z]/g, '') || 'wf';
+  let candidate = /^[a-z]/.test(normalized) ? normalized : `${safePrefix}_${normalized}`;
+  if (candidate.length < 2) {
+    candidate = `${safePrefix}_${candidate}`;
+  }
+  candidate = candidate.slice(0, 60).replace(/_+$/g, '');
+  if (candidate.length < 2) {
+    return `${safePrefix}_custom`;
+  }
+  return candidate;
+}

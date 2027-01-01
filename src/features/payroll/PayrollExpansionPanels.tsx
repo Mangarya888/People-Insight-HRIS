@@ -945,7 +945,7 @@ export function PayrollBankBatchPanel({
       onToast(
         res.replayed
           ? `Replay idempoten: Bank Batch CSV tersedia (SHA-256: ${res.payload_sha256.slice(0, 12)}…).`
-          : `Bank Batch CSV sintetis berhasil dibuat (${res.row_count} baris · SHA-256: ${res.payload_sha256.slice(0, 12)}…).`,
+          : `Bank Batch CSV berhasil dibuat (${res.row_count} baris · SHA-256: ${res.payload_sha256.slice(0, 12)}…).`,
       );
       await onRefresh();
     } catch (err) {
@@ -987,7 +987,7 @@ export function PayrollBankBatchPanel({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
               <FileSpreadsheet className="h-4 w-4 text-primary" aria-hidden="true" />
-              <h2>Generate Bank Transfer Batch CSV (Sintetis)</h2>
+              <h2>Generate Bank Transfer Batch CSV</h2>
             </div>
             <StatusChip label="SIMULATION_ONLY" tone="info" />
           </div>
@@ -1055,7 +1055,7 @@ export function PayrollBankBatchPanel({
 
       <div className="rounded-[10px] border border-border bg-card overflow-hidden">
         <div className="border-b border-border bg-secondary/40 px-4 py-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-          Log Bank Batch CSV Sintetis ({batches.length})
+          Riwayat Bank Batch CSV ({batches.length})
         </div>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[640px] text-left text-sm">
@@ -1073,7 +1073,7 @@ export function PayrollBankBatchPanel({
               {batches.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="px-4 py-8 text-center text-sm text-muted-foreground">
-                    Belum ada bank batch CSV sintetis yang dibuat.
+                    Belum ada riwayat bank batch CSV yang dibuat.
                   </td>
                 </tr>
               ) : (

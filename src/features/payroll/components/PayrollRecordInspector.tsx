@@ -449,7 +449,7 @@ export function PayrollRecordInspector({
           <div className="grid grid-cols-2 gap-2">
             <Button variant="outline" size="sm" onClick={() => onOpenPreview(lineItems)}>
               <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-              Pratinjau PDF
+              Pratinjau Slip
             </Button>
             <Button
               variant="outline"

@@ -154,6 +154,8 @@ export function EmployeeAccountModal({
   const [provisionRole, setProvisionRole] = React.useState<AssignableAccountRole>('employee');
   const [manageRole, setManageRole] = React.useState<AssignableAccountRole>('employee');
   const [confirmingReset, setConfirmingReset] = React.useState(false);
+  const [confirmingSuspend, setConfirmingSuspend] = React.useState(false);
+  const [localSuspendedOverride, setLocalSuspendedOverride] = React.useState<boolean | null>(null);
 
   const [busyAction, setBusyAction] = React.useState<
     'provision' | 'reset' | 'role' | 'status' | null
@@ -174,6 +176,8 @@ export function EmployeeAccountModal({
       setErrorMsg(null);
       setFeedbackMsg(null);
       setConfirmingReset(false);
+      setConfirmingSuspend(false);
+      setLocalSuspendedOverride(null);
       setBusyAction(null);
       return;
     }
@@ -190,6 +194,8 @@ export function EmployeeAccountModal({
     setErrorMsg(null);
     setFeedbackMsg(null);
     setConfirmingReset(false);
+    setConfirmingSuspend(false);
+    setLocalSuspendedOverride(null);
     setEmailInput('');
     setProvisionRole('employee');
     setManageRole(accountStatus?.role === 'company_admin' ? 'company_admin' : 'employee');
@@ -200,9 +206,21 @@ export function EmployeeAccountModal({
     setManageRole(accountStatus.role === 'company_admin' ? 'company_admin' : 'employee');
   }, [open, credential, busyAction, accountStatus?.role]);
 
+  React.useEffect(() => {
+    if (
+      localSuspendedOverride !== null &&
+      typeof accountStatus?.is_suspended === 'boolean' &&
+      accountStatus.is_suspended === localSuspendedOverride
+    ) {
+      setLocalSuspendedOverride(null);
+    }
+  }, [accountStatus?.is_suspended, localSuspendedOverride]);
+
   const handleClose = () => {
     setCredential(null);
     setConfirmingReset(false);
+    setConfirmingSuspend(false);
+    setLocalSuspendedOverride(null);
     setErrorMsg(null);
     setFeedbackMsg(null);
     onClose();
@@ -212,7 +230,7 @@ export function EmployeeAccountModal({
 
   const hasAccount = Boolean(employee.profile_id);
   const isSelfAccount = Boolean(currentUserId && employee.profile_id === currentUserId);
-  const isSuspended = Boolean(accountStatus?.is_suspended);
+  const isSuspended = localSuspendedOverride ?? Boolean(accountStatus?.is_suspended);
   const isElevatedProtected =
     accountStatus?.role === 'global_super_admin' || accountStatus?.role === 'group_admin';
 
@@ -318,6 +336,8 @@ export function EmployeeAccountModal({
         employeeId: employee.id,
         suspended: nextSuspended,
       });
+      setLocalSuspendedOverride(nextSuspended);
+      setConfirmingSuspend(false);
       const msg = nextSuspended
         ? `Akses login ${employee.full_name} ditangguhkan.`
         : `Akses login ${employee.full_name} diaktifkan kembali.`;
@@ -584,37 +604,74 @@ export function EmployeeAccountModal({
             )}
           </div>
 
-          {/* Aksi 3: Tangguhkan / Aktifkan Login */}
-          <div className="rounded-lg border border-border bg-card p-3.5 flex flex-wrap items-center justify-between gap-3">
-            <div className="max-w-md space-y-0.5">
-              <p className="text-sm font-medium text-foreground flex items-center gap-1.5">
-                <Lock className="h-4 w-4 text-primary" aria-hidden="true" />
-                {isSuspended ? 'Aktifkan Kembali Akses Login' : 'Tangguhkan Akses Login'}
-              </p>
-              <p className="text-xs text-muted-foreground">
-                Menangguhkan akses hanya memblokir login ke portal; seluruh histori absensi, izin,
-                dan payroll tetap utuh.
-              </p>
-            </div>
-            <Button
-              type="button"
-              variant={isSuspended ? 'default' : 'destructive'}
-              size="sm"
-              disabled={isSelfAccount || busyAction !== null}
-              onClick={() => void handleToggleSuspend()}
-            >
+          {/* Aksi 3: Tangguhkan / Aktifkan Login (Konfirmasi Inline 2-Klik saat Tangguhkan) */}
+          <div className="rounded-lg border border-border bg-card p-3.5 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="max-w-md space-y-0.5">
+                <p className="text-sm font-medium text-foreground flex items-center gap-1.5">
+                  <Lock className="h-4 w-4 text-primary" aria-hidden="true" />
+                  {isSuspended ? 'Aktifkan Kembali Akses Login' : 'Tangguhkan Akses Login'}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Menangguhkan akses hanya memblokir login ke portal; seluruh histori absensi, izin,
+                  dan payroll tetap utuh.
+                </p>
+              </div>
               {isSuspended ? (
-                <>
+                <Button
+                  type="button"
+                  variant="default"
+                  size="sm"
+                  disabled={isSelfAccount || busyAction !== null}
+                  onClick={() => void handleToggleSuspend()}
+                >
                   <UserCheck className="h-4 w-4" aria-hidden="true" />
                   {busyAction === 'status' ? 'Memproses…' : 'Aktifkan Kembali Login'}
-                </>
-              ) : (
-                <>
+                </Button>
+              ) : !confirmingSuspend ? (
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  disabled={isSelfAccount || busyAction !== null}
+                  onClick={() => setConfirmingSuspend(true)}
+                >
                   <UserX className="h-4 w-4" aria-hidden="true" />
-                  {busyAction === 'status' ? 'Memproses…' : 'Tangguhkan Akses Login'}
-                </>
-              )}
-            </Button>
+                  Tangguhkan Akses Login
+                </Button>
+              ) : null}
+            </div>
+            {!isSuspended && confirmingSuspend ? (
+              <div
+                role="alert"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3 py-2 text-xs text-[var(--danger-text)]"
+              >
+                <span>
+                  Yakin ingin menangguhkan akses login <strong>{employee.full_name}</strong>? Sesi
+                  aktif akan dihentikan hingga diaktifkan kembali.
+                </span>
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={busyAction !== null}
+                    onClick={() => setConfirmingSuspend(false)}
+                  >
+                    Batal
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="sm"
+                    disabled={isSelfAccount || busyAction !== null}
+                    onClick={() => void handleToggleSuspend()}
+                  >
+                    {busyAction === 'status' ? 'Memproses…' : 'Ya, Tangguhkan Akses'}
+                  </Button>
+                </div>
+              </div>
+            ) : null}
           </div>
 
           <div className="flex justify-end border-t border-border pt-3">

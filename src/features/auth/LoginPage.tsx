@@ -93,7 +93,7 @@ interface SlotDigitProps {
 function SlotDigit({ digit }: SlotDigitProps) {
   const num = Number(digit) || 0;
   return (
-    <span className="pi-at-digit-slot">
+    <span className="pi-at-digit-slot" aria-hidden="true">
       <span
         className="pi-at-digit-reel"
         style={{ transform: `translateY(-${num * 1.04}em)` }}
@@ -474,6 +474,9 @@ export function LoginPage() {
                 className="pi-at-slot-clock"
                 aria-label={`Jam saat ini ${clockDigits.slice(0, 2)}:${clockDigits.slice(2)}`}
               >
+                <span className="sr-only">
+                  {clockDigits.slice(0, 2)}:{clockDigits.slice(2)}
+                </span>
                 <SlotDigit digit={clockDigits[0]} />
                 <SlotDigit digit={clockDigits[1]} />
                 <span className="pi-at-clock-colon" aria-hidden="true">

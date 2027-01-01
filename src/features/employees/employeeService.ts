@@ -98,6 +98,7 @@ export async function upsertEmployee(input: {
   end_date?: string | null;
   employment_type: EmploymentType;
   manager_id?: string | null;
+  phone?: string | null;
 }): Promise<Employee> {
   const client = requireSupabaseClient();
   const { data, error } = await client.rpc('admin_upsert_employee', {
@@ -111,6 +112,7 @@ export async function upsertEmployee(input: {
     p_end_date: input.end_date || null,
     p_employment_type: input.employment_type,
     p_manager_id: input.manager_id || null,
+    p_phone: input.phone?.trim() || null,
   });
 
   if (error) throw new Error(mapFriendlyError(error));

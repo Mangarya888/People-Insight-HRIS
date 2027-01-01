@@ -81,6 +81,7 @@ export function useAdminDashboardData(
   } = perms;
 
   const todayLocal = React.useMemo(() => getTodayInTimezoneISO(activeTimezone), [activeTimezone]);
+  const currentYear = Number(todayLocal.slice(0, 4)) || new Date().getFullYear();
   const monthStart = `${todayLocal.slice(0, 7)}-01`;
 
   const [loading, setLoading] = React.useState(true);
@@ -92,6 +93,8 @@ export function useAdminDashboardData(
   const [todayAttendances, setTodayAttendances] = React.useState<AttendanceRecord[]>([]);
   const [todaySchedules, setTodaySchedules] = React.useState<EmployeeSchedule[]>([]);
   const [todayHoliday, setTodayHoliday] = React.useState<CompanyHoliday | null>(null);
+  const [currentYearHolidayCount, setCurrentYearHolidayCount] = React.useState(0);
+  const [yearHolidaysLoaded, setYearHolidaysLoaded] = React.useState(false);
   const [hasOfficeConfigured, setHasOfficeConfigured] = React.useState(hasCompanyWorkHours);
   const [hasSalaryComponents, setHasSalaryComponents] = React.useState(false);
   const [hasPayrollPeriods, setHasPayrollPeriods] = React.useState(false);
@@ -183,10 +186,10 @@ export function useAdminDashboardData(
           canViewAttendance || canViewLeaves,
           () =>
             companyHolidayService.listCompanyHolidays({
-              dateIso: todayLocal,
+              year: currentYear,
               onlyActive: true,
             }),
-          [] as CompanyHoliday[],
+          null as CompanyHoliday[] | null,
         ),
       ]);
 
@@ -211,8 +214,11 @@ export function useAdminDashboardData(
     if (payPerRes.status === 'fulfilled') {
       setHasPayrollPeriods(Array.isArray(payPerRes.value) && payPerRes.value.length > 0);
     }
-    if (holRes.status === 'fulfilled') {
-      setTodayHoliday(Array.isArray(holRes.value) ? (holRes.value[0] ?? null) : null);
+    if (holRes.status === 'fulfilled' && Array.isArray(holRes.value)) {
+      const yearHolidays = holRes.value;
+      setTodayHoliday(yearHolidays.find((h) => h.holiday_date === todayLocal) ?? null);
+      setCurrentYearHolidayCount(yearHolidays.length);
+      setYearHolidaysLoaded(true);
     }
   }, [
     canViewOvertime,
@@ -223,6 +229,7 @@ export function useAdminDashboardData(
     canViewPayroll,
     hasCompanyWorkHours,
     todayLocal,
+    currentYear,
   ]);
 
   const loadAll = React.useCallback(
@@ -366,6 +373,7 @@ export function useAdminDashboardData(
 
   return {
     todayLocal,
+    currentYear,
     monthStart,
     loading,
     refreshing,
@@ -375,6 +383,8 @@ export function useAdminDashboardData(
     todayAttendances,
     todaySchedules,
     todayHoliday,
+    currentYearHolidayCount,
+    yearHolidaysLoaded,
     pendingLeaves,
     approvedLeavesToday,
     pendingOvertimeCount,

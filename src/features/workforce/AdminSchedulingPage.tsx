@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { CalendarPlus, Copy, History } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { PageHeader } from '@/components/common/PageHeader';
@@ -40,6 +41,13 @@ import type {
 
 type SchedulingTab = 'calendar' | 'shifts' | 'templates' | 'holidays';
 
+function parseSchedulingTabParam(raw: string | null): SchedulingTab | null {
+  if (raw === 'calendar' || raw === 'shifts' || raw === 'templates' || raw === 'holidays') {
+    return raw;
+  }
+  return null;
+}
+
 function getDateWindow(anchor: string, mode: 'week' | 'month'): { startDate: string; endDate: string } {
   const base = new Date(`${anchor}T00:00:00Z`);
   if (Number.isNaN(base.getTime())) return { startDate: anchor, endDate: anchor };
@@ -63,11 +71,30 @@ function getDateWindow(anchor: string, mode: 'week' | 'month'): { startDate: str
 
 export function AdminSchedulingPage() {
   const { activeCompanyId, companies } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
   const activeCompany = (companies ?? []).find((c) => c.id === activeCompanyId) ?? null;
   const activeTimezone = activeCompany?.timezone ?? 'Asia/Makassar';
   const todayLocalISO = getTodayInTimezoneISO(activeTimezone);
 
-  const [tab, setTab] = React.useState<SchedulingTab>('calendar');
+  const urlTabParam = parseSchedulingTabParam(searchParams.get('tab'));
+  const [tab, setTab] = React.useState<SchedulingTab>(() => urlTabParam ?? 'calendar');
+
+  React.useEffect(() => {
+    if (urlTabParam) {
+      setTab(urlTabParam);
+    }
+  }, [urlTabParam]);
+
+  const handleTabChange = (next: SchedulingTab) => {
+    setTab(next);
+    const nextParams = new URLSearchParams(searchParams);
+    if (next === 'calendar') {
+      nextParams.delete('tab');
+    } else {
+      nextParams.set('tab', next);
+    }
+    setSearchParams(nextParams, { replace: true });
+  };
   const [viewMode, setViewMode] = React.useState<'week' | 'month'>('week');
   const [anchorDate, setAnchorDate] = React.useState(todayLocalISO);
   const [deptFilter, setDeptFilter] = React.useState('');
@@ -191,7 +218,7 @@ export function AdminSchedulingPage() {
               type="button"
               role="tab"
               aria-selected={tab === item.id}
-              onClick={() => setTab(item.id)}
+              onClick={() => handleTabChange(item.id)}
               className={`border-b-2 px-3 py-2 text-xs font-medium sm:text-sm ${
                 tab === item.id
                   ? 'border-primary text-primary'

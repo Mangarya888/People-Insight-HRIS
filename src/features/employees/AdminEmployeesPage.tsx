@@ -10,6 +10,7 @@ import { AdminDocumentsPage } from '@/features/documents/AdminDocumentsPage';
 import { DepartmentFormModal } from '@/features/employees/components/DepartmentFormModal';
 import { DepartmentsDirectoryTab } from '@/features/employees/components/DepartmentsDirectoryTab';
 import { EmployeeAccountModal } from '@/features/employees/components/EmployeeAccountModal';
+import { EmployeeDeactivateContent } from '@/features/employees/components/EmployeeDeactivateModal';
 import { EmployeeDetailDrawer } from '@/features/employees/components/EmployeeDetailDrawer';
 import { EmployeeFormModal } from '@/features/employees/components/EmployeeFormModal';
 import { EmployeesDirectoryTab } from '@/features/employees/components/EmployeesDirectoryTab';
@@ -29,6 +30,7 @@ import {
 } from '@/lib/pagination';
 import {
   listEmployeeAccountStatuses,
+  setEmployeeAccountStatus,
   type EmployeeAccountStatus,
 } from '@/services/accountLifecycleService';
 import type { Department, Employee, ProvisionedProfile } from '@/types/domain';
@@ -195,16 +197,41 @@ export function AdminEmployeesPage() {
     setDeptModalOpen(true);
   };
 
-  const handleConfirmDeactivate = async () => {
+  const handleConfirmDeactivate = async (options: { suspendLogin: boolean }) => {
     if (!deactivatingEmployee) return;
+    const target = deactivatingEmployee;
     setDeactivating(true);
     setDeactivateError(null);
     try {
-      await deactivateEmployee(deactivatingEmployee.id);
-      const name = deactivatingEmployee.full_name;
+      await deactivateEmployee(target.id);
+      let suspendFailedMessage: string | null = null;
+      if (options.suspendLogin && activeCompanyId && target.profile_id) {
+        try {
+          await setEmployeeAccountStatus({
+            companyId: activeCompanyId,
+            employeeId: target.id,
+            suspended: true,
+          });
+        } catch (suspendErr) {
+          suspendFailedMessage = mapFriendlyError(
+            suspendErr,
+            'penangguhan akses login gagal dijalankan',
+          );
+        }
+      }
       setDeactivatingEmployee(null);
       setSelectedEmployee(null);
-      setToastMessage(`Karyawan ${name} berhasil dinonaktifkan.`);
+      if (suspendFailedMessage) {
+        setToastMessage(
+          `Karyawan ${target.full_name} dinonaktifkan, namun akses login belum ditangguhkan (${suspendFailedMessage}). Silakan ulangi dari Kelola Akun.`,
+        );
+      } else if (options.suspendLogin && target.profile_id) {
+        setToastMessage(
+          `Karyawan ${target.full_name} dinonaktifkan dan akses login portal berhasil ditangguhkan.`,
+        );
+      } else {
+        setToastMessage(`Karyawan ${target.full_name} berhasil dinonaktifkan.`);
+      }
       await loadData();
     } catch (err) {
       setDeactivateError(mapFriendlyError(err, 'Gagal menonaktifkan karyawan.'));
@@ -404,7 +431,9 @@ export function AdminEmployeesPage() {
 
         <Modal
           open={Boolean(deactivatingEmployee)}
-          onClose={() => setDeactivatingEmployee(null)}
+          onClose={() => {
+            if (!deactivating) setDeactivatingEmployee(null);
+          }}
           title={
             deactivatingEmployee
               ? `Nonaktifkan ${deactivatingEmployee.full_name}?`
@@ -412,33 +441,25 @@ export function AdminEmployeesPage() {
           }
           size="md"
           closeButtonLabel="Tutup konfirmasi nonaktifkan karyawan"
+          closeOnBackdrop={!deactivating}
+          closeOnEscape={!deactivating}
+          closeDisabled={deactivating}
         >
-          <p className="text-sm text-muted-foreground">
-            Akses bisnis karyawan akan langsung dihentikan dan tanggal selesai diisi tanggal hari
-            ini ({activeTimezone}). Catatan absensi, izin, dokumen, dan payroll historis tetap
-            dipertahankan.
-          </p>
-          {deactivateError ? (
-            <p className="mt-2 text-xs text-[var(--danger-text)]">{deactivateError}</p>
-          ) : null}
-          <div className="mt-5 flex justify-end gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setDeactivatingEmployee(null)}
-              disabled={deactivating}
-            >
-              Batal
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              onClick={() => void handleConfirmDeactivate()}
-              disabled={deactivating}
-            >
-              {deactivating ? 'Memproses…' : 'Ya, nonaktifkan'}
-            </Button>
-          </div>
+          <EmployeeDeactivateContent
+            employee={deactivatingEmployee}
+            accountStatus={
+              deactivatingEmployee?.profile_id
+                ? (accountStatuses[deactivatingEmployee.profile_id] ?? null)
+                : null
+            }
+            currentUserId={context?.user_id ?? null}
+            canManageAccounts={canManageAccounts}
+            activeTimezone={activeTimezone}
+            deactivating={deactivating}
+            error={deactivateError}
+            onClose={() => setDeactivatingEmployee(null)}
+            onConfirm={handleConfirmDeactivate}
+          />
         </Modal>
 
         <DepartmentFormModal

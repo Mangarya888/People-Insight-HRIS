@@ -11,6 +11,13 @@ import {
 import { formatDateID, maskNikDemo } from '@/lib/format';
 import type { Employee } from '@/types/domain';
 
+const CONTRACT_TYPE_LABEL: Record<string, string> = {
+  permanent: 'Tetap',
+  contract: 'Kontrak',
+  intern: 'Magang',
+  probation: 'Masa Percobaan',
+};
+
 const CONTRACT_STATUS_META: Record<string, { label: string; tone: StatusTone }> = {
   active: { label: 'Aktif', tone: 'success' },
   scheduled: { label: 'Terjadwal', tone: 'info' },
@@ -125,13 +132,19 @@ export function EmployeeDetailDrawer({
               </dd>
             </div>
             <div className="flex justify-between gap-4 border-b border-border pb-2">
-              <dt className="text-muted-foreground">NIK demo (masked)</dt>
+              <dt className="text-muted-foreground">Nomor HP / WhatsApp</dt>
+              <dd className="font-medium text-right tabular-nums">
+                {selectedEmployee.phone?.trim() || 'Belum diisi'}
+              </dd>
+            </div>
+            <div className="flex justify-between gap-4 border-b border-border pb-2">
+              <dt className="text-muted-foreground">NIK (disamarkan)</dt>
               <dd className="font-medium text-right tabular-nums">
                 {maskNikDemo(selectedEmployee.nik_demo)}
               </dd>
             </div>
             <div className="flex justify-between gap-4 border-b border-border pb-2">
-              <dt className="text-muted-foreground">Akun Auth tertaut</dt>
+              <dt className="text-muted-foreground">Akun Login Tertaut</dt>
               <dd className="font-medium text-right">
                 {selectedEmployee.profile_id ? 'Tertaut' : 'Belum tertaut'}
               </dd>
@@ -187,8 +200,8 @@ export function EmployeeDetailDrawer({
                         {ctr.valid_to ? formatDateID(ctr.valid_to) : 'Berlaku'}
                         {ctr.is_rehire ? ' · Rehire' : ''}
                       </p>
-                      <p className="text-muted-foreground capitalize">
-                        Jenis: {ctr.contract_type}
+                      <p className="text-muted-foreground">
+                        Jenis: {CONTRACT_TYPE_LABEL[ctr.contract_type] ?? ctr.contract_type}
                       </p>
                     </li>
                   );

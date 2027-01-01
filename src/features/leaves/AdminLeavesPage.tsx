@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { CalendarDays, ExternalLink, Loader2, Paperclip, X } from 'lucide-react';
+import { AlertTriangle, CalendarDays, ExternalLink, Loader2, Paperclip, X } from 'lucide-react';
 import { AppShell } from '@/app/layouts/AppShell';
 import { AdminPaginationFooter } from '@/components/common/AdminPaginationFooter';
 import { BulkApprovalBar } from '@/components/common/BulkApprovalBar';
@@ -14,6 +14,7 @@ import { processApprovalAction } from '@/features/approvals/approvalEngineServic
 import { useAuth } from '@/features/auth/useAuth';
 import { AdminLeaveManagementPage } from '@/features/leaves/AdminLeaveManagementPage';
 import { ApprovalTimeline } from '@/features/leaves/ApprovalTimeline';
+import { computeLeaveTeamOverlapMap } from '@/features/leaves/leaveOverlapHelpers';
 import {
   adminEscalateLeaveToHr,
   createLeaveEvidenceSignedUrl,
@@ -102,6 +103,7 @@ export function AdminLeavesPage() {
   const [loading, setLoading] = React.useState(true);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
   const [leaves, setLeaves] = React.useState<LeaveRequest[]>([]);
+  const [approvedOverlapLeaves, setApprovedOverlapLeaves] = React.useState<LeaveRequest[]>([]);
 
   React.useEffect(() => {
     if (!urlStatusParam) return;
@@ -147,10 +149,16 @@ export function AdminLeavesPage() {
         setErrorMsg(null);
       }
       try {
-        const data = await listAdminLeaves(
-          queryMode === 'pending' ? { status: 'pending' } : undefined,
-        );
+        const [data, approvedRef] = await Promise.all([
+          listAdminLeaves(queryMode === 'pending' ? { status: 'pending' } : undefined),
+          queryMode === 'pending'
+            ? listAdminLeaves({ status: 'approved', page: 1, pageSize: 200 }).catch(
+                () => [] as LeaveRequest[],
+              )
+            : Promise.resolve([] as LeaveRequest[]),
+        ]);
         setLeaves(data);
+        setApprovedOverlapLeaves(approvedRef);
         setPageMeta(getPaginationMeta(data));
       } catch (err) {
         if (!silent) {
@@ -218,6 +226,11 @@ export function AdminLeavesPage() {
   const historyList = React.useMemo(
     () => leaves.filter((l) => l.status !== 'pending'),
     [leaves],
+  );
+
+  const overlapCountByLeaveId = React.useMemo(
+    () => computeLeaveTeamOverlapMap(leaves, [...leaves, ...approvedOverlapLeaves]),
+    [leaves, approvedOverlapLeaves],
   );
 
   const tabLeaves =
@@ -715,6 +728,7 @@ export function AdminLeavesPage() {
                   ) : (
                     visibleLeaves.map((lv) => {
                       const st = getLeaveDisplayStatus(lv.status, lv.approval_stage);
+                      const overlapCount = overlapCountByLeaveId.get(lv.id) ?? 0;
                       return (
                         <tr key={lv.id} className="hover:bg-secondary/40">
                           {showBulkSelection ? (
@@ -744,7 +758,17 @@ export function AdminLeavesPage() {
                             ) : null}
                           </td>
                           <td className="px-4 py-3 tabular-nums">
-                            {formatDateID(lv.start_date)} – {formatDateID(lv.end_date)}
+                            <div>
+                              {formatDateID(lv.start_date)} – {formatDateID(lv.end_date)}
+                            </div>
+                            {overlapCount > 0 ? (
+                              <div className="mt-1 inline-flex items-center gap-1.5 rounded-md border border-[var(--warning-border)] bg-[var(--warning-bg)] px-2 py-0.5 text-[11px] font-medium text-[var(--warning-text)]">
+                                <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
+                                <span>
+                                  Bentrok Tim: {overlapCount} rekan se-departemen juga cuti/mengajukan di tanggal ini
+                                </span>
+                              </div>
+                            ) : null}
                           </td>
                           <td className="px-4 py-3 text-xs text-muted-foreground">
                             {lv.assigned_manager
@@ -816,6 +840,16 @@ export function AdminLeavesPage() {
                   tone={getLeaveDisplayStatus(selected.status, selected.approval_stage).tone}
                 />
               </div>
+
+              {(overlapCountByLeaveId.get(selected.id) ?? 0) > 0 ? (
+                <div className="flex items-start gap-2 rounded-lg border border-[var(--warning-border)] bg-[var(--warning-bg)] px-3 py-2 text-xs font-medium text-[var(--warning-text)]">
+                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>
+                    Bentrok Tim: {overlapCountByLeaveId.get(selected.id)} rekan se-departemen juga
+                    cuti/mengajukan di tanggal ini
+                  </span>
+                </div>
+              ) : null}
 
               <div className="space-y-1.5 text-sm">
                 <p className="text-xs font-medium text-muted-foreground">Alasan pengajuan</p>

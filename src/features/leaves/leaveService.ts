@@ -118,7 +118,7 @@ export async function listAdminLeaves(
   let query = client
     .from('leave_requests')
     .select(
-      'id, employee_id, leave_type, leave_type_id, policy_id, employee_leave_policy_id, deducted_working_days, approval_instance_id, start_date, end_date, reason, evidence_path, status, assigned_manager_id, approval_stage, manager_reviewed_by, manager_reviewed_at, manager_note, reviewed_by, reviewed_at, review_note, created_at, employee:employees!leave_requests_employee_id_fkey(id, employee_code, full_name), assigned_manager:employees!leave_requests_assigned_manager_id_fkey(id, employee_code, full_name, status, profile_id)',
+      'id, employee_id, leave_type, leave_type_id, policy_id, employee_leave_policy_id, deducted_working_days, approval_instance_id, start_date, end_date, reason, evidence_path, status, assigned_manager_id, approval_stage, manager_reviewed_by, manager_reviewed_at, manager_note, reviewed_by, reviewed_at, review_note, created_at, employee:employees!leave_requests_employee_id_fkey(id, employee_code, full_name, department_id), assigned_manager:employees!leave_requests_assigned_manager_id_fkey(id, employee_code, full_name, status, profile_id)',
       { count: 'exact' },
     );
 

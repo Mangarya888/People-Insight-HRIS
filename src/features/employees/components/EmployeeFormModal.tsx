@@ -4,7 +4,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Modal } from '@/components/ui/modal';
 import { OneTimeCredentialCard } from '@/features/employees/components/EmployeeAccountModal';
-import { employeeSchema } from '@/features/employees/employeeSchemas';
+import {
+  employeeSchema,
+  normalizePhoneNumber,
+} from '@/features/employees/employeeSchemas';
 import { upsertEmployee } from '@/features/employees/employeeService';
 import {
   formatEffectiveAccountRole,
@@ -47,6 +50,7 @@ export function EmployeeFormModal({
   const [empHireDate, setEmpHireDate] = React.useState('');
   const [empEndDate, setEmpEndDate] = React.useState('');
   const [empType, setEmpType] = React.useState<EmploymentType>('permanent');
+  const [empPhone, setEmpPhone] = React.useState('');
   const [empProfileId, setEmpProfileId] = React.useState('');
   const [empManagerId, setEmpManagerId] = React.useState('');
 
@@ -101,6 +105,7 @@ export function EmployeeFormModal({
       setEmpHireDate(editingEmployee.hire_date);
       setEmpEndDate(editingEmployee.end_date ?? '');
       setEmpType(editingEmployee.employment_type);
+      setEmpPhone(editingEmployee.phone ?? '');
       setEmpProfileId(editingEmployee.profile_id ?? '');
       setEmpManagerId(editingEmployee.manager_id ?? '');
     } else {
@@ -111,6 +116,7 @@ export function EmployeeFormModal({
       setEmpHireDate('');
       setEmpEndDate('');
       setEmpType('permanent');
+      setEmpPhone('');
       setEmpProfileId('');
       setEmpManagerId('');
     }
@@ -158,6 +164,7 @@ export function EmployeeFormModal({
       hire_date: empHireDate,
       end_date: empEndDate,
       employment_type: empType,
+      phone: empPhone,
       profile_id: shouldProvision ? '' : empProfileId,
       manager_id: empManagerId,
     });
@@ -181,6 +188,7 @@ export function EmployeeFormModal({
     submittingRef.current = true;
     setSubmitting(true);
     try {
+      const normalizedPhone = normalizePhoneNumber(parsed.data.phone);
       const savedEmployee = await upsertEmployee({
         id: editingEmployee?.id ?? null,
         employee_code: parsed.data.employee_code,
@@ -190,6 +198,7 @@ export function EmployeeFormModal({
         hire_date: parsed.data.hire_date,
         end_date: parsed.data.end_date || null,
         employment_type: parsed.data.employment_type,
+        phone: normalizedPhone,
         profile_id: shouldProvision ? null : parsed.data.profile_id || null,
         manager_id: parsed.data.manager_id || null,
       });
@@ -329,8 +338,25 @@ export function EmployeeFormModal({
             id="emp-name"
             value={empName}
             onChange={(e) => setEmpName(e.target.value)}
-            placeholder="Nama sintetis karyawan"
+            placeholder="Nama lengkap karyawan"
           />
+        </div>
+
+        <div className="space-y-1">
+          <label htmlFor="emp-phone" className="text-xs font-medium text-foreground">
+            Nomor HP / WhatsApp (opsional)
+          </label>
+          <Input
+            id="emp-phone"
+            name="emp_phone"
+            type="tel"
+            value={empPhone}
+            onChange={(e) => setEmpPhone(e.target.value)}
+            placeholder="0812xxxxxxxx atau +62812xxxxxxxx"
+          />
+          <p className="text-[11px] text-muted-foreground">
+            Digunakan untuk aksi cepat WhatsApp &amp; Salin HP pada panel Belum Hadir di Ringkasan SDM.
+          </p>
         </div>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -454,7 +480,7 @@ export function EmployeeFormModal({
         {!(!editingEmployee && createAccountNow) ? (
           <div className="space-y-1">
             <label htmlFor="emp-profile" className="text-xs font-medium text-foreground">
-              Tautkan akun Auth terdaftar (opsional)
+              Tautkan akun login terdaftar (opsional)
             </label>
             <select
               id="emp-profile"

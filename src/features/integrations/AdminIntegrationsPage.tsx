@@ -353,7 +353,7 @@ export function AdminIntegrationsPage() {
       );
       await loadAll();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Gagal menerbitkan API key sintetis.');
+      setErrorMsg(err instanceof Error ? err.message : 'Gagal menerbitkan API key integrasi.');
     } finally {
       setIssuingKey(false);
     }
@@ -390,7 +390,7 @@ export function AdminIntegrationsPage() {
       <div className="space-y-5">
         <PageHeader
           title="Integrasi & Reliabilitas"
-          description={`Transactional outbox, dead-letter queue, API key sintetis, dan audit invarian PostgreSQL (${activeCompany?.code ?? 'Entitas Aktif'} · ${activeTimezone}).`}
+          description={`Transactional outbox, dead-letter queue, API key integrasi, dan audit invarian PostgreSQL (${activeCompany?.code ?? 'Entitas Aktif'} · ${activeTimezone}).`}
           action={
             <Button onClick={() => void handleRunAudit()} disabled={runningAudit || !companyId}>
               <RefreshCw
@@ -536,7 +536,7 @@ export function AdminIntegrationsPage() {
                 : 'border-transparent text-muted-foreground hover:text-foreground'
             }`}
           >
-            API Keys Sintetis ({apiKeys.length})
+            API Keys Integrasi ({apiKeys.length})
           </button>
         </div>
 
@@ -727,7 +727,7 @@ export function AdminIntegrationsPage() {
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs text-muted-foreground">
-                <strong className="font-medium text-foreground">API Keys Sintetis:</strong> Kunci
+                <strong className="font-medium text-foreground">API Keys Integrasi:</strong> Kunci
                 akses berbatas izin yang hanya ditampilkan sekali saat diterbitkan (disimpan sebagai
                 hash SHA-256).
               </p>
@@ -794,7 +794,7 @@ export function AdminIntegrationsPage() {
                           colSpan={5}
                           className="px-4 py-8 text-center text-sm text-muted-foreground"
                         >
-                          Belum ada API key sintetis yang diterbitkan.
+                          Belum ada API key integrasi yang diterbitkan.
                         </td>
                       </tr>
                     ) : (
@@ -1075,7 +1075,7 @@ export function AdminIntegrationsPage() {
                 Batal
               </Button>
               <Button type="submit" size="sm" disabled={issuingKey || !companyId}>
-                {issuingKey ? 'Menerbitkan…' : 'Terbitkan API Key Sintetis'}
+                {issuingKey ? 'Menerbitkan…' : 'Terbitkan API Key Integrasi'}
               </Button>
             </div>
           </form>

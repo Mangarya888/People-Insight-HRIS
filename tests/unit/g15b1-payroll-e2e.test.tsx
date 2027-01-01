@@ -292,7 +292,7 @@ describe('G15-B.1 Payroll Management Frontend Audit & Remediation', () => {
       expect(screen.getByText(/Gaji Bersih Diterima \(SGD\)/i)).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /Pratinjau PDF/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Pratinjau Slip/i }));
     expect(previewUrlMock).toHaveBeenCalledWith(slip, 'SGD');
     expect(screen.queryByTitle('Pratinjau Slip Gaji PDF')).not.toBeInTheDocument();
     expect(screen.getByTestId('mobile-payslip-preview')).toBeInTheDocument();

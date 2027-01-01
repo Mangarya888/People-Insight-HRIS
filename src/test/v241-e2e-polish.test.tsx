@@ -532,9 +532,9 @@ describe('v2.4.1 E2E Polish Regression Suite (E2E-P1-01 .. E2E-P3-03)', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /Pratinjau PDF/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Pratinjau Slip/i })).toBeInTheDocument();
     });
-    fireEvent.click(screen.getByRole('button', { name: /Pratinjau PDF/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Pratinjau Slip/i }));
     expect(screen.getByRole('dialog')).toBeInTheDocument();
 
     fireEvent.keyDown(document, { key: 'Escape' });

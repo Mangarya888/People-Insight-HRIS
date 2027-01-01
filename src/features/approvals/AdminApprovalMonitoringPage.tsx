@@ -435,6 +435,7 @@ export function AdminApprovalMonitoringPage() {
             variant="strip"
             label="Rata-rata MTTA (Jam)"
             value={mtta.formatted}
+            target="Rata-rata waktu persetujuan"
             helper={
               mtta.decidedCount > 0
                 ? `Dari ${mtta.decidedCount} pengajuan diputuskan`

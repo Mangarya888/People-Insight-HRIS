@@ -313,12 +313,12 @@ describe('G15-B.6 Enterprise Integration & Reliability UI + P3 Polish Closure', 
     expect(screen.getByText('Local Sim Listener')).toBeInTheDocument();
 
     // API Keys tab: open modal, issue one-time key + revoke existing key
-    fireEvent.click(screen.getByRole('tab', { name: /API Keys Sintetis/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /API Keys Integrasi/i }));
     fireEvent.click(screen.getByRole('button', { name: /Terbitkan API Key/i }));
     fireEvent.change(screen.getByLabelText('Nama API Key'), {
       target: { value: 'BI Warehouse Key' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /Terbitkan API Key Sintetis/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Terbitkan API Key Integrasi/i }));
     await waitFor(() => {
       expect(
         screen.getByText('pi_sim_1234567890abcdef1234567890abcdef'),

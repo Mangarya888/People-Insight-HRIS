@@ -8,6 +8,20 @@ import type {
 
 export type TodayExceptionTab = 'not_present' | 'late' | 'on_leave' | 'present';
 
+export interface HolidayReminderDecisionInput {
+  holidaysLoaded: boolean;
+  yearHolidayCount: number;
+  canConfigureHolidays: boolean;
+}
+
+export function shouldShowYearHolidayReminder(
+  input: HolidayReminderDecisionInput,
+): boolean {
+  return Boolean(
+    input.holidaysLoaded && input.canConfigureHolidays && input.yearHolidayCount === 0,
+  );
+}
+
 export const LEAVE_TYPE_LABEL: Record<LeaveType, string> = {
   annual_leave: 'Cuti tahunan',
   sick: 'Sakit',

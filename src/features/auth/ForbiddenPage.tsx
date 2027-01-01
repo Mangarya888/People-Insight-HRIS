@@ -23,7 +23,9 @@ export function ForbiddenPage() {
           Anda tidak memiliki akses ke halaman ini
         </h1>
         <p className="text-sm text-muted-foreground">
-          Halaman yang Anda tuju memerlukan hak akses atau cakupan (scope) RBAC tertentu.
+          {canUseOperationalConsole
+            ? 'Halaman ini memerlukan izin operasional tambahan. Hubungi Admin Perusahaan atau Super Admin jika Anda membutuhkan akses.'
+            : 'Halaman ini hanya dapat diakses oleh Admin HR atau Manajer berwenang.'}
         </p>
         <div className="flex flex-wrap justify-center gap-2">
           <Link to={backPath} className="inline-block">

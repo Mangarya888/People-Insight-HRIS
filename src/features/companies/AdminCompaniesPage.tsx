@@ -56,6 +56,8 @@ export function AdminCompaniesPage() {
   const [selectedCompanyId, setSelectedCompanyId] = React.useState('');
   const [createCompanyOpen, setCreateCompanyOpen] = React.useState(false);
   const [createGroupOpen, setCreateGroupOpen] = React.useState(false);
+  const [companyModalError, setCompanyModalError] = React.useState<string | null>(null);
+  const [groupModalError, setGroupModalError] = React.useState<string | null>(null);
 
   const currentCompany = React.useMemo(
     () =>
@@ -102,17 +104,22 @@ export function AdminCompaniesPage() {
   const loadAll = React.useCallback(async () => {
     setLoading(true);
     setErrorMsg(null);
+    // Load provisioned profiles non-blocking so the Companies list never stalls on secondary lookup
+    void Promise.resolve()
+      .then(() => listProvisionedProfiles())
+      .then((profRes) => {
+        setProfiles(Array.isArray(profRes) ? profRes : []);
+      })
+      .catch(() => {
+        setProfiles([]);
+      });
     try {
-      const [coRes, grpRes, profRes] = await Promise.all([
+      const [coRes, grpRes] = await Promise.all([
         getMyCompanies(),
         listCompanyGroups().catch(() => [] as CompanyGroup[]),
-        Promise.resolve()
-          .then(() => listProvisionedProfiles())
-          .catch(() => [] as ProvisionedProfile[]),
       ]);
       setCompanies(coRes.companies);
       setGroups(grpRes);
-      setProfiles(Array.isArray(profRes) ? profRes : []);
       if (!coGroupId && grpRes.length > 0) setCoGroupId(grpRes[0].id);
       const activeId = selectedCompanyId || coRes.active_company_id || coRes.companies[0]?.id || '';
       setSelectedCompanyId(activeId);
@@ -139,8 +146,13 @@ export function AdminCompaniesPage() {
 
   const handleCreateGroup = async (e: React.FormEvent) => {
     e.preventDefault();
+    setGroupModalError(null);
     setErrorMsg(null);
     setToastMsg(null);
+    if (!groupCode.trim() && !groupName.trim()) {
+      setGroupModalError('Kode grup dan nama grup wajib diisi.');
+      return;
+    }
     const parsed = companyGroupSchema.safeParse({
       code: groupCode,
       name: groupName,
@@ -148,7 +160,7 @@ export function AdminCompaniesPage() {
       is_active: true,
     });
     if (!parsed.success) {
-      setErrorMsg(parsed.error.issues[0]?.message ?? 'Data grup tidak valid.');
+      setGroupModalError(parsed.error.issues[0]?.message ?? 'Data grup tidak valid.');
       return;
     }
     setSaving(true);
@@ -157,11 +169,12 @@ export function AdminCompaniesPage() {
       setGroupCode('');
       setGroupName('');
       setGroupDesc('');
+      setGroupModalError(null);
       setCreateGroupOpen(false);
       setToastMsg('Grup perusahaan berhasil disimpan.');
       await loadAll();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Gagal menyimpan grup.');
+      setGroupModalError(err instanceof Error ? err.message : 'Gagal menyimpan grup.');
     } finally {
       setSaving(false);
     }
@@ -169,8 +182,13 @@ export function AdminCompaniesPage() {
 
   const handleCreateCompany = async (e: React.FormEvent) => {
     e.preventDefault();
+    setCompanyModalError(null);
     setErrorMsg(null);
     setToastMsg(null);
+    if (!coCode.trim() && !coLegal.trim() && !coDisplay.trim()) {
+      setCompanyModalError('Lengkapi Kode, Nama Legal, dan Nama Tampilan perusahaan terlebih dahulu.');
+      return;
+    }
     const parsed = companySchema.safeParse({
       group_id: coGroupId,
       code: coCode,
@@ -184,7 +202,7 @@ export function AdminCompaniesPage() {
       is_active: true,
     });
     if (!parsed.success) {
-      setErrorMsg(parsed.error.issues[0]?.message ?? 'Data perusahaan tidak valid.');
+      setCompanyModalError(parsed.error.issues[0]?.message ?? 'Data perusahaan tidak valid.');
       return;
     }
     setSaving(true);
@@ -193,11 +211,12 @@ export function AdminCompaniesPage() {
       setCoCode('');
       setCoLegal('');
       setCoDisplay('');
+      setCompanyModalError(null);
       setCreateCompanyOpen(false);
       setToastMsg('Perusahaan baru berhasil ditambahkan dengan konfigurasi HR terisolasi.');
       await loadAll();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Gagal menyimpan perusahaan.');
+      setCompanyModalError(err instanceof Error ? err.message : 'Gagal menyimpan perusahaan.');
     } finally {
       setSaving(false);
     }
@@ -278,6 +297,7 @@ export function AdminCompaniesPage() {
                   size="sm"
                   onClick={() => {
                     setErrorMsg(null);
+                    setCompanyModalError(null);
                     setCreateCompanyOpen(true);
                   }}
                 >
@@ -291,6 +311,7 @@ export function AdminCompaniesPage() {
                   size="sm"
                   onClick={() => {
                     setErrorMsg(null);
+                    setGroupModalError(null);
                     setCreateGroupOpen(true);
                   }}
                 >
@@ -586,7 +607,15 @@ export function AdminCompaniesPage() {
           closeOnEscape={!saving}
           closeDisabled={saving}
         >
-          <form onSubmit={handleCreateCompany} className="space-y-3">
+          <form onSubmit={handleCreateCompany} className="space-y-3" noValidate>
+            {companyModalError ? (
+              <div
+                role="alert"
+                className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3 py-2 text-xs text-[var(--danger-text)]"
+              >
+                {companyModalError}
+              </div>
+            ) : null}
             <div className="space-y-1">
               <label htmlFor="co-group" className="text-xs font-medium text-foreground">
                 Grup Perusahaan *
@@ -688,7 +717,15 @@ export function AdminCompaniesPage() {
           closeOnEscape={!saving}
           closeDisabled={saving}
         >
-          <form onSubmit={handleCreateGroup} className="space-y-3">
+          <form onSubmit={handleCreateGroup} className="space-y-3" noValidate>
+            {groupModalError ? (
+              <div
+                role="alert"
+                className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3 py-2 text-xs text-[var(--danger-text)]"
+              >
+                {groupModalError}
+              </div>
+            ) : null}
             <div>
               <label htmlFor="grp-code" className="text-xs font-medium text-foreground">
                 Kode Grup *

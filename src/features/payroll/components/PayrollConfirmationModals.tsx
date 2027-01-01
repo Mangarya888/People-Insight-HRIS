@@ -133,7 +133,7 @@ export function PayrollConfirmationModals({
         }
         ariaLabel="Pratinjau slip gaji PDF"
         size="3xl"
-        closeButtonLabel="Tutup pratinjau PDF"
+        closeButtonLabel="Tutup pratinjau slip"
         panelClassName="flex h-[85vh] flex-col overflow-hidden p-0 sm:p-0"
         headerClassName="flex-wrap items-center gap-2 px-4 py-3"
         bodyClassName="mt-0 min-h-0 flex-1 overflow-hidden"

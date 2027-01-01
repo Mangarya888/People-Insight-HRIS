@@ -31,6 +31,8 @@ import {
 } from '@/features/dashboard/components/DashboardAuxPanels';
 import { HrQuickStartGuide } from '@/features/dashboard/components/HrQuickStartGuide';
 import { TodayAttendanceExceptionPanel } from '@/features/dashboard/components/TodayAttendanceExceptionPanel';
+import { shouldShowYearHolidayReminder } from '@/features/dashboard/components/todayAttendanceHelpers';
+import { YearHolidayReminderBanner } from '@/features/dashboard/components/YearHolidayReminderBanner';
 import { useAdminDashboardData } from '@/features/dashboard/useAdminDashboardData';
 import { useAnyPermission, usePermission } from '@/features/rbac/usePermission';
 import { formatDateID, formatPercent } from '@/lib/format';
@@ -79,6 +81,7 @@ export function AdminDashboardPage() {
 
   const {
     todayLocal,
+    currentYear,
     monthStart,
     loading,
     refreshing,
@@ -88,6 +91,8 @@ export function AdminDashboardPage() {
     todayAttendances,
     todaySchedules,
     todayHoliday,
+    currentYearHolidayCount,
+    yearHolidaysLoaded,
     pendingLeaves,
     approvedLeavesToday,
     pendingOvertimeCount,
@@ -185,6 +190,14 @@ export function AdminDashboardPage() {
 
         {canShowQuickGuide && !isGuideCollapsed ? (
           <HrQuickStartGuide onDismiss={() => handleToggleGuide(true)} />
+        ) : null}
+
+        {shouldShowYearHolidayReminder({
+          holidaysLoaded: yearHolidaysLoaded,
+          yearHolidayCount: currentYearHolidayCount,
+          canConfigureHolidays: canManageAttendance,
+        }) ? (
+          <YearHolidayReminderBanner year={currentYear} />
         ) : null}
 
         {errorMsg ? (
