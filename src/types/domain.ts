@@ -17,6 +17,7 @@ export interface EmployeeDocument {
   reviewed_at: string | null;
   review_note: string | null;
   created_at: string;
+  updated_at?: string;
   employee?: {
     id: string;
     employee_code: string;
@@ -52,10 +53,31 @@ export interface PayrollPeriod {
   period_end: string;
   status: PayrollPeriodStatus;
   approval_instance_id?: string | null;
+  calculated_by?: string | null;
+  calculated_at?: string | null;
+  approved_by?: string | null;
+  approved_at?: string | null;
+  is_stale?: boolean;
+  stale_reason?: string | null;
+  stale_at?: string | null;
   finalized_by: string | null;
   finalized_at: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface PayrollPeriodGovernanceMeta {
+  period_id: string;
+  status: PayrollPeriodStatus;
+  calculated_by: string | null;
+  calculated_at: string | null;
+  calculated_by_name: string | null;
+  approved_by: string | null;
+  approved_at: string | null;
+  approved_by_name: string | null;
+  is_stale: boolean;
+  stale_reason: string | null;
+  stale_at: string | null;
 }
 
 export interface PayrollRecord {
@@ -252,6 +274,7 @@ export interface ManagerLeaveRequest {
   approval_stage: ApprovalStage;
   manager_note: string | null;
   created_at: string;
+  updated_at?: string;
 }
 
 export interface LeaveRequest {
@@ -277,6 +300,7 @@ export interface LeaveRequest {
   reviewed_at: string | null;
   review_note: string | null;
   created_at: string;
+  updated_at?: string;
   employee?: {
     id: string;
     employee_code: string;
@@ -528,6 +552,7 @@ export interface OvertimeRequest {
   payroll_period_id: string | null;
   is_locked_in_payroll: boolean;
   created_at: string;
+  updated_at?: string;
   employee?: { id: string; employee_code: string; full_name: string } | null;
 }
 
@@ -545,6 +570,7 @@ export interface ManagerOvertimeRequest {
   approval_stage: ApprovalStage;
   manager_note: string | null;
   created_at: string;
+  updated_at?: string;
 }
 
 export interface OvertimeApprovalLog {
@@ -587,6 +613,7 @@ export interface AttendanceCorrectionRequest {
   review_note: string | null;
   applied_at: string | null;
   created_at: string;
+  updated_at?: string;
   employee?: { id: string; employee_code: string; full_name: string } | null;
 }
 
@@ -607,6 +634,7 @@ export interface ManagerAttendanceCorrection {
   approval_stage: ApprovalStage;
   manager_note: string | null;
   created_at: string;
+  updated_at?: string;
 }
 
 export interface AttendanceCorrectionLog {
@@ -1063,6 +1091,7 @@ export interface ApprovalInboxItem {
   via_delegation_id: string | null;
   on_behalf_of_profile_id?: string | null;
   created_at: string;
+  updated_at?: string;
 }
 
 export interface ApprovalMonitoringRow {
@@ -1084,6 +1113,7 @@ export interface ApprovalMonitoringRow {
   last_escalated_at: string | null;
   completed_at: string | null;
   created_at: string;
+  updated_at?: string;
   requester_name: string;
   requester_code: string;
 }

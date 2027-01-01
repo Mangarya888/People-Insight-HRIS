@@ -39,9 +39,11 @@ import {
 import { getActiveDelegatedGrants } from '@/features/rbac/usePermission';
 import {
   type BulkApprovalProgress,
+  formatBulkApprovalSummary,
   makeBulkApprovalIdempotencyKey,
   runBulkApprovalByEmployee,
 } from '@/lib/bulkApproval';
+import { isOptimisticLockConflictError } from '@/lib/friendlyErrors';
 import { getTimezoneShortLabel } from '@/lib/geo';
 import { supabase } from '@/lib/supabase';
 import type {
@@ -230,11 +232,13 @@ export function DelegatedApprovalsPage() {
         instanceId: item.instance_id,
         action: 'approved',
         stepId: item.step_id ?? null,
+        ...(item.updated_at ? { expectedUpdatedAt: item.updated_at } : {}),
       });
       setSuccessMsg(`Pengajuan ${item.requester_name} berhasil disetujui.`);
       await loadAll();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Gagal menyetujui pengajuan.');
+      if (isOptimisticLockConflictError(err)) await loadAll();
     } finally {
       setQuickApprovingKey(null);
     }
@@ -268,12 +272,8 @@ export function DelegatedApprovalsPage() {
           action: decision,
           note,
           stepId: it.step_id ?? null,
-          idempotencyKey: makeBulkApprovalIdempotencyKey(
-            prefix,
-            decision,
-            it.instance_id,
-            batchNonce,
-          ),
+          idempotencyKey: makeBulkApprovalIdempotencyKey(prefix, decision, it.instance_id, batchNonce),
+          ...(it.updated_at ? { expectedUpdatedAt: it.updated_at } : {}),
         });
       },
       onProgress,
@@ -295,40 +295,27 @@ export function DelegatedApprovalsPage() {
 
     setSubmitting(true);
     try {
+      const opt = reviewModal.expectedUpdatedAt
+        ? { expectedUpdatedAt: reviewModal.expectedUpdatedAt }
+        : {};
       if (reviewModal.domain === 'engine') {
         await processApprovalAction({
-          instanceId: reviewModal.id,
-          action: reviewModal.decision,
-          note: reviewNote,
-          stepId: reviewModal.stepId ?? null,
+          instanceId: reviewModal.id, action: reviewModal.decision, note: reviewNote, stepId: reviewModal.stepId ?? null, ...opt,
         });
       } else if (reviewModal.domain === 'leave') {
-        await managerReviewLeaveRequest({
-          leaveId: reviewModal.id,
-          decision: reviewModal.decision,
-          note: reviewNote,
-        });
+        await managerReviewLeaveRequest({ leaveId: reviewModal.id, decision: reviewModal.decision, note: reviewNote, ...opt });
       } else if (reviewModal.domain === 'overtime') {
-        await managerReviewOvertimeRequest({
-          overtimeId: reviewModal.id,
-          decision: reviewModal.decision,
-          note: reviewNote,
-        });
+        await managerReviewOvertimeRequest({ overtimeId: reviewModal.id, decision: reviewModal.decision, note: reviewNote, ...opt });
       } else {
-        await managerReviewAttendanceCorrection({
-          correctionId: reviewModal.id,
-          decision: reviewModal.decision,
-          note: reviewNote,
-        });
+        await managerReviewAttendanceCorrection({ correctionId: reviewModal.id, decision: reviewModal.decision, note: reviewNote, ...opt });
       }
       setReviewModal(null);
       setReviewNote('');
       setSuccessMsg('Keputusan persetujuan tahap atasan berhasil dicatat.');
       await loadAll();
     } catch (err) {
-      setReviewError(
-        err instanceof Error ? err.message : 'Gagal memproses keputusan persetujuan.',
-      );
+      setReviewError(err instanceof Error ? err.message : 'Gagal memproses keputusan persetujuan.');
+      if (isOptimisticLockConflictError(err)) await loadAll();
     } finally {
       setSubmitting(false);
     }
@@ -426,8 +413,8 @@ export function DelegatedApprovalsPage() {
             quickApprovingKey={quickApprovingKey}
             onQuickApprove={handleQuickApprove}
             onBulkReview={handleBulkInboxReview}
-            onBulkDone={async () => {
-              setSuccessMsg('Pemrosesan massal persetujuan tim selesai.');
+            onBulkDone={async (res, decision) => {
+              setSuccessMsg(formatBulkApprovalSummary(res, decision, 'pengajuan'));
               await loadAll();
             }}
             onOpenTimeline={(domain, id) => void openTimeline(domain, id)}

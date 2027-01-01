@@ -29,7 +29,7 @@ import {
   makeBulkApprovalIdempotencyKey,
   runBulkApprovalByEmployee,
 } from '@/lib/bulkApproval';
-import { mapFriendlyError } from '@/lib/friendlyErrors';
+import { isOptimisticLockConflictError, mapFriendlyError } from '@/lib/friendlyErrors';
 import { formatDateID } from '@/lib/format';
 import {
   DEFAULT_ADMIN_PAGE_SIZE,
@@ -369,17 +369,20 @@ export function AdminLeavesPage() {
 
     setSubmitting(true);
     try {
+      const opt = selected.updated_at ? { expectedUpdatedAt: selected.updated_at } : {};
       if (selected.approval_instance_id) {
         await processApprovalAction({
           instanceId: selected.approval_instance_id,
           action: decision,
           note: decision === 'rejected' ? rejectNote : undefined,
+          ...opt,
         });
       } else {
         await reviewLeaveRequest({
           leaveId: selected.id,
           decision,
           note: decision === 'rejected' ? rejectNote : undefined,
+          ...opt,
         });
       }
       setToastMsg(
@@ -391,6 +394,9 @@ export function AdminLeavesPage() {
       await loadLeaves();
     } catch (err) {
       setReviewError(mapFriendlyError(err, 'Gagal memproses keputusan izin.'));
+      if (isOptimisticLockConflictError(err)) {
+        await loadLeaves(true);
+      }
     } finally {
       setSubmitting(false);
     }
@@ -636,6 +642,7 @@ export function AdminLeavesPage() {
                 (row) =>
                   `${row.employee?.employee_code ?? ''} · ${row.employee?.full_name ?? row.employee_id} (${formatDateID(row.start_date)})`,
                 async (row) => {
+                  const opt = row.updated_at ? { expectedUpdatedAt: row.updated_at } : {};
                   if (row.approval_instance_id) {
                     await processApprovalAction({
                       instanceId: row.approval_instance_id,
@@ -647,12 +654,14 @@ export function AdminLeavesPage() {
                         row.id,
                         batchNonce,
                       ),
+                      ...opt,
                     });
                   } else {
                     await reviewLeaveRequest({
                       leaveId: row.id,
                       decision,
                       note,
+                      ...opt,
                     });
                   }
                 },
@@ -661,7 +670,7 @@ export function AdminLeavesPage() {
               );
             }}
             onDone={async (res) => {
-              if (res.succeeded > 0) {
+              if (res.succeeded > 0 || (res.conflicts?.length ?? 0) > 0) {
                 await loadLeaves(true);
               }
             }}

@@ -80,6 +80,12 @@ export const FRIENDLY_ERROR_MESSAGES: Record<string, string> = {
   LEDGER_IMMUTABLE: 'Catatan buku besar saldo bersifat permanen dan tidak dapat diubah.',
 
   // Payroll, Off-Cycle, Controlled Revision & Approvals
+  PAYROLL_STALE:
+    'Data sumber berubah sejak perhitungan terakhir. Jalankan Hitung Ulang terlebih dahulu.',
+  MAKER_CHECKER_VIOLATION:
+    'Pemisahan tugas: penghitung payroll tidak dapat menyetujui/memfinalisasi periode yang sama. Gunakan akun Admin/Finance berizin lain.',
+  CONFLICT_ALREADY_DECIDED:
+    'Pengajuan sudah diperbarui atau diputuskan oleh pengguna lain.',
   APPROVAL_REQUIRED:
     'Periode payroll memiliki proses persetujuan berjenjang yang belum selesai. Selesaikan persetujuan Finance Approver terlebih dahulu.',
   DUPLICATE_APPROVAL_INSTANCE:
@@ -163,6 +169,18 @@ export function extractErrorCode(error: unknown): string | null {
     return 'NETWORK_ERROR';
   }
   return null;
+}
+
+export function isOptimisticLockConflictError(error: unknown): boolean {
+  const raw = extractRawErrorText(error);
+  if (!raw) return false;
+  const code = extractErrorCode(error);
+  if (code === 'CONFLICT_ALREADY_DECIDED' || code === 'OPTIMISTIC_LOCK_CONFLICT_409') {
+    return true;
+  }
+  return /already_decided|sudah diperbarui atau diputuskan|sudah diproses pengguna lain|status data telah berubah di server/i.test(
+    raw,
+  );
 }
 
 /**

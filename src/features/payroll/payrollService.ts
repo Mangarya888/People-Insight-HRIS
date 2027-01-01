@@ -26,6 +26,7 @@ import type {
   PayrollOffcycleItem,
   PayrollOffcycleRun,
   PayrollPeriod,
+  PayrollPeriodGovernanceMeta,
   PayrollRecord,
   PayrollRecordLineItem,
   PayrollRevisionItem,
@@ -86,6 +87,19 @@ export async function listPayrollPeriods(): Promise<PayrollPeriod[]> {
 
   if (error) throw new Error(mapFriendlyError(error));
   return (data ?? []) as PayrollPeriod[];
+}
+
+export async function getPayrollPeriodGovernanceMeta(
+  periodIds: string[],
+): Promise<PayrollPeriodGovernanceMeta[]> {
+  if (!periodIds || periodIds.length === 0) return [];
+  const client = requireSupabaseClient();
+  const { data, error } = await client.rpc('get_payroll_period_governance_meta', {
+    p_period_ids: periodIds,
+  });
+
+  if (error) throw new Error(mapFriendlyError(error));
+  return (Array.isArray(data) ? data : []) as PayrollPeriodGovernanceMeta[];
 }
 
 export async function listPayrollRecordsByPeriod(

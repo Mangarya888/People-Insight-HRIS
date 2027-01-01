@@ -22,6 +22,7 @@ import { formatCurrency, formatDateID } from '@/lib/format';
 import { getTimezoneShortLabel } from '@/lib/geo';
 import type {
   EmployeePayslip,
+  PayrollPeriodGovernanceMeta,
   PayrollRecordLineItem,
   PayrollStatutoryBreakdown,
 } from '@/types/domain';
@@ -44,6 +45,9 @@ export function EmployeePayrollPage() {
   const [selected, setSelected] = React.useState<EmployeePayslip | null>(null);
   const [breakdown, setBreakdown] = React.useState<PayrollStatutoryBreakdown | null>(null);
   const [lineItems, setLineItems] = React.useState<PayrollRecordLineItem[]>([]);
+  const [governanceMeta, setGovernanceMeta] = React.useState<PayrollPeriodGovernanceMeta | null>(
+    null,
+  );
   const [previewUrl, setPreviewUrl] = React.useState<string | null>(null);
 
   React.useEffect(() => {
@@ -85,6 +89,7 @@ export function EmployeePayrollPage() {
       if (!selected) {
         setBreakdown(null);
         setLineItems([]);
+        setGovernanceMeta(null);
         return;
       }
       const statPromise = (async () => {
@@ -105,12 +110,28 @@ export function EmployeePayrollPage() {
           return [] as PayrollRecordLineItem[];
         }
       })();
-
       const [statRes, itemsRes] = await Promise.all([statPromise, lineItemsPromise]);
       if (active) {
         setBreakdown(statRes);
         setLineItems(itemsRes);
       }
+
+      // Governance metadata (Maker/Checker audit trace) loads non-blocking so slip
+      // breakdown and custom line items render immediately.
+      void (async () => {
+        try {
+          const fn = payrollService.getPayrollPeriodGovernanceMeta;
+          if (typeof fn !== 'function') return;
+          const rows = await fn([selected.period_id]);
+          if (active) {
+            setGovernanceMeta(rows.find((r) => r.period_id === selected.period_id) ?? null);
+          }
+        } catch {
+          if (active) {
+            setGovernanceMeta(null);
+          }
+        }
+      })();
     }
     void loadDetails();
     return () => {
@@ -496,6 +517,9 @@ export function EmployeePayrollPage() {
               entityName={activeCompany?.display_name}
               breakdown={breakdown}
               lineItems={lineItems}
+              periodStatus="finalized"
+              governanceMeta={governanceMeta}
+              activeTimezone={activeTimezone}
               blobUrl={previewUrl}
             />
           ) : null}

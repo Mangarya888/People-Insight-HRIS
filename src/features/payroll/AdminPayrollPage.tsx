@@ -397,6 +397,7 @@ export function AdminPayrollPage() {
         ) : tab === 'periods' ? (
           <PayrollPeriodsTab
             activeCompanyId={activeCompanyId}
+            currentUserId={context?.user_id ?? null}
             periods={periods}
             selectedPeriod={selectedPeriod}
             initialMonth={requestedPeriodMonth}

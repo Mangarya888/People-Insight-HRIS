@@ -28,6 +28,7 @@ export interface UnifiedHrQueueItem {
   approvalInstanceId: string | null;
   collisionCount: number;
   createdAt: string;
+  updatedAt?: string;
 }
 
 const LEAVE_LABELS: Record<string, string> = {
@@ -126,6 +127,7 @@ export function buildUnifiedHrActionQueue(input: {
       approvalInstanceId: lv.approval_instance_id ?? null,
       collisionCount: overlappingPeerIds.size,
       createdAt: lv.created_at,
+      updatedAt: lv.updated_at,
     });
   }
 
@@ -154,6 +156,7 @@ export function buildUnifiedHrActionQueue(input: {
       approvalInstanceId: ot.approval_instance_id ?? null,
       collisionCount: 0,
       createdAt: ot.created_at,
+      updatedAt: ot.updated_at,
     });
   }
 
@@ -177,6 +180,7 @@ export function buildUnifiedHrActionQueue(input: {
       approvalInstanceId: corr.approval_instance_id ?? null,
       collisionCount: 0,
       createdAt: corr.created_at,
+      updatedAt: corr.updated_at,
     });
   }
 
@@ -190,12 +194,14 @@ export async function executeUnifiedHrItemDecision(input: {
   idempotencyKey?: string;
 }): Promise<unknown> {
   const { item, decision, note, idempotencyKey } = input;
+  const optimistic = item.updatedAt ? { expectedUpdatedAt: item.updatedAt } : {};
   if (item.approvalInstanceId) {
     return processApprovalAction({
       instanceId: item.approvalInstanceId,
       action: decision,
       note,
       idempotencyKey,
+      ...optimistic,
     });
   }
 
@@ -204,6 +210,7 @@ export async function executeUnifiedHrItemDecision(input: {
       leaveId: item.id,
       decision,
       note,
+      ...optimistic,
     });
   }
   if (item.module === 'overtime') {
@@ -211,11 +218,13 @@ export async function executeUnifiedHrItemDecision(input: {
       overtimeId: item.id,
       decision,
       note,
+      ...optimistic,
     });
   }
   return attendanceCorrectionService.reviewAttendanceCorrection({
     correctionId: item.id,
     decision,
     note,
+    ...optimistic,
   });
 }

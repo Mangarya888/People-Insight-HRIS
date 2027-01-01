@@ -35,6 +35,7 @@ import * as overtimeService from '@/features/overtime/overtimeService';
 import { usePermission } from '@/features/rbac/usePermission';
 import { buildSafeCsv, triggerCsvDownload } from '@/lib/csv';
 import { formatDateID } from '@/lib/format';
+import { isOptimisticLockConflictError } from '@/lib/friendlyErrors';
 import { formatTimeInTimezone, getTodayInTimezoneISO } from '@/lib/geo';
 import { buildSafeXlsxBytes, triggerXlsxDownload } from '@/lib/xlsx';
 import type {
@@ -132,6 +133,7 @@ export function AdminApprovalMonitoringPage() {
     stepId: string;
     requesterName: string;
     action: 'approved' | 'returned' | 'rejected';
+    expectedUpdatedAt?: string;
   } | null>(null);
   const [decisionNote, setDecisionNote] = React.useState('');
   const [decisionError, setDecisionError] = React.useState<string | null>(null);
@@ -290,6 +292,9 @@ export function AdminApprovalMonitoringPage() {
         action: decisionModal.action,
         note: decisionNote.trim() || undefined,
         stepId: decisionModal.stepId,
+        ...(decisionModal.expectedUpdatedAt
+          ? { expectedUpdatedAt: decisionModal.expectedUpdatedAt }
+          : {}),
       });
       setDecisionModal(null);
       setDecisionNote('');
@@ -299,6 +304,9 @@ export function AdminApprovalMonitoringPage() {
       setDecisionError(
         err instanceof Error ? err.message : 'Gagal memproses keputusan persetujuan.',
       );
+      if (isOptimisticLockConflictError(err)) {
+        await loadMonitoring();
+      }
     } finally {
       setProcessingDecision(false);
     }
@@ -620,6 +628,7 @@ export function AdminApprovalMonitoringPage() {
                           stepId: item.step_id,
                           requesterName: item.requester_name,
                           action: 'approved',
+                          ...(item.updated_at ? { expectedUpdatedAt: item.updated_at } : {}),
                         });
                       }}
                     >
@@ -636,6 +645,7 @@ export function AdminApprovalMonitoringPage() {
                           stepId: item.step_id,
                           requesterName: item.requester_name,
                           action: 'returned',
+                          ...(item.updated_at ? { expectedUpdatedAt: item.updated_at } : {}),
                         });
                       }}
                     >
@@ -652,6 +662,7 @@ export function AdminApprovalMonitoringPage() {
                           stepId: item.step_id,
                           requesterName: item.requester_name,
                           action: 'rejected',
+                          ...(item.updated_at ? { expectedUpdatedAt: item.updated_at } : {}),
                         });
                       }}
                     >

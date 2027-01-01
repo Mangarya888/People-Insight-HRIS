@@ -27,6 +27,7 @@ import {
 } from '@/lib/bulkApproval';
 import { buildSafeCsv, triggerCsvDownload } from '@/lib/csv';
 import { formatDateID } from '@/lib/format';
+import { isOptimisticLockConflictError } from '@/lib/friendlyErrors';
 import { formatTimeInTimezone, getTodayInTimezoneISO } from '@/lib/geo';
 import {
   DEFAULT_ADMIN_PAGE_SIZE,
@@ -277,17 +278,20 @@ export function AdminAttendanceCorrectionsPage({
 
     setSubmitting(true);
     try {
+      const opt = selected.updated_at ? { expectedUpdatedAt: selected.updated_at } : {};
       if (selected.approval_instance_id) {
         await processApprovalAction({
           instanceId: selected.approval_instance_id,
           action: decision,
           note: note.trim() || undefined,
+          ...opt,
         });
       } else {
         await reviewAttendanceCorrection({
           correctionId: selected.id,
           decision,
           note: note.trim() || undefined,
+          ...opt,
         });
       }
       setToastMsg(
@@ -301,6 +305,9 @@ export function AdminAttendanceCorrectionsPage({
       await loadAll();
     } catch (err) {
       setReviewError(err instanceof Error ? err.message : 'Gagal memproses keputusan HR.');
+      if (isOptimisticLockConflictError(err)) {
+        await loadAll(true);
+      }
     } finally {
       setSubmitting(false);
     }
@@ -463,6 +470,7 @@ export function AdminAttendanceCorrectionsPage({
                 (row) =>
                   `${row.employee?.employee_code ?? ''} · ${row.employee?.full_name ?? row.employee_id} (${formatDateID(row.work_date)})`,
                 async (row) => {
+                  const opt = row.updated_at ? { expectedUpdatedAt: row.updated_at } : {};
                   if (row.approval_instance_id) {
                     await processApprovalAction({
                       instanceId: row.approval_instance_id,
@@ -474,12 +482,14 @@ export function AdminAttendanceCorrectionsPage({
                         row.id,
                         batchNonce,
                       ),
+                      ...opt,
                     });
                   } else {
                     await reviewAttendanceCorrection({
                       correctionId: row.id,
                       decision,
                       note: bulkNote,
+                      ...opt,
                     });
                   }
                 },
@@ -488,7 +498,7 @@ export function AdminAttendanceCorrectionsPage({
               );
             }}
             onDone={async (res) => {
-              if (res.succeeded > 0) {
+              if (res.succeeded > 0 || (res.conflicts?.length ?? 0) > 0) {
                 await loadAll(true);
               }
             }}

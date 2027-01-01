@@ -1,9 +1,10 @@
-import { mapFriendlyError } from '@/lib/friendlyErrors';
+import { isOptimisticLockConflictError, mapFriendlyError } from '@/lib/friendlyErrors';
 
 export interface BulkApprovalProgress {
   completed: number;
   total: number;
   succeeded: number;
+  conflicts?: number;
   failed: number;
 }
 
@@ -11,12 +12,41 @@ export interface BulkApprovalFailure<T> {
   item: T;
   label: string;
   reason: string;
+  kind?: 'conflict' | 'error';
 }
 
 export interface BulkApprovalResult<T> {
   total: number;
+  applied?: number;
   succeeded: number;
+  conflicts?: Array<BulkApprovalFailure<T>>;
   failed: Array<BulkApprovalFailure<T>>;
+}
+
+/**
+ * Formats an honest Indonesian summary for single/bulk approval outcomes,
+ * highlighting optimistic-locking conflicts separately from hard errors.
+ */
+export function formatBulkApprovalSummary(
+  result: BulkApprovalResult<unknown>,
+  decision: 'approved' | 'rejected',
+  itemLabel = 'pengajuan',
+): string {
+  const conflicts = result.conflicts ?? [];
+  const verb = decision === 'approved' ? 'disetujui' : 'ditolak';
+
+  if (conflicts.length > 0) {
+    const parts: string[] = [
+      `${result.succeeded} ${itemLabel} ${verb}`,
+      `${conflicts.length} dilewati karena sudah diproses pengguna lain`,
+    ];
+    if (result.failed.length > 0) {
+      parts.push(`${result.failed.length} gagal diproses`);
+    }
+    return `${parts.join(', ')}.`;
+  }
+
+  return `${result.succeeded} dari ${result.total} ${itemLabel} berhasil diproses.`;
 }
 
 /**
@@ -38,7 +68,8 @@ export function makeBulkApprovalIdempotencyKey(
  *   employee strictly sequentially (preventing `att_leave` / `payroll` lock contention
  *   and leave balance FIFO races).
  * - Processes distinct employee groups with bounded concurrency (`maxConcurrency = 4`).
- * - Captures errors per item without aborting remaining valid items in the batch.
+ * - Captures optimistic-lock conflicts (`conflicts`) and hard errors (`failed`) per item
+ *   without aborting remaining valid items in the batch.
  */
 export async function runBulkApprovalByEmployee<T>(
   items: readonly T[],
@@ -50,7 +81,7 @@ export async function runBulkApprovalByEmployee<T>(
 ): Promise<BulkApprovalResult<T>> {
   const total = items.length;
   if (total === 0) {
-    return { total: 0, succeeded: 0, failed: [] };
+    return { total: 0, applied: 0, succeeded: 0, conflicts: [], failed: [] };
   }
 
   const groupMap = new Map<string, T[]>();
@@ -71,6 +102,7 @@ export async function runBulkApprovalByEmployee<T>(
   let nextGroupIndex = 0;
   let completed = 0;
   let succeeded = 0;
+  const conflicts: Array<BulkApprovalFailure<T>> = [];
   const failed: Array<BulkApprovalFailure<T>> = [];
 
   const runWorker = async () => {
@@ -87,17 +119,31 @@ export async function runBulkApprovalByEmployee<T>(
           await executor(item);
           succeeded += 1;
         } catch (err) {
-          failed.push({
-            item,
-            label: getLabel(item),
-            reason: mapFriendlyError(err, 'Gagal memproses pengajuan.'),
-          });
+          if (isOptimisticLockConflictError(err)) {
+            conflicts.push({
+              item,
+              label: getLabel(item),
+              reason: mapFriendlyError(
+                err,
+                'Pengajuan sudah diperbarui atau diputuskan oleh pengguna lain.',
+              ),
+              kind: 'conflict',
+            });
+          } else {
+            failed.push({
+              item,
+              label: getLabel(item),
+              reason: mapFriendlyError(err, 'Gagal memproses pengajuan.'),
+              kind: 'error',
+            });
+          }
         } finally {
           completed += 1;
           onProgress?.({
             completed,
             total,
             succeeded,
+            conflicts: conflicts.length,
             failed: failed.length,
           });
         }
@@ -109,7 +155,9 @@ export async function runBulkApprovalByEmployee<T>(
 
   return {
     total,
+    applied: succeeded,
     succeeded,
+    conflicts,
     failed,
   };
 }

@@ -11,11 +11,12 @@ import {
   type UnifiedHrQueueItem,
 } from '@/features/approvals/components/unifiedHrQueueHelpers';
 import {
+  formatBulkApprovalSummary,
   makeBulkApprovalIdempotencyKey,
   runBulkApprovalByEmployee,
   type BulkApprovalProgress,
 } from '@/lib/bulkApproval';
-import { mapFriendlyError } from '@/lib/friendlyErrors';
+import { isOptimisticLockConflictError, mapFriendlyError } from '@/lib/friendlyErrors';
 
 interface UnifiedHrActionQueueTabProps {
   items: UnifiedHrQueueItem[];
@@ -108,6 +109,9 @@ export function UnifiedHrActionQueueTab({
       await onChanged();
     } catch (err) {
       onError(mapFriendlyError(err, 'Gagal menyetujui pengajuan.'));
+      if (isOptimisticLockConflictError(err)) {
+        await onChanged();
+      }
     } finally {
       setBusyKey(null);
     }
@@ -145,6 +149,9 @@ export function UnifiedHrActionQueueTab({
       await onChanged();
     } catch (err) {
       setRejectError(mapFriendlyError(err, 'Gagal menolak pengajuan.'));
+      if (isOptimisticLockConflictError(err)) {
+        await onChanged();
+      }
     } finally {
       setBusyKey(null);
     }
@@ -244,16 +251,12 @@ export function UnifiedHrActionQueueTab({
 
       <BulkApprovalBar
         selectedCount={selectedItems.length}
-        itemLabel="antrean HR"
+        itemLabel="pengajuan"
         disabled={Boolean(busyKey)}
         onClearSelection={() => setSelectedKeys(new Set())}
         onConfirmBulk={handleBulkConfirm}
         onDone={async (res, decision) => {
-          onToast(
-            `Proses massal selesai: ${res.succeeded}/${res.total} antrean HR ${
-              decision === 'approved' ? 'disetujui' : 'ditolak'
-            }.`,
-          );
+          onToast(formatBulkApprovalSummary(res, decision, 'pengajuan'));
           await onChanged();
         }}
       />

@@ -171,12 +171,14 @@ export async function managerReviewAttendanceCorrection(input: {
   correctionId: string;
   decision: 'approved' | 'returned' | 'rejected';
   note?: string;
+  expectedUpdatedAt?: string | null;
 }): Promise<AttendanceCorrectionRequest> {
   const client = requireSupabaseClient();
   const { data, error } = await client.rpc('manager_review_attendance_correction', {
     p_correction_id: input.correctionId,
     p_decision: input.decision,
     p_note: input.note?.trim() || null,
+    ...(input.expectedUpdatedAt ? { p_expected_updated_at: input.expectedUpdatedAt } : {}),
   });
   if (error) throw new Error(mapFriendlyError(error));
   return data as AttendanceCorrectionRequest;
@@ -186,12 +188,14 @@ export async function reviewAttendanceCorrection(input: {
   correctionId: string;
   decision: 'approved' | 'returned' | 'rejected';
   note?: string;
+  expectedUpdatedAt?: string | null;
 }): Promise<AttendanceCorrectionRequest> {
   const client = requireSupabaseClient();
   const { data, error } = await client.rpc('review_attendance_correction', {
     p_correction_id: input.correctionId,
     p_decision: input.decision,
     p_note: input.note?.trim() || null,
+    ...(input.expectedUpdatedAt ? { p_expected_updated_at: input.expectedUpdatedAt } : {}),
   });
   if (error) throw new Error(mapFriendlyError(error));
   return data as AttendanceCorrectionRequest;

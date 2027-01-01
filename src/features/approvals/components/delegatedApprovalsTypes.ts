@@ -8,6 +8,7 @@ export interface ReviewModalState {
   stepId?: string;
   employeeName: string;
   decision: 'approved' | 'returned' | 'rejected';
+  expectedUpdatedAt?: string;
 }
 
 export const INBOX_LEAVE_TYPE_LABELS: Record<LeaveType, string> = {

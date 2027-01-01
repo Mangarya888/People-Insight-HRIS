@@ -38,7 +38,10 @@ interface EnterpriseApprovalInboxTabProps {
     note?: string;
     onProgress: (progress: BulkApprovalProgress) => void;
   }) => Promise<BulkApprovalResult<ApprovalInboxItem>>;
-  onBulkDone?: () => Promise<void> | void;
+  onBulkDone?: (
+    result: BulkApprovalResult<unknown>,
+    decision: 'approved' | 'rejected',
+  ) => Promise<void> | void;
   onOpenTimeline: (domain: QueueDomain, id: string) => void;
   onOpenReview: (modal: ReviewModalState) => void;
 }
@@ -208,9 +211,9 @@ export function EnterpriseApprovalInboxTab({
           onConfirmBulk={({ decision, note, onProgress }) =>
             onBulkReview({ items: selectedItems, decision, note, onProgress })
           }
-          onDone={async () => {
+          onDone={async (res, decision) => {
             setSelectedKeys(new Set());
-            await onBulkDone?.();
+            await onBulkDone?.(res, decision);
           }}
         />
       ) : null}
@@ -379,6 +382,7 @@ export function EnterpriseApprovalInboxTab({
                         stepId: item.step_id,
                         employeeName: item.requester_name,
                         decision: 'approved',
+                        ...(item.updated_at ? { expectedUpdatedAt: item.updated_at } : {}),
                       })
                     }
                   >
@@ -394,6 +398,7 @@ export function EnterpriseApprovalInboxTab({
                         stepId: item.step_id,
                         employeeName: item.requester_name,
                         decision: 'returned',
+                        ...(item.updated_at ? { expectedUpdatedAt: item.updated_at } : {}),
                       })
                     }
                   >
@@ -409,6 +414,7 @@ export function EnterpriseApprovalInboxTab({
                         stepId: item.step_id,
                         employeeName: item.requester_name,
                         decision: 'rejected',
+                        ...(item.updated_at ? { expectedUpdatedAt: item.updated_at } : {}),
                       })
                     }
                   >

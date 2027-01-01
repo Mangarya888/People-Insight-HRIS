@@ -7,9 +7,11 @@ import { submitApprovalInstance } from '@/features/approvals/approvalEngineServi
 import { PayrollConfirmationModals } from '@/features/payroll/components/PayrollConfirmationModals';
 import {
   callOptional,
+  getPayrollFinalizeBlockReason,
   PAYROLL_PAGE_SIZE,
   toPayslipView,
 } from '@/features/payroll/components/payrollHelpers';
+import { PayrollGovernanceBanner } from '@/features/payroll/components/PayrollGovernanceBanner';
 import {
   buildPreviousNetMap,
   computeNetSalaryVariance,
@@ -31,6 +33,7 @@ import type {
   Employee,
   EmployeeTaxProfile,
   PayrollPeriod,
+  PayrollPeriodGovernanceMeta,
   PayrollRecord,
   PayrollRecordLineItem,
   PayrollStatutoryBreakdown,
@@ -39,6 +42,7 @@ import type {
 
 interface PayrollPeriodsTabProps {
   activeCompanyId?: string | null;
+  currentUserId?: string | null;
   periods: PayrollPeriod[];
   selectedPeriod: PayrollPeriod | null;
   initialMonth?: string | null;
@@ -68,6 +72,7 @@ interface PayrollPeriodsTabProps {
 
 export function PayrollPeriodsTab({
   activeCompanyId = null,
+  currentUserId = null,
   periods,
   selectedPeriod,
   initialMonth = null,
@@ -123,6 +128,39 @@ export function PayrollPeriodsTab({
   const [showDeptSummary, setShowDeptSummary] = React.useState(false);
   const [readinessLoading, setReadinessLoading] = React.useState(false);
   const [previousPeriodRecords, setPreviousPeriodRecords] = React.useState<PayrollRecord[]>([]);
+  const [governanceMeta, setGovernanceMeta] = React.useState<PayrollPeriodGovernanceMeta | null>(
+    null,
+  );
+
+  React.useEffect(() => {
+    if (!selectedPeriod?.id) {
+      setGovernanceMeta(null);
+      return;
+    }
+    let active = true;
+    void callOptional(
+      () => {
+        const fn = payrollService.getPayrollPeriodGovernanceMeta;
+        return typeof fn === 'function'
+          ? fn([selectedPeriod.id])
+          : Promise.resolve([] as PayrollPeriodGovernanceMeta[]);
+      },
+      [] as PayrollPeriodGovernanceMeta[],
+    ).then((rows) => {
+      if (active) {
+        setGovernanceMeta(rows.find((r) => r.period_id === selectedPeriod.id) ?? null);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [
+    selectedPeriod?.id,
+    selectedPeriod?.updated_at,
+    selectedPeriod?.is_stale,
+    selectedPeriod?.calculated_by,
+    selectedPeriod?.approved_by,
+  ]);
 
   const todayIso = React.useMemo(() => getTodayInTimezoneISO(activeTimezone), [activeTimezone]);
 
@@ -311,15 +349,20 @@ export function PayrollPeriodsTab({
   const latestApprovalAction = approvalHistory[approvalHistory.length - 1]?.action ?? null;
   const isPeriodActionBusy =
     generating || computingStatutory || submittingApproval || finalizing;
+  const finalizeGuard = React.useMemo(
+    () => getPayrollFinalizeBlockReason(selectedPeriod, currentUserId),
+    [selectedPeriod, currentUserId],
+  );
 
-  const executeGenerate = async () => {
+  const executeGenerate = async (overrideMonth?: string) => {
+    const targetMonth = overrideMonth ?? monthInput;
     onError(null);
     onToast(null);
     setShowRegenerateConfirm(false);
     setGenerating(true);
     try {
-      const per = await payrollService.generatePayroll(`${monthInput}-01`);
-      onToast(`Draft payroll periode ${monthInput} berhasil di-generate.`);
+      const per = await payrollService.generatePayroll(`${targetMonth}-01`);
+      onToast(`Draft payroll periode ${targetMonth} berhasil di-generate.`);
       await onReloadAll(per.id);
     } catch (err) {
       onError(mapFriendlyError(err, 'Gagal generate payroll.'));
@@ -355,7 +398,7 @@ export function PayrollPeriodsTab({
       onToast(
         `Prorata & statutory selesai (${res.records_computed} karyawan · Potongan karyawan ${formatCurrency(res.total_employee_statutory, activeCurrency)} · Kontribusi perusahaan ${formatCurrency(res.total_employer_statutory, activeCurrency)}).`,
       );
-      await onReloadPeriodRecords(selectedPeriod);
+      await onReloadAll(selectedPeriod.id);
     } catch (err) {
       onError(mapFriendlyError(err, 'Gagal menghitung prorata & statutory.'));
     } finally {
@@ -508,12 +551,29 @@ export function PayrollPeriodsTab({
             <Button
               variant="outline"
               onClick={() => setShowFinalizeConfirm(true)}
-              disabled={records.length === 0 || isPeriodActionBusy}
+              disabled={records.length === 0 || isPeriodActionBusy || finalizeGuard.blocked}
+              title={finalizeGuard.reason ?? undefined}
+              aria-describedby={
+                finalizeGuard.code === 'maker_checker' ? 'payroll-maker-checker-notice' : undefined
+              }
             >
               Finalisasi periode
             </Button>
           ) : null}
         </div>
+      ) : null}
+
+      {selectedPeriod ? (
+        <PayrollGovernanceBanner
+          period={selectedPeriod}
+          governanceMeta={governanceMeta}
+          currentUserId={currentUserId}
+          activeTimezone={activeTimezone}
+          canManagePayroll={canManagePayroll}
+          canApprovePayroll={canApprovePayroll}
+          busy={isPeriodActionBusy}
+          onRecalculate={() => void executeGenerate(selectedPeriod.period_start.slice(0, 7))}
+        />
       ) : null}
 
       {periods.length > 0 ? (
@@ -532,7 +592,13 @@ export function PayrollPeriodsTab({
                   : 'border-border bg-card text-muted-foreground hover:text-foreground'
               }`}
             >
-              {p.period_start.slice(0, 7)} ({p.status === 'finalized' ? 'Final' : 'Draft'})
+              {p.period_start.slice(0, 7)} (
+              {p.status === 'finalized'
+                ? 'Final'
+                : p.is_stale
+                  ? 'Draft · Perlu Hitung Ulang'
+                  : 'Draft'}
+              )
             </button>
           ))}
         </div>
@@ -865,6 +931,8 @@ export function PayrollPeriodsTab({
         selectedRecord={selectedRecord}
         selectedBreakdown={selectedBreakdown}
         selectedLineItems={previewLineItems}
+        governanceMeta={governanceMeta}
+        activeTimezone={activeTimezone}
         onClosePreview={handleClosePreview}
       />
     </div>

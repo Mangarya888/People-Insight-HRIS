@@ -114,6 +114,7 @@ export function TeamDomainApprovalQueues({
                           id: item.id,
                           employeeName: item.full_name,
                           decision: 'approved',
+                          ...(item.updated_at ? { expectedUpdatedAt: item.updated_at } : {}),
                         })
                       }
                     >
@@ -128,6 +129,7 @@ export function TeamDomainApprovalQueues({
                           id: item.id,
                           employeeName: item.full_name,
                           decision: 'returned',
+                          ...(item.updated_at ? { expectedUpdatedAt: item.updated_at } : {}),
                         })
                       }
                     >
@@ -142,6 +144,7 @@ export function TeamDomainApprovalQueues({
                           id: item.id,
                           employeeName: item.full_name,
                           decision: 'rejected',
+                          ...(item.updated_at ? { expectedUpdatedAt: item.updated_at } : {}),
                         })
                       }
                     >
@@ -223,6 +226,7 @@ export function TeamDomainApprovalQueues({
                           id: item.id,
                           employeeName: item.full_name,
                           decision: 'approved',
+                          ...(item.updated_at ? { expectedUpdatedAt: item.updated_at } : {}),
                         })
                       }
                     >
@@ -237,6 +241,7 @@ export function TeamDomainApprovalQueues({
                           id: item.id,
                           employeeName: item.full_name,
                           decision: 'returned',
+                          ...(item.updated_at ? { expectedUpdatedAt: item.updated_at } : {}),
                         })
                       }
                     >
@@ -251,6 +256,7 @@ export function TeamDomainApprovalQueues({
                           id: item.id,
                           employeeName: item.full_name,
                           decision: 'rejected',
+                          ...(item.updated_at ? { expectedUpdatedAt: item.updated_at } : {}),
                         })
                       }
                     >
@@ -326,6 +332,7 @@ export function TeamDomainApprovalQueues({
                         id: item.id,
                         employeeName: item.full_name,
                         decision: 'approved',
+                        ...(item.updated_at ? { expectedUpdatedAt: item.updated_at } : {}),
                       })
                     }
                   >
@@ -340,6 +347,7 @@ export function TeamDomainApprovalQueues({
                         id: item.id,
                         employeeName: item.full_name,
                         decision: 'returned',
+                        ...(item.updated_at ? { expectedUpdatedAt: item.updated_at } : {}),
                       })
                     }
                   >
@@ -354,6 +362,7 @@ export function TeamDomainApprovalQueues({
                         id: item.id,
                         employeeName: item.full_name,
                         decision: 'rejected',
+                        ...(item.updated_at ? { expectedUpdatedAt: item.updated_at } : {}),
                       })
                     }
                   >

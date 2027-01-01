@@ -118,7 +118,7 @@ export async function listAdminLeaves(
   let query = client
     .from('leave_requests')
     .select(
-      'id, employee_id, leave_type, leave_type_id, policy_id, employee_leave_policy_id, deducted_working_days, approval_instance_id, start_date, end_date, reason, evidence_path, status, assigned_manager_id, approval_stage, manager_reviewed_by, manager_reviewed_at, manager_note, reviewed_by, reviewed_at, review_note, created_at, employee:employees!leave_requests_employee_id_fkey(id, employee_code, full_name, department_id), assigned_manager:employees!leave_requests_assigned_manager_id_fkey(id, employee_code, full_name, status, profile_id)',
+      'id, employee_id, leave_type, leave_type_id, policy_id, employee_leave_policy_id, deducted_working_days, approval_instance_id, start_date, end_date, reason, evidence_path, status, assigned_manager_id, approval_stage, manager_reviewed_by, manager_reviewed_at, manager_note, reviewed_by, reviewed_at, review_note, created_at, updated_at, employee:employees!leave_requests_employee_id_fkey(id, employee_code, full_name, department_id), assigned_manager:employees!leave_requests_assigned_manager_id_fkey(id, employee_code, full_name, status, profile_id)',
       { count: 'exact' },
     );
 
@@ -242,12 +242,14 @@ export async function managerReviewLeaveRequest(input: {
   leaveId: string;
   decision: 'approved' | 'rejected' | 'returned';
   note?: string;
+  expectedUpdatedAt?: string | null;
 }): Promise<LeaveRequest> {
   const client = requireSupabaseClient();
   const { data, error } = await client.rpc('manager_review_leave_request', {
     p_leave_id: input.leaveId,
     p_decision: input.decision,
     p_note: input.note?.trim() || null,
+    ...(input.expectedUpdatedAt ? { p_expected_updated_at: input.expectedUpdatedAt } : {}),
   });
 
   if (error) throw new Error(mapFriendlyError(error));
@@ -258,12 +260,14 @@ export async function reviewLeaveRequest(input: {
   leaveId: string;
   decision: 'approved' | 'rejected';
   note?: string;
+  expectedUpdatedAt?: string | null;
 }): Promise<LeaveRequest> {
   const client = requireSupabaseClient();
   const { data, error } = await client.rpc('review_leave_request', {
     p_leave_id: input.leaveId,
     p_decision: input.decision,
     p_note: input.note?.trim() || null,
+    ...(input.expectedUpdatedAt ? { p_expected_updated_at: input.expectedUpdatedAt } : {}),
   });
 
   if (error) throw new Error(mapFriendlyError(error));

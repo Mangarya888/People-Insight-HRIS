@@ -2,7 +2,11 @@ import * as React from 'react';
 import { AlertTriangle, CheckCircle2, CheckSquare, Loader2, XCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/ui/modal';
-import type { BulkApprovalProgress, BulkApprovalResult } from '@/lib/bulkApproval';
+import {
+  formatBulkApprovalSummary,
+  type BulkApprovalProgress,
+  type BulkApprovalResult,
+} from '@/lib/bulkApproval';
 
 export interface BulkApprovalBarProps {
   selectedCount: number;
@@ -171,46 +175,80 @@ export function BulkApprovalBar({
       >
         {result ? (
           <div className="space-y-4">
-            <div
-              role="status"
-              className={`rounded-lg border px-3.5 py-3 text-sm ${
-                result.failed.length === 0
-                  ? 'border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success-text)]'
-                  : 'border-[var(--warning-border)] bg-[var(--warning-bg)] text-[var(--warning-text)]'
-              }`}
-            >
-              <p className="font-medium tabular-nums">
-                {result.succeeded} dari {result.total} {itemLabel} berhasil diproses.
-              </p>
-              {result.failed.length > 0 ? (
-                <p className="mt-1 text-xs">
-                  {result.failed.length} {itemLabel} tidak dapat diproses (rincian di bawah).
-                </p>
-              ) : null}
-            </div>
+            {(() => {
+              const conflictList = result.conflicts ?? [];
+              const hasIssues = result.failed.length > 0 || conflictList.length > 0;
+              const summaryText = formatBulkApprovalSummary(
+                result,
+                modalDecision ?? 'approved',
+                itemLabel,
+              );
+              return (
+                <>
+                  <div
+                    role="status"
+                    className={`rounded-lg border px-3.5 py-3 text-sm ${
+                      !hasIssues
+                        ? 'border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success-text)]'
+                        : 'border-[var(--warning-border)] bg-[var(--warning-bg)] text-[var(--warning-text)]'
+                    }`}
+                  >
+                    <p className="font-medium tabular-nums">{summaryText}</p>
+                    {result.failed.length > 0 && conflictList.length === 0 ? (
+                      <p className="mt-1 text-xs">
+                        {result.failed.length} {itemLabel} tidak dapat diproses (rincian di bawah).
+                      </p>
+                    ) : null}
+                  </div>
 
-            {result.failed.length > 0 ? (
-              <div
-                role="alert"
-                className="space-y-2 rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)]/60 p-3"
-              >
-                <p className="flex items-center gap-1.5 text-xs font-semibold text-[var(--danger-text)]">
-                  <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  Daftar Gagal ({result.failed.length})
-                </p>
-                <ul className="max-h-52 space-y-1.5 overflow-y-auto text-xs">
-                  {result.failed.map((entry, idx) => (
-                    <li
-                      key={`${entry.label}-${idx}`}
-                      className="rounded border border-[var(--danger-border)]/70 bg-card px-2.5 py-1.5"
+                  {conflictList.length > 0 ? (
+                    <div
+                      data-testid="bulk-approval-conflicts"
+                      className="space-y-2 rounded-lg border border-[var(--warning-border)] bg-[var(--warning-bg)]/70 p-3"
                     >
-                      <p className="font-medium text-foreground">{entry.label}</p>
-                      <p className="text-[var(--danger-text)]">{entry.reason}</p>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
+                      <p className="flex items-center gap-1.5 text-xs font-semibold text-[var(--warning-text)]">
+                        <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        Dilewati — Sudah Diproses Pengguna Lain ({conflictList.length})
+                      </p>
+                      <ul className="max-h-44 space-y-1.5 overflow-y-auto text-xs">
+                        {conflictList.map((entry, idx) => (
+                          <li
+                            key={`${entry.label}-${idx}`}
+                            className="rounded border border-[var(--warning-border)]/70 bg-card px-2.5 py-1.5"
+                          >
+                            <p className="font-medium text-foreground">{entry.label}</p>
+                            <p className="text-[var(--warning-text)]">{entry.reason}</p>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : null}
+
+                  {result.failed.length > 0 ? (
+                    <div
+                      role="alert"
+                      className="space-y-2 rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)]/60 p-3"
+                    >
+                      <p className="flex items-center gap-1.5 text-xs font-semibold text-[var(--danger-text)]">
+                        <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        Daftar Gagal ({result.failed.length})
+                      </p>
+                      <ul className="max-h-52 space-y-1.5 overflow-y-auto text-xs">
+                        {result.failed.map((entry, idx) => (
+                          <li
+                            key={`${entry.label}-${idx}`}
+                            className="rounded border border-[var(--danger-border)]/70 bg-card px-2.5 py-1.5"
+                          >
+                            <p className="font-medium text-foreground">{entry.label}</p>
+                            <p className="text-[var(--danger-text)]">{entry.reason}</p>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : null}
+                </>
+              );
+            })()}
 
             <div className="flex justify-end border-t border-border pt-3">
               <Button type="button" onClick={handleCloseModal}>

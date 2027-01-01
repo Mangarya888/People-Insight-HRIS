@@ -437,6 +437,38 @@ export function parseNonNegativeInt(
   return { value: num, error: null };
 }
 
+export interface PayrollFinalizeBlockState {
+  blocked: boolean;
+  code: 'stale' | 'maker_checker' | null;
+  reason: string | null;
+}
+
+export function getPayrollFinalizeBlockReason(
+  period: PayrollPeriod | null,
+  currentUserId: string | null | undefined,
+): PayrollFinalizeBlockState {
+  if (!period || period.status !== 'draft') {
+    return { blocked: false, code: null, reason: null };
+  }
+  if (period.is_stale) {
+    return {
+      blocked: true,
+      code: 'stale',
+      reason:
+        'Data sumber berubah sejak perhitungan terakhir. Jalankan Hitung Ulang sebelum Finalisasi.',
+    };
+  }
+  if (period.calculated_by && currentUserId && period.calculated_by === currentUserId) {
+    return {
+      blocked: true,
+      code: 'maker_checker',
+      reason:
+        'Pemisahan tugas (Maker-Checker): penghitung payroll tidak dapat menyetujui/memfinalisasi periode yang sama. Gunakan akun Admin/Finance berizin lain.',
+    };
+  }
+  return { blocked: false, code: null, reason: null };
+}
+
 export function toPayslipView(rec: PayrollRecord, period: PayrollPeriod): EmployeePayslip {
   return {
     id: rec.id,

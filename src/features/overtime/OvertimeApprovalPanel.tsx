@@ -17,6 +17,7 @@ import {
   makeBulkApprovalIdempotencyKey,
   runBulkApprovalByEmployee,
 } from '@/lib/bulkApproval';
+import { isOptimisticLockConflictError } from '@/lib/friendlyErrors';
 import { formatDateID, formatIDR } from '@/lib/format';
 import { formatTimeInTimezone } from '@/lib/geo';
 import type { OvertimeApprovalLog, OvertimeRequest } from '@/types/domain';
@@ -174,11 +175,13 @@ export function OvertimeApprovalPanel({
 
     setSubmitting(true);
     try {
+      const opt = selected.updated_at ? { expectedUpdatedAt: selected.updated_at } : {};
       if (selected.approval_instance_id) {
         await processApprovalAction({
           instanceId: selected.approval_instance_id,
           action: decision,
           note: note.trim() || undefined,
+          ...opt,
         });
         setToastMsg(
           decision === 'approved'
@@ -190,6 +193,7 @@ export function OvertimeApprovalPanel({
           overtimeId: selected.id,
           decision,
           note: note.trim() || undefined,
+          ...opt,
         });
         setToastMsg(
           decision === 'approved'
@@ -201,6 +205,9 @@ export function OvertimeApprovalPanel({
       await onRefresh();
     } catch (err) {
       setReviewError(err instanceof Error ? err.message : 'Gagal memproses persetujuan lembur.');
+      if (isOptimisticLockConflictError(err)) {
+        await onRefresh();
+      }
     } finally {
       setSubmitting(false);
     }
@@ -306,6 +313,7 @@ export function OvertimeApprovalPanel({
               (row) =>
                 `${row.employee?.employee_code ?? ''} · ${row.employee?.full_name ?? row.employee_id} (${formatDateID(row.work_date)})`,
               async (row) => {
+                const opt = row.updated_at ? { expectedUpdatedAt: row.updated_at } : {};
                 if (row.approval_instance_id) {
                   await processApprovalAction({
                     instanceId: row.approval_instance_id,
@@ -317,12 +325,14 @@ export function OvertimeApprovalPanel({
                       row.id,
                       batchNonce,
                     ),
+                    ...opt,
                   });
                 } else {
                   await reviewOvertimeRequest({
                     overtimeId: row.id,
                     decision,
                     note: bulkNote,
+                    ...opt,
                   });
                 }
               },
@@ -331,7 +341,7 @@ export function OvertimeApprovalPanel({
             );
           }}
           onDone={async (res) => {
-            if (res.succeeded > 0) {
+            if (res.succeeded > 0 || (res.conflicts?.length ?? 0) > 0) {
               await onRefresh();
             }
           }}

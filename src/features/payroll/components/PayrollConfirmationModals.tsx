@@ -7,6 +7,7 @@ import { downloadPayslipPdf } from '@/features/payroll/payslipPdf';
 import { formatCurrency } from '@/lib/format';
 import type {
   PayrollPeriod,
+  PayrollPeriodGovernanceMeta,
   PayrollRecord,
   PayrollRecordLineItem,
   PayrollStatutoryBreakdown,
@@ -31,6 +32,8 @@ interface PayrollConfirmationModalsProps {
   selectedRecord: PayrollRecord | null;
   selectedBreakdown: PayrollStatutoryBreakdown | null;
   selectedLineItems?: PayrollRecordLineItem[];
+  governanceMeta?: PayrollPeriodGovernanceMeta | null;
+  activeTimezone?: string;
   onClosePreview: () => void;
 }
 
@@ -53,6 +56,8 @@ export function PayrollConfirmationModals({
   selectedRecord,
   selectedBreakdown,
   selectedLineItems = [],
+  governanceMeta = null,
+  activeTimezone = 'Asia/Makassar',
   onClosePreview,
 }: PayrollConfirmationModalsProps) {
   const isPreviewOpen = Boolean(previewUrl && selectedRecord && selectedPeriod);
@@ -177,6 +182,9 @@ export function PayrollConfirmationModals({
             entityName={entityName}
             breakdown={selectedBreakdown}
             lineItems={selectedLineItems}
+            periodStatus={selectedPeriod.status}
+            governanceMeta={governanceMeta}
+            activeTimezone={activeTimezone}
             blobUrl={previewUrl}
           />
         ) : null}

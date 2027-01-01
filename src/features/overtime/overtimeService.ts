@@ -140,12 +140,14 @@ export async function managerReviewOvertimeRequest(input: {
   overtimeId: string;
   decision: 'approved' | 'returned' | 'rejected';
   note?: string;
+  expectedUpdatedAt?: string | null;
 }): Promise<OvertimeRequest> {
   const client = requireSupabaseClient();
   const { data, error } = await client.rpc('manager_review_overtime_request', {
     p_overtime_id: input.overtimeId,
     p_decision: input.decision,
     p_note: input.note?.trim() || null,
+    ...(input.expectedUpdatedAt ? { p_expected_updated_at: input.expectedUpdatedAt } : {}),
   });
   if (error) throw new Error(mapFriendlyError(error));
   return data as OvertimeRequest;
@@ -155,12 +157,14 @@ export async function reviewOvertimeRequest(input: {
   overtimeId: string;
   decision: 'approved' | 'rejected';
   note?: string;
+  expectedUpdatedAt?: string | null;
 }): Promise<OvertimeRequest> {
   const client = requireSupabaseClient();
   const { data, error } = await client.rpc('review_overtime_request', {
     p_overtime_id: input.overtimeId,
     p_decision: input.decision,
     p_note: input.note?.trim() || null,
+    ...(input.expectedUpdatedAt ? { p_expected_updated_at: input.expectedUpdatedAt } : {}),
   });
   if (error) throw new Error(mapFriendlyError(error));
   return data as OvertimeRequest;

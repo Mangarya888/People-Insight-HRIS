@@ -99,6 +99,7 @@ export async function processApprovalAction(input: {
   note?: string;
   stepId?: string | null;
   idempotencyKey?: string | null;
+  expectedUpdatedAt?: string | null;
 }): Promise<unknown> {
   const client = requireSupabaseClient();
   const { data, error } = await client.rpc('process_approval_action', {
@@ -107,6 +108,7 @@ export async function processApprovalAction(input: {
     p_note: input.note?.trim() || null,
     p_step_id: input.stepId ?? null,
     p_idempotency_key: input.idempotencyKey ?? null,
+    ...(input.expectedUpdatedAt ? { p_expected_updated_at: input.expectedUpdatedAt } : {}),
   });
   if (error) throw new Error(mapFriendlyError(error));
   return data;
