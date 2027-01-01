@@ -16,6 +16,7 @@ interface EmployeesDirectoryTabProps {
   canCreateEmployee: boolean;
   canManageAccounts?: boolean;
   accountStatuses?: Record<string, EmployeeAccountStatus>;
+  accountStatusesLoading?: boolean;
   pageMeta: PaginationMeta;
   loadingMore: boolean;
   onLoadMore: () => void;
@@ -31,6 +32,7 @@ export function EmployeesDirectoryTab({
   canCreateEmployee,
   canManageAccounts = false,
   accountStatuses = {},
+  accountStatusesLoading = false,
   pageMeta,
   loadingMore,
   onLoadMore,
@@ -208,6 +210,18 @@ export function EmployeesDirectoryTab({
                         <div className="flex flex-wrap items-center gap-1">
                           {!hasAccount ? (
                             <StatusChip label="Belum Ada Akun" tone="neutral" variant="badge" />
+                          ) : accountStatusesLoading && !acct ? (
+                            <span
+                              data-testid="account-status-loading-pill"
+                              aria-busy="true"
+                              className="inline-flex items-center gap-1.5 rounded-full border border-border bg-secondary/60 px-2 py-0.5 text-[11px] font-medium text-muted-foreground"
+                            >
+                              <span
+                                className="h-1.5 w-1.5 rounded-full bg-primary/60 animate-pulse"
+                                aria-hidden="true"
+                              />
+                              Memuat…
+                            </span>
                           ) : isSuspended ? (
                             <StatusChip label="Ditangguhkan" tone="danger" variant="badge" />
                           ) : (

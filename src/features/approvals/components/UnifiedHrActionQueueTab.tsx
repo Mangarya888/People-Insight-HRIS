@@ -198,10 +198,19 @@ export function UnifiedHrActionQueueTab({
         >
           {(
             [
-              { id: 'all', label: `Semua (${counts.all})` },
-              { id: 'leave', label: `Izin & Cuti (${counts.leave})` },
-              { id: 'overtime', label: `Lembur (${counts.overtime})` },
-              { id: 'attendance_correction', label: `Koreksi Absensi (${counts.attendance_correction})` },
+              { id: 'all', label: `Semua (${loading && counts.all === 0 ? '…' : counts.all})` },
+              {
+                id: 'leave',
+                label: `Izin & Cuti (${loading && counts.all === 0 ? '…' : counts.leave})`,
+              },
+              {
+                id: 'overtime',
+                label: `Lembur (${loading && counts.all === 0 ? '…' : counts.overtime})`,
+              },
+              {
+                id: 'attendance_correction',
+                label: `Koreksi Absensi (${loading && counts.all === 0 ? '…' : counts.attendance_correction})`,
+              },
             ] as const
           ).map((f) => (
             <button
@@ -251,10 +260,13 @@ export function UnifiedHrActionQueueTab({
 
       {loading ? (
         <div
-          className="rounded-[10px] border border-border bg-card p-8 text-center text-sm text-muted-foreground"
+          className="space-y-2.5 rounded-[10px] border border-border bg-card p-4"
           aria-busy="true"
+          aria-label="Memuat antrean tindakan HR lintas modul"
         >
-          Memuat antrean tindakan HR lintas modul…
+          <div className="skeleton-shimmer h-16 w-full rounded-lg" />
+          <div className="skeleton-shimmer h-16 w-full rounded-lg" />
+          <div className="skeleton-shimmer h-16 w-full rounded-lg" />
         </div>
       ) : filteredItems.length === 0 ? (
         <div className="rounded-[10px] border border-border bg-card p-6">

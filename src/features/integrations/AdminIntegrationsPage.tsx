@@ -510,7 +510,7 @@ export function AdminIntegrationsPage() {
                 : 'border-transparent text-muted-foreground hover:text-foreground'
             }`}
           >
-            Outbox &amp; Dead-Letter ({events.length})
+            Outbox &amp; Dead-Letter ({loading && events.length === 0 ? '…' : events.length})
           </button>
           <button
             type="button"
@@ -523,7 +523,7 @@ export function AdminIntegrationsPage() {
                 : 'border-transparent text-muted-foreground hover:text-foreground'
             }`}
           >
-            Webhook Endpoints ({endpoints.length})
+            Webhook Endpoints ({loading && endpoints.length === 0 ? '…' : endpoints.length})
           </button>
           <button
             type="button"
@@ -536,7 +536,7 @@ export function AdminIntegrationsPage() {
                 : 'border-transparent text-muted-foreground hover:text-foreground'
             }`}
           >
-            API Keys Integrasi ({apiKeys.length})
+            API Keys Integrasi ({loading && apiKeys.length === 0 ? '…' : apiKeys.length})
           </button>
         </div>
 

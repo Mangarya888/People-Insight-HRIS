@@ -1,5 +1,10 @@
 import { mapFriendlyError } from '@/lib/friendlyErrors';
 import { getTodayInTimezoneISO } from '@/lib/geo';
+import {
+  buildQueryCacheKey,
+  fetchWithSwrCache,
+  invalidateQueryCache,
+} from '@/lib/queryCache';
 import { requireSupabaseClient } from '@/lib/supabase';
 import type { AttendanceRecord, LeaveRequest, OfficeLocation } from '@/types/domain';
 
@@ -7,15 +12,18 @@ const PHOTO_BUCKET = 'attendance-photos';
 
 
 export async function getActiveOffice(): Promise<OfficeLocation | null> {
-  const client = requireSupabaseClient();
-  const { data, error } = await client
-    .from('office_locations')
-    .select('*')
-    .eq('is_active', true)
-    .maybeSingle();
+  const cacheKey = buildQueryCacheKey(null, 'office_locations:active');
+  return fetchWithSwrCache(cacheKey, async () => {
+    const client = requireSupabaseClient();
+    const { data, error } = await client
+      .from('office_locations')
+      .select('*')
+      .eq('is_active', true)
+      .maybeSingle();
 
-  if (error) throw new Error(mapFriendlyError(error));
-  return (data as OfficeLocation | null) ?? null;
+    if (error) throw new Error(mapFriendlyError(error));
+    return (data as OfficeLocation | null) ?? null;
+  });
 }
 
 export async function adminSetOffice(input: {
@@ -39,6 +47,7 @@ export async function adminSetOffice(input: {
   });
 
   if (error) throw new Error(mapFriendlyError(error));
+  invalidateQueryCache('office_locations');
   return data as OfficeLocation;
 }
 

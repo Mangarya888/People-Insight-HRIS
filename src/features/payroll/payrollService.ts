@@ -1,6 +1,11 @@
 import { listEmployees } from '@/features/employees/employeeService';
 import { mapFriendlyError } from '@/lib/friendlyErrors';
 import { getPaginationMeta, MAX_ADMIN_PAGE_SIZE, mergeUniqueById } from '@/lib/pagination';
+import {
+  buildQueryCacheKey,
+  fetchWithSwrCache,
+  invalidateQueryCache,
+} from '@/lib/queryCache';
 import { requireSupabaseClient } from '@/lib/supabase';
 import type {
   BankBatchGenerateResult,
@@ -36,16 +41,19 @@ import type {
 } from '@/types/domain';
 
 export async function listSalaryComponents(): Promise<SalaryComponent[]> {
-  const client = requireSupabaseClient();
-  const { data, error } = await client
-    .from('salary_components')
-    .select(
-      'id, employee_id, effective_from, base_salary, fixed_allowance, meal_rate, created_at, updated_at, employee:employees(id, employee_code, full_name)',
-    )
-    .order('effective_from', { ascending: false });
+  const cacheKey = buildQueryCacheKey(null, 'salary_components:all');
+  return fetchWithSwrCache(cacheKey, async () => {
+    const client = requireSupabaseClient();
+    const { data, error } = await client
+      .from('salary_components')
+      .select(
+        'id, employee_id, effective_from, base_salary, fixed_allowance, meal_rate, created_at, updated_at, employee:employees(id, employee_code, full_name)',
+      )
+      .order('effective_from', { ascending: false });
 
-  if (error) throw new Error(mapFriendlyError(error));
-  return (data ?? []) as unknown as SalaryComponent[];
+    if (error) throw new Error(mapFriendlyError(error));
+    return (data ?? []) as unknown as SalaryComponent[];
+  });
 }
 
 export async function setSalaryComponent(input: {
@@ -65,6 +73,7 @@ export async function setSalaryComponent(input: {
   });
 
   if (error) throw new Error(mapFriendlyError(error));
+  invalidateQueryCache('salary_components');
   return data as SalaryComponent;
 }
 
@@ -596,19 +605,22 @@ export async function listAllActiveEmployeesForPayroll(
 }
 
 export async function listPayrollDepartments(companyId?: string | null): Promise<Department[]> {
-  const client = requireSupabaseClient();
-  let query = client
-    .from('departments')
-    .select('id, code, name, is_active, created_at, updated_at')
-    .eq('is_active', true)
-    .order('code', { ascending: true });
+  const cacheKey = buildQueryCacheKey(companyId ?? null, 'departments:payroll_active');
+  return fetchWithSwrCache(cacheKey, async () => {
+    const client = requireSupabaseClient();
+    let query = client
+      .from('departments')
+      .select('id, code, name, is_active, created_at, updated_at')
+      .eq('is_active', true)
+      .order('code', { ascending: true });
 
-  if (companyId) {
-    query = query.eq('company_id', companyId);
-  }
-  const { data, error } = await query;
-  if (error) throw new Error(mapFriendlyError(error));
-  return (data ?? []) as Department[];
+    if (companyId) {
+      query = query.eq('company_id', companyId);
+    }
+    const { data, error } = await query;
+    if (error) throw new Error(mapFriendlyError(error));
+    return (data ?? []) as Department[];
+  });
 }
 
 export interface IncompleteAttendanceSignalRow {

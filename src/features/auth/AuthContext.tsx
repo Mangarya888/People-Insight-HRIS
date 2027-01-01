@@ -1,6 +1,10 @@
 import * as React from 'react';
 import { AuthContext, type AuthState } from '@/features/auth/useAuth';
 import { canAccessAdminPortal } from '@/features/rbac/usePermission';
+import {
+  clearAllQueryCache,
+  setQueryCacheActiveCompany,
+} from '@/lib/queryCache';
 import { isSupabaseConfigured, requireSupabaseClient } from '@/lib/supabase';
 import type {
   CompanySummary,
@@ -78,6 +82,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [authNotice, setAuthNotice] = React.useState<string | null>(null);
 
   const clearSessionState = React.useCallback((notice: string | null) => {
+    clearAllQueryCache();
     contextRef.current = null;
     permissionsRef.current = null;
     activeCompanyIdRef.current = null;
@@ -114,6 +119,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       const parsed = data as MyCompaniesResponse;
       const nextActiveCompanyId = parsed.active_company_id ?? null;
+      setQueryCacheActiveCompany(nextActiveCompanyId);
       activeCompanyIdRef.current = nextActiveCompanyId;
       companiesLoadedRef.current = true;
       setCompanies(parsed.companies ?? []);
@@ -260,6 +266,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
 
         const parsed = ctx as SessionContext;
+        if (contextRef.current && contextRef.current.user_id !== parsed.user_id) {
+          clearAllQueryCache();
+        }
         if (parsed.role === 'employee' && parsed.employee_status === 'inactive') {
           await client.auth.signOut();
           if (signInCycleRef.current) {
@@ -323,6 +332,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const { data: subscription } = client.auth.onAuthStateChange((event) => {
       if (!mounted) return;
       if (event === 'SIGNED_OUT') {
+        clearAllQueryCache();
         contextRef.current = null;
         permissionsRef.current = null;
         activeCompanyIdRef.current = null;
@@ -401,6 +411,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const signOut = React.useCallback(async () => {
+    clearAllQueryCache();
     const client = getSupabaseClientOrNull();
     if (client) {
       await client.auth.signOut();

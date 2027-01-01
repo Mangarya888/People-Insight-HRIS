@@ -178,7 +178,7 @@ export function AdminSchedulingPage() {
                 onClick={() => setHistoryDrawerOpen(true)}
               >
                 <History className="mr-1.5 h-4 w-4" aria-hidden="true" />
-                Riwayat ({logs.length})
+                Riwayat ({loading && logs.length === 0 ? '…' : logs.length})
               </Button>
               <Button type="button" variant="outline" size="sm" onClick={() => setCopyModalOpen(true)}>
                 <Copy className="mr-1.5 h-4 w-4" aria-hidden="true" />
@@ -209,7 +209,7 @@ export function AdminSchedulingPage() {
               { id: 'templates', label: 'Template Rotasi' },
               {
                 id: 'holidays',
-                label: `Hari Libur Perusahaan (${holidays.filter((h) => h.is_active).length})`,
+                label: `Hari Libur Perusahaan (${loading && holidays.length === 0 ? '…' : holidays.filter((h) => h.is_active).length})`,
               },
             ] as const
           ).map((item) => (

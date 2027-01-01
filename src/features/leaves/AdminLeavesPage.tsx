@@ -515,7 +515,7 @@ export function AdminLeavesPage() {
                 : 'text-muted-foreground hover:text-foreground'
             }`}
           >
-            Menunggu HR ({pendingHrList.length})
+            Menunggu HR ({loading && leaves.length === 0 ? '…' : pendingHrList.length})
           </button>
           <button
             type="button"
@@ -528,7 +528,7 @@ export function AdminLeavesPage() {
                 : 'text-muted-foreground hover:text-foreground'
             }`}
           >
-            Menunggu Atasan / Revisi ({pendingManagerList.length})
+            Menunggu Atasan / Revisi ({loading && leaves.length === 0 ? '…' : pendingManagerList.length})
           </button>
           <button
             type="button"
@@ -541,7 +541,7 @@ export function AdminLeavesPage() {
                 : 'text-muted-foreground hover:text-foreground'
             }`}
           >
-            Riwayat ({historyList.length})
+            Riwayat ({loading && leaves.length === 0 ? '…' : historyList.length})
           </button>
         </div>
 

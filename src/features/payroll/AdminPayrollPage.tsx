@@ -312,21 +312,32 @@ export function AdminPayrollPage() {
   ) : null;
 
   const tabItems = React.useMemo<PageTabItem<PayrollTab>[]>(() => {
+    const isInitialLoad = loading && periods.length === 0;
     const items: PageTabItem<PayrollTab>[] = [{ id: 'periods', label: 'Periode payroll' }];
     if (canManagePayroll) {
       items.push({
         id: 'components',
         label: 'Komponen & Pajak',
-        count: components.length + customDefinitions.length,
+        count: isInitialLoad ? '…' : components.length + customDefinitions.length,
       });
     }
     items.push(
-      { id: 'offcycle', label: 'Off-Cycle', count: offcycleRuns.length },
-      { id: 'revisions', label: 'Revisi Terkontrol', count: revisionRuns.length },
-      { id: 'bank_batches', label: 'Bank Batch CSV', count: bankBatches.length },
+      { id: 'offcycle', label: 'Off-Cycle', count: isInitialLoad ? '…' : offcycleRuns.length },
+      {
+        id: 'revisions',
+        label: 'Revisi Terkontrol',
+        count: isInitialLoad ? '…' : revisionRuns.length,
+      },
+      {
+        id: 'bank_batches',
+        label: 'Bank Batch CSV',
+        count: isInitialLoad ? '…' : bankBatches.length,
+      },
     );
     return items;
   }, [
+    loading,
+    periods.length,
     canManagePayroll,
     components.length,
     customDefinitions.length,

@@ -1,4 +1,9 @@
 import { mapFriendlyError } from '@/lib/friendlyErrors';
+import {
+  buildQueryCacheKey,
+  fetchWithSwrCache,
+  invalidateQueryCache,
+} from '@/lib/queryCache';
 import { requireSupabaseClient } from '@/lib/supabase';
 import type {
   AssignmentType,
@@ -40,13 +45,16 @@ export async function adminGetEmployeeAssignmentHistory(
 }
 
 export async function listOfficeLocationsForBranches(): Promise<OfficeLocation[]> {
-  const client = requireSupabaseClient();
-  const { data, error } = await client
-    .from('office_locations')
-    .select('*')
-    .order('is_active', { ascending: false });
-  if (error) throw new Error(mapFriendlyError(error));
-  return (data ?? []) as OfficeLocation[];
+  const cacheKey = buildQueryCacheKey(null, 'office_locations:branches');
+  return fetchWithSwrCache(cacheKey, async () => {
+    const client = requireSupabaseClient();
+    const { data, error } = await client
+      .from('office_locations')
+      .select('*')
+      .order('is_active', { ascending: false });
+    if (error) throw new Error(mapFriendlyError(error));
+    return (data ?? []) as OfficeLocation[];
+  });
 }
 
 export async function adminUpsertBusinessUnit(input: {
@@ -119,6 +127,7 @@ export async function adminUpsertDepartmentHierarchy(input: {
     p_is_active: input.is_active,
   });
   if (error) throw new Error(mapFriendlyError(error));
+  invalidateQueryCache('departments');
   return data as HierarchicalDepartment;
 }
 

@@ -1,4 +1,5 @@
 import { mapFriendlyError } from '@/lib/friendlyErrors';
+import { invalidateQueryCache } from '@/lib/queryCache';
 import { requireSupabaseClient } from '@/lib/supabase';
 
 export interface AnalyticsFreshness {
@@ -349,6 +350,7 @@ export async function importEmployeeRows(
     p_rows: rows,
   });
   if (error) throw new Error(mapFriendlyError(error));
+  invalidateQueryCache('employees');
   return data as {
     run_id: string;
     rows_read: number;

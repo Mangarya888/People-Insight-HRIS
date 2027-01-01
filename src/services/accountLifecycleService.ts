@@ -1,4 +1,5 @@
 import { mapFriendlyError } from '@/lib/friendlyErrors';
+import { invalidateQueryCache } from '@/lib/queryCache';
 import { requireSupabaseClient } from '@/lib/supabase';
 
 export type AssignableAccountRole = 'employee' | 'company_admin';
@@ -185,7 +186,7 @@ export async function provisionEmployeeAccount(input: {
   email: string;
   role: AssignableAccountRole;
 }): Promise<ProvisionAccountResult> {
-  return invokeAccountLifecycle<ProvisionAccountResult>(
+  const result = await invokeAccountLifecycle<ProvisionAccountResult>(
     {
       action: 'provision_account',
       company_id: input.companyId,
@@ -195,13 +196,16 @@ export async function provisionEmployeeAccount(input: {
     },
     'Gagal membuat akun login karyawan.',
   );
+  invalidateQueryCache(`${input.companyId}:account_statuses`);
+  invalidateQueryCache('employees');
+  return result;
 }
 
 export async function resetEmployeePassword(input: {
   companyId: string;
   employeeId: string;
 }): Promise<ResetPasswordResult> {
-  return invokeAccountLifecycle<ResetPasswordResult>(
+  const result = await invokeAccountLifecycle<ResetPasswordResult>(
     {
       action: 'reset_password',
       company_id: input.companyId,
@@ -209,6 +213,8 @@ export async function resetEmployeePassword(input: {
     },
     'Gagal mereset kata sandi sementara.',
   );
+  invalidateQueryCache(`${input.companyId}:account_statuses`);
+  return result;
 }
 
 export async function setEmployeeAccountStatus(input: {
@@ -216,7 +222,7 @@ export async function setEmployeeAccountStatus(input: {
   employeeId: string;
   suspended: boolean;
 }): Promise<SetAccountStatusResult> {
-  return invokeAccountLifecycle<SetAccountStatusResult>(
+  const result = await invokeAccountLifecycle<SetAccountStatusResult>(
     {
       action: 'set_account_status',
       company_id: input.companyId,
@@ -225,6 +231,8 @@ export async function setEmployeeAccountStatus(input: {
     },
     'Gagal memperbarui status akses login akun.',
   );
+  invalidateQueryCache(`${input.companyId}:account_statuses`);
+  return result;
 }
 
 export async function updateEmployeeAccountRole(input: {
@@ -232,7 +240,7 @@ export async function updateEmployeeAccountRole(input: {
   employeeId: string;
   role: AssignableAccountRole;
 }): Promise<UpdateAccountRoleResult> {
-  return invokeAccountLifecycle<UpdateAccountRoleResult>(
+  const result = await invokeAccountLifecycle<UpdateAccountRoleResult>(
     {
       action: 'update_account_role',
       company_id: input.companyId,
@@ -241,4 +249,6 @@ export async function updateEmployeeAccountRole(input: {
     },
     'Gagal memperbarui peran akun.',
   );
+  invalidateQueryCache(`${input.companyId}:account_statuses`);
+  return result;
 }

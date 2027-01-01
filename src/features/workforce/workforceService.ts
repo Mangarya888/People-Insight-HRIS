@@ -2,6 +2,11 @@ import { listEmployees } from '@/features/employees/employeeService';
 import { mapFriendlyError } from '@/lib/friendlyErrors';
 import { addDaysISO } from '@/lib/geo';
 import { getPaginationMeta, MAX_ADMIN_PAGE_SIZE, mergeUniqueById } from '@/lib/pagination';
+import {
+  buildQueryCacheKey,
+  fetchWithSwrCache,
+  invalidateQueryCache,
+} from '@/lib/queryCache';
 import { requireSupabaseClient } from '@/lib/supabase';
 import type {
   Employee,
@@ -131,19 +136,23 @@ export async function upsertShift(
     p_is_active: input.is_active,
   });
   if (error) throw new Error(mapFriendlyError(error));
+  invalidateQueryCache('shift_templates');
   return data as Shift;
 }
 
 export async function listShiftTemplates(): Promise<ShiftTemplate[]> {
-  const client = requireSupabaseClient();
-  const { data, error } = await client
-    .from('shift_templates')
-    .select(
-      'id, code, name, cycle_days, description, is_active, slots:shift_template_slots(id, template_id, day_offset, shift_id, is_day_off, shift:shifts(id, code, name, start_time, end_time, is_overnight))',
-    )
-    .order('code', { ascending: true });
-  if (error) throw new Error(mapFriendlyError(error));
-  return (data ?? []) as unknown as ShiftTemplate[];
+  const cacheKey = buildQueryCacheKey(null, 'shift_templates:all');
+  return fetchWithSwrCache(cacheKey, async () => {
+    const client = requireSupabaseClient();
+    const { data, error } = await client
+      .from('shift_templates')
+      .select(
+        'id, code, name, cycle_days, description, is_active, slots:shift_template_slots(id, template_id, day_offset, shift_id, is_day_off, shift:shifts(id, code, name, start_time, end_time, is_overnight))',
+      )
+      .order('code', { ascending: true });
+    if (error) throw new Error(mapFriendlyError(error));
+    return (data ?? []) as unknown as ShiftTemplate[];
+  });
 }
 
 export async function upsertShiftTemplate(input: {
@@ -166,6 +175,7 @@ export async function upsertShiftTemplate(input: {
     p_slots: input.slots,
   });
   if (error) throw new Error(mapFriendlyError(error));
+  invalidateQueryCache('shift_templates');
   return data as ShiftTemplate;
 }
 

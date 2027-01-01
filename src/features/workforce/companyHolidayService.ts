@@ -1,4 +1,9 @@
 import { mapFriendlyError } from '@/lib/friendlyErrors';
+import {
+  buildQueryCacheKey,
+  fetchWithSwrCache,
+  invalidateQueryCache,
+} from '@/lib/queryCache';
 import { requireSupabaseClient } from '@/lib/supabase';
 import type { CompanyHoliday } from '@/types/domain';
 
@@ -104,27 +109,31 @@ export async function listCompanyHolidays(options?: {
   onlyActive?: boolean;
   dateIso?: string | null;
 }): Promise<CompanyHoliday[]> {
-  const client = requireSupabaseClient();
-  let query = client
-    .from('company_holidays')
-    .select('id, company_id, holiday_date, name, is_active, created_at')
-    .order('holiday_date', { ascending: true });
+  const resource = `company_holidays:${options?.dateIso?.slice(0, 10) ?? ''}:${options?.year ?? ''}:${options?.onlyActive ? '1' : '0'}`;
+  const cacheKey = buildQueryCacheKey(null, resource);
+  return fetchWithSwrCache(cacheKey, async () => {
+    const client = requireSupabaseClient();
+    let query = client
+      .from('company_holidays')
+      .select('id, company_id, holiday_date, name, is_active, created_at')
+      .order('holiday_date', { ascending: true });
 
-  if (options?.dateIso) {
-    query = query.eq('holiday_date', options.dateIso.slice(0, 10));
-  } else if (options?.year) {
-    query = query
-      .gte('holiday_date', `${options.year}-01-01`)
-      .lte('holiday_date', `${options.year}-12-31`);
-  }
+    if (options?.dateIso) {
+      query = query.eq('holiday_date', options.dateIso.slice(0, 10));
+    } else if (options?.year) {
+      query = query
+        .gte('holiday_date', `${options.year}-01-01`)
+        .lte('holiday_date', `${options.year}-12-31`);
+    }
 
-  if (options?.onlyActive) {
-    query = query.eq('is_active', true);
-  }
+    if (options?.onlyActive) {
+      query = query.eq('is_active', true);
+    }
 
-  const { data, error } = await query;
-  if (error) throw new Error(mapFriendlyError(error));
-  return (data ?? []) as CompanyHoliday[];
+    const { data, error } = await query;
+    if (error) throw new Error(mapFriendlyError(error));
+    return (data ?? []) as CompanyHoliday[];
+  });
 }
 
 export async function upsertCompanyHoliday(input: {
@@ -141,6 +150,7 @@ export async function upsertCompanyHoliday(input: {
     p_id: input.id ?? null,
   });
   if (error) throw new Error(mapFriendlyError(error));
+  invalidateQueryCache('company_holidays');
   return data as CompanyHoliday;
 }
 
@@ -154,6 +164,7 @@ export async function bulkUpsertCompanyHolidays(items: HolidayPresetItem[]): Pro
     })),
   });
   if (error) throw new Error(mapFriendlyError(error));
+  invalidateQueryCache('company_holidays');
   return Number(data ?? 0);
 }
 
@@ -163,5 +174,6 @@ export async function deleteCompanyHoliday(id: string): Promise<boolean> {
     p_id: id,
   });
   if (error) throw new Error(mapFriendlyError(error));
+  invalidateQueryCache('company_holidays');
   return Boolean(data);
 }

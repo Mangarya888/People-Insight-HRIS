@@ -354,8 +354,8 @@ export function AdminCompaniesPage() {
         <div className="flex flex-wrap gap-6 border-b border-border" role="tablist">
           {(
             [
-              ['companies', `Perusahaan (${companies.length})`],
-              ['groups', `Grup (${groups.length})`],
+              ['companies', `Perusahaan (${loading && companies.length === 0 ? '…' : companies.length})`],
+              ['groups', `Grup (${loading && groups.length === 0 ? '…' : groups.length})`],
               ['settings', 'Pengaturan HR Perusahaan'],
               ['memberships', 'Keanggotaan Pengguna'],
             ] as const

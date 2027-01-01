@@ -115,7 +115,9 @@ export function AdminApprovalMonitoringPage() {
   const [hrOvertimes, setHrOvertimes] = React.useState<OvertimeRequest[]>([]);
   const [hrCorrections, setHrCorrections] = React.useState<AttendanceCorrectionRequest[]>([]);
   const [employees, setEmployees] = React.useState<Employee[]>([]);
-  const [hrQueueLoading, setHrQueueLoading] = React.useState(false);
+  const [hrQueueLoading, setHrQueueLoading] = React.useState(true);
+  const [hasLoadedHrQueue, setHasLoadedHrQueue] = React.useState(false);
+  const [hasLoadedMonitoring, setHasLoadedMonitoring] = React.useState(false);
   const [moduleFilter, setModuleFilter] = React.useState<ApprovalModuleType | ''>('');
   const [statusFilter, setStatusFilter] = React.useState('');
   const [departmentFilter, setDepartmentFilter] = React.useState('');
@@ -187,6 +189,7 @@ export function AdminApprovalMonitoringPage() {
       setHrCorrections(corrData ?? []);
       setEmployees(empData ?? []);
     } finally {
+      setHasLoadedHrQueue(true);
       setHrQueueLoading(false);
     }
   }, [
@@ -223,9 +226,15 @@ export function AdminApprovalMonitoringPage() {
         err instanceof Error ? err.message : 'Gagal memuat pemantauan persetujuan.',
       );
     } finally {
+      setHasLoadedMonitoring(true);
       setLoading(false);
     }
   }, [moduleFilter, statusFilter, onlyOverdue, departmentFilter, loadUnifiedHrQueue]);
+
+  React.useEffect(() => {
+    setHasLoadedMonitoring(false);
+    setHasLoadedHrQueue(false);
+  }, [activeCompanyId, companySwitchNonce]);
 
   React.useEffect(() => {
     void loadMonitoring();
@@ -400,7 +409,9 @@ export function AdminApprovalMonitoringPage() {
                     disabled={escalating || overdueCount === 0}
                   >
                     <AlertTriangle className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-                    {escalating ? 'Mengeskalasi…' : `Eskalasi Melewati SLA (${overdueCount})`}
+                    {escalating
+                      ? 'Mengeskalasi…'
+                      : `Eskalasi Melewati SLA (${!hasLoadedMonitoring ? '…' : overdueCount})`}
                   </Button>
                 ) : null}
               </div>
@@ -427,10 +438,34 @@ export function AdminApprovalMonitoringPage() {
         ) : null}
 
         <KpiStrip columns={5} ariaLabel="Ringkasan monitoring persetujuan">
-          <MetricCard variant="strip" label="Total Pengajuan" value={String(rows.length)} helper="Sesuai filter aktif" />
-          <MetricCard variant="strip" label="Menunggu" value={String(pendingCount)} helper="Menunggu keputusan" />
-          <MetricCard variant="strip" label="Melewati SLA" value={String(overdueCount)} helper="Perlu perhatian / eskalasi" />
-          <MetricCard variant="strip" label="Pernah Dieskalasi" value={String(escalatedCount)} helper="Tercatat di log audit" />
+          <MetricCard
+            variant="strip"
+            label="Total Pengajuan"
+            value={String(rows.length)}
+            helper="Sesuai filter aktif"
+            loading={!hasLoadedMonitoring && loading}
+          />
+          <MetricCard
+            variant="strip"
+            label="Menunggu"
+            value={String(pendingCount)}
+            helper="Menunggu keputusan"
+            loading={!hasLoadedMonitoring && loading}
+          />
+          <MetricCard
+            variant="strip"
+            label="Melewati SLA"
+            value={String(overdueCount)}
+            helper="Perlu perhatian / eskalasi"
+            loading={!hasLoadedMonitoring && loading}
+          />
+          <MetricCard
+            variant="strip"
+            label="Pernah Dieskalasi"
+            value={String(escalatedCount)}
+            helper="Tercatat di log audit"
+            loading={!hasLoadedMonitoring && loading}
+          />
           <MetricCard
             variant="strip"
             label="Rata-rata MTTA (Jam)"
@@ -441,6 +476,7 @@ export function AdminApprovalMonitoringPage() {
                 ? `Dari ${mtta.decidedCount} pengajuan diputuskan`
                 : 'Belum ada pengajuan selesai'
             }
+            loading={!hasLoadedMonitoring && loading}
           />
         </KpiStrip>
 
@@ -456,7 +492,7 @@ export function AdminApprovalMonitoringPage() {
                 : 'border-transparent text-muted-foreground hover:text-foreground'
             }`}
           >
-            Antrean Tindakan HR ({unifiedHrQueueItems.length})
+            Antrean Tindakan HR ({!hasLoadedHrQueue ? '…' : unifiedHrQueueItems.length})
           </button>
           <button
             type="button"
@@ -469,7 +505,7 @@ export function AdminApprovalMonitoringPage() {
                 : 'border-transparent text-muted-foreground hover:text-foreground'
             }`}
           >
-            Monitoring &amp; SLA ({rows.length})
+            Monitoring &amp; SLA ({!hasLoadedMonitoring ? '…' : rows.length})
           </button>
           <button
             type="button"
@@ -482,7 +518,7 @@ export function AdminApprovalMonitoringPage() {
                 : 'border-transparent text-muted-foreground hover:text-foreground'
             }`}
           >
-            Inbox Persetujuan Saya ({inboxRows.length})
+            Inbox Persetujuan Saya ({!hasLoadedMonitoring ? '…' : inboxRows.length})
           </button>
           <button
             type="button"
@@ -495,7 +531,7 @@ export function AdminApprovalMonitoringPage() {
                 : 'border-transparent text-muted-foreground hover:text-foreground'
             }`}
           >
-            Riwayat Keputusan ({myHistoryRows.length})
+            Riwayat Keputusan ({!hasLoadedMonitoring ? '…' : myHistoryRows.length})
           </button>
           {canAccessWorkflows ? (
             <button
@@ -519,13 +555,22 @@ export function AdminApprovalMonitoringPage() {
         ) : activeTab === 'hr_queue' ? (
           <UnifiedHrActionQueueTab
             items={unifiedHrQueueItems}
-            loading={hrQueueLoading}
+            loading={hrQueueLoading || !hasLoadedHrQueue}
             onChanged={loadMonitoring}
             onError={setErrorMsg}
             onToast={setToastMsg}
           />
         ) : activeTab === 'inbox' ? (
-          inboxRows.length === 0 ? (
+          loading && !hasLoadedMonitoring ? (
+            <div
+              className="space-y-2.5 rounded-[10px] border border-border bg-card p-5"
+              aria-busy="true"
+              aria-label="Memuat kotak masuk persetujuan"
+            >
+              <div className="skeleton-shimmer h-14 w-full rounded-lg" />
+              <div className="skeleton-shimmer h-14 w-full rounded-lg" />
+            </div>
+          ) : inboxRows.length === 0 ? (
             <div className="rounded-[10px] border border-border bg-card p-8 text-center text-sm text-muted-foreground">
               Tidak ada pengajuan yang menunggu tindakan Anda pada perusahaan aktif.
             </div>
@@ -618,7 +663,16 @@ export function AdminApprovalMonitoringPage() {
             </div>
           )
         ) : activeTab === 'history' ? (
-          myHistoryRows.length === 0 ? (
+          loading && !hasLoadedMonitoring ? (
+            <div
+              className="space-y-2.5 rounded-[10px] border border-border bg-card p-5"
+              aria-busy="true"
+              aria-label="Memuat riwayat keputusan"
+            >
+              <div className="skeleton-shimmer h-10 w-full rounded-lg" />
+              <div className="skeleton-shimmer h-10 w-full rounded-lg" />
+            </div>
+          ) : myHistoryRows.length === 0 ? (
             <div className="rounded-[10px] border border-border bg-card p-8 text-center text-sm text-muted-foreground">
               Belum ada riwayat keputusan persetujuan Anda pada perusahaan aktif.
             </div>

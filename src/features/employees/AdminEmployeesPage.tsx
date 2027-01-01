@@ -28,6 +28,7 @@ import {
   mergeUniqueById,
   type PaginationMeta,
 } from '@/lib/pagination';
+import { buildQueryCacheKey, fetchWithSwrCache } from '@/lib/queryCache';
 import {
   listEmployeeAccountStatuses,
   setEmployeeAccountStatus,
@@ -90,6 +91,7 @@ export function AdminEmployeesPage() {
   const [accountStatuses, setAccountStatuses] = React.useState<
     Record<string, EmployeeAccountStatus>
   >({});
+  const [accountStatusesLoading, setAccountStatusesLoading] = React.useState(false);
 
   const [selectedEmployee, setSelectedEmployee] = React.useState<Employee | null>(null);
   const [editingEmployee, setEditingEmployee] = React.useState<Employee | null>(null);
@@ -117,14 +119,21 @@ export function AdminEmployeesPage() {
   const loadAccountStatuses = React.useCallback(async () => {
     if (!activeCompanyId || !canManageAccounts) {
       setAccountStatuses({});
+      setAccountStatusesLoading(false);
       return;
     }
+    setAccountStatusesLoading(true);
     try {
-      const statuses = await listEmployeeAccountStatuses(activeCompanyId);
+      const cacheKey = buildQueryCacheKey(activeCompanyId, 'account_statuses');
+      const statuses = await fetchWithSwrCache(cacheKey, () =>
+        listEmployeeAccountStatuses(activeCompanyId),
+      );
       setAccountStatuses(statuses);
     } catch {
       // Non-blocking fail-silent so employee directory always remains usable
       setAccountStatuses({});
+    } finally {
+      setAccountStatusesLoading(false);
     }
   }, [activeCompanyId, canManageAccounts]);
 
@@ -134,16 +143,21 @@ export function AdminEmployeesPage() {
     setEmployees([]);
     setSelectedEmployee(null);
     void loadAccountStatuses();
+    if (canManageEmployee) {
+      void listProvisionedProfiles()
+        .then((profData) => setProfiles(profData))
+        .catch(() => setProfiles([]));
+    } else {
+      setProfiles([]);
+    }
     try {
-      const [empData, deptData, profData] = await Promise.all([
+      const [empData, deptData] = await Promise.all([
         listEmployees(activeCompanyId),
         listDepartments(),
-        canManageEmployee ? listProvisionedProfiles() : Promise.resolve([]),
       ]);
       setEmployees(empData);
       setEmpPageMeta(getPaginationMeta(empData));
       setDepartments(deptData);
-      setProfiles(profData);
     } catch (err) {
       setLoadError(mapFriendlyError(err, 'Gagal memuat data karyawan.'));
     } finally {
@@ -314,7 +328,7 @@ export function AdminEmployeesPage() {
                 : 'border-transparent text-muted-foreground hover:text-foreground'
             }`}
           >
-            Karyawan ({employees.length})
+            Karyawan ({loading && employees.length === 0 ? '…' : employees.length})
           </button>
           {canManageEmployee ? (
             <button
@@ -342,7 +356,7 @@ export function AdminEmployeesPage() {
                 : 'border-transparent text-muted-foreground hover:text-foreground'
             }`}
           >
-            Departemen ({departments.length})
+            Departemen ({loading && departments.length === 0 ? '…' : departments.length})
           </button>
         </div>
 
@@ -362,6 +376,7 @@ export function AdminEmployeesPage() {
             canCreateEmployee={canCreateEmployee}
             canManageAccounts={canManageAccounts}
             accountStatuses={accountStatuses}
+            accountStatusesLoading={accountStatusesLoading}
             pageMeta={empPageMeta}
             loadingMore={loadingMoreEmp}
             onLoadMore={() => void handleLoadMoreEmployees()}

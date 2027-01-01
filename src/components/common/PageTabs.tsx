@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils';
 export interface PageTabItem<T extends string = string> {
   id: T;
   label: string;
-  count?: number;
+  count?: number | string;
 }
 
 interface PageTabsProps<T extends string = string> {
@@ -45,7 +45,7 @@ export function PageTabs<T extends string = string>({
               )}
             >
               <span>{item.label}</span>
-              {typeof item.count === 'number' ? (
+              {typeof item.count === 'number' || typeof item.count === 'string' ? (
                 <span className="ml-1.5 rounded-full bg-secondary px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground tabular-nums">
                   {item.count}
                 </span>
