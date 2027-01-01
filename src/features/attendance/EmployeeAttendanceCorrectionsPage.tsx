@@ -478,7 +478,7 @@ export function EmployeeAttendanceCorrectionsPage() {
                 value={reviewNote}
                 onChange={(e) => setReviewNote(e.target.value)}
                 placeholder="Catatan atasan…"
-                className="w-full rounded-lg border border-input bg-card p-2 text-sm text-foreground"
+                className="w-full rounded-lg border border-input bg-card p-2 text-[16px] md:text-sm text-foreground"
               />
               <div className="flex justify-end gap-2">
                 <Button type="button" variant="outline" onClick={() => setReviewTarget(null)}>

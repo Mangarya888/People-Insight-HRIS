@@ -14,6 +14,7 @@ import {
 import {
   callOptional,
   fetchAllEmployeesPaginated,
+  fetchPayrollExpansionBundle,
 } from '@/features/payroll/components/payrollHelpers';
 import { PayrollPeriodsTab } from '@/features/payroll/components/PayrollPeriodsTab';
 import { PayrollWorkflowStepper } from '@/features/payroll/components/PayrollWorkflowStepper';
@@ -103,93 +104,72 @@ export function AdminPayrollPage() {
   const [revisionRuns, setRevisionRuns] = React.useState<PayrollRevisionRun[]>([]);
   const [bankBatches, setBankBatches] = React.useState<PayrollBankBatch[]>([]);
 
-  const loadPeriodRecords = React.useCallback(async (period: PayrollPeriod | null) => {
-    if (!period) {
-      setRecords([]);
-      setBreakdowns([]);
-      setSelectedRecord(null);
-      setApprovalHistory([]);
-      return;
-    }
-    const [recs, hist, statList] = await Promise.all([
-      payrollService.listPayrollRecordsByPeriod(period.id),
-      period.approval_instance_id
-        ? getApprovalInstanceHistory(period.approval_instance_id).catch(
-            () => [] as ApprovalStepDecisionRow[],
-          )
-        : Promise.resolve([] as ApprovalStepDecisionRow[]),
-      callOptional(
-        () => payrollService.listPayrollStatutoryBreakdowns(period.id),
-        [] as PayrollStatutoryBreakdown[],
-      ),
-    ]);
-    setRecords(recs);
-    setBreakdowns(statList);
-    setApprovalHistory(hist);
-    setSelectedRecord((prev) => recs.find((r) => r.id === prev?.id) ?? recs[0] ?? null);
-  }, []);
+  const loadSeqRef = React.useRef(0);
+  const periodSeqRef = React.useRef(0);
+  const activeCompanyIdRef = React.useRef<string | null | undefined>(activeCompanyId);
+  activeCompanyIdRef.current = activeCompanyId;
+
+  const loadPeriodRecords = React.useCallback(
+    async (period: PayrollPeriod | null, expectedCompanyId?: string | null) => {
+      const reqCompanyId = expectedCompanyId !== undefined ? expectedCompanyId : activeCompanyIdRef.current;
+      const periodSeq = ++periodSeqRef.current;
+      if (!period) {
+        setRecords([]);
+        setBreakdowns([]);
+        setSelectedRecord(null);
+        setApprovalHistory([]);
+        return;
+      }
+      const [recs, hist, statList] = await Promise.all([
+        payrollService.listPayrollRecordsByPeriod(period.id),
+        period.approval_instance_id
+          ? getApprovalInstanceHistory(period.approval_instance_id).catch(
+              () => [] as ApprovalStepDecisionRow[],
+            )
+          : Promise.resolve([] as ApprovalStepDecisionRow[]),
+        callOptional(
+          () => payrollService.listPayrollStatutoryBreakdowns(period.id),
+          [] as PayrollStatutoryBreakdown[],
+        ),
+      ]);
+      if (periodSeqRef.current !== periodSeq || activeCompanyIdRef.current !== reqCompanyId) {
+        return;
+      }
+      setRecords(recs);
+      setBreakdowns(statList);
+      setApprovalHistory(hist);
+      setSelectedRecord((prev) => recs.find((r) => r.id === prev?.id) ?? recs[0] ?? null);
+    },
+    [],
+  );
 
   const loadExpansionData = React.useCallback(async () => {
-    const [taxVal, offVal, offbVal, revVal, bankVal, defVal, assignVal, deptVal] =
-      await Promise.all([
-        callOptional(
-          () => payrollService.listEmployeeTaxProfiles(activeCompanyId),
-          [] as EmployeeTaxProfile[],
-        ),
-        callOptional(
-          () => payrollService.listOffcycleRuns(activeCompanyId),
-          [] as PayrollOffcycleRun[],
-        ),
-        callOptional(
-          () => payrollService.listExecutedOffboardings(activeCompanyId),
-          [] as EmployeeOffboardingSummary[],
-        ),
-        callOptional(
-          () => payrollService.listRevisionRuns(activeCompanyId),
-          [] as PayrollRevisionRun[],
-        ),
-        callOptional(
-          () => payrollService.listBankBatches(activeCompanyId),
-          [] as PayrollBankBatch[],
-        ),
-        canManagePayroll
-          ? callOptional(
-              () => payrollService.listPayrollComponentDefinitions(activeCompanyId),
-              [] as PayrollComponentDefinition[],
-            )
-          : Promise.resolve([] as PayrollComponentDefinition[]),
-        canManagePayroll
-          ? callOptional(
-              () => payrollService.listEmployeeCustomPayrollComponents(activeCompanyId),
-              [] as EmployeeCustomPayrollComponent[],
-            )
-          : Promise.resolve([] as EmployeeCustomPayrollComponent[]),
-        canManagePayroll
-          ? callOptional(
-              () => payrollService.listPayrollDepartments(activeCompanyId),
-              [] as Department[],
-            )
-          : Promise.resolve([] as Department[]),
-      ]);
-    setTaxProfiles(taxVal);
-    setOffcycleRuns(offVal);
-    setOffboardings(offbVal);
-    setRevisionRuns(revVal);
-    setBankBatches(bankVal);
-    setCustomDefinitions(defVal);
-    setCustomAssignments(assignVal);
-    setDepartments(deptVal);
+    const reqCompanyId = activeCompanyId;
+    const bundle = await fetchPayrollExpansionBundle(reqCompanyId, canManagePayroll);
+    if (activeCompanyIdRef.current !== reqCompanyId) {
+      return;
+    }
+    setTaxProfiles(bundle.taxProfiles);
+    setOffcycleRuns(bundle.offcycleRuns);
+    setOffboardings(bundle.offboardings);
+    setRevisionRuns(bundle.revisionRuns);
+    setBankBatches(bundle.bankBatches);
+    setCustomDefinitions(bundle.customDefinitions);
+    setCustomAssignments(bundle.customAssignments);
+    setDepartments(bundle.departments);
   }, [activeCompanyId, canManagePayroll]);
 
   const loadAll = React.useCallback(
     async (preferredPeriodId?: string) => {
+      const reqCompanyId = activeCompanyId;
+      const loadSeq = ++loadSeqRef.current;
       setLoading(true);
       setErrorMsg(null);
       try {
         const [empRes, compRes, periodRes] = await Promise.allSettled([
           canManagePayroll
             ? fetchAllEmployeesPaginated((page, pageSize) =>
-                listEmployees(activeCompanyId, { page, pageSize }),
+                listEmployees(reqCompanyId, { page, pageSize }),
               )
             : Promise.resolve([] as Employee[]),
           canManagePayroll
@@ -198,27 +178,17 @@ export function AdminPayrollPage() {
           payrollService.listPayrollPeriods(),
         ]);
 
+        if (loadSeqRef.current !== loadSeq || activeCompanyIdRef.current !== reqCompanyId) {
+          return;
+        }
+
         const errors: string[] = [];
 
-        if (empRes.status === 'fulfilled') {
-          setEmployees(empRes.value);
-        } else {
-          errors.push(
-            empRes.reason instanceof Error
-              ? empRes.reason.message
-              : 'Gagal memuat daftar karyawan.',
-          );
-        }
+        if (empRes.status === 'fulfilled') setEmployees(empRes.value);
+        else errors.push(empRes.reason instanceof Error ? empRes.reason.message : 'Gagal memuat daftar karyawan.');
 
-        if (compRes.status === 'fulfilled') {
-          setComponents(compRes.value);
-        } else {
-          errors.push(
-            compRes.reason instanceof Error
-              ? compRes.reason.message
-              : 'Gagal memuat komponen gaji.',
-          );
-        }
+        if (compRes.status === 'fulfilled') setComponents(compRes.value);
+        else errors.push(compRes.reason instanceof Error ? compRes.reason.message : 'Gagal memuat komponen gaji.');
 
         if (periodRes.status === 'fulfilled') {
           setPeriods(periodRes.value);
@@ -231,24 +201,32 @@ export function AdminPayrollPage() {
             periodRes.value[0] ??
             null;
           setSelectedPeriod(activePer);
-          await loadPeriodRecords(activePer);
+          await loadPeriodRecords(activePer, reqCompanyId);
         } else {
-          errors.push(
-            periodRes.reason instanceof Error
-              ? periodRes.reason.message
-              : 'Gagal memuat periode payroll.',
-          );
+          errors.push(periodRes.reason instanceof Error ? periodRes.reason.message : 'Gagal memuat periode payroll.');
+        }
+
+        if (loadSeqRef.current !== loadSeq || activeCompanyIdRef.current !== reqCompanyId) {
+          return;
         }
 
         await loadExpansionData();
+
+        if (loadSeqRef.current !== loadSeq || activeCompanyIdRef.current !== reqCompanyId) {
+          return;
+        }
 
         if (errors.length > 0) {
           setErrorMsg(errors[0]);
         }
       } catch (err) {
-        setErrorMsg(mapFriendlyError(err, 'Gagal memuat data payroll.'));
+        if (loadSeqRef.current === loadSeq && activeCompanyIdRef.current === reqCompanyId) {
+          setErrorMsg(mapFriendlyError(err, 'Gagal memuat data payroll.'));
+        }
       } finally {
-        setLoading(false);
+        if (loadSeqRef.current === loadSeq && activeCompanyIdRef.current === reqCompanyId) {
+          setLoading(false);
+        }
       }
     },
     [
@@ -262,6 +240,17 @@ export function AdminPayrollPage() {
   );
 
   React.useEffect(() => {
+    // Clear previous entity's selected slip/period before fetching new company data
+    periodSeqRef.current += 1;
+    setSelectedPeriod(null);
+    setSelectedRecord(null);
+    setRecords([]);
+    setBreakdowns([]);
+    setApprovalHistory([]);
+    setPeriods([]);
+    setCustomDefinitions([]);
+    setCustomAssignments([]);
+    setErrorMsg(null);
     void loadAll();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeCompanyId]);
@@ -396,6 +385,7 @@ export function AdminPayrollPage() {
           </div>
         ) : tab === 'periods' ? (
           <PayrollPeriodsTab
+            activeCompanyId={activeCompanyId}
             periods={periods}
             selectedPeriod={selectedPeriod}
             initialMonth={requestedPeriodMonth}
@@ -432,6 +422,7 @@ export function AdminPayrollPage() {
             taxProfiles={taxProfiles}
             customDefinitions={customDefinitions}
             customAssignments={customAssignments}
+            periods={periods}
             activeCurrency={activeCurrency}
             activeTimezone={activeTimezone}
             onBaseSaved={async () => {

@@ -1,3 +1,11 @@
+export const ANALYTICS_REVERSED_DATE_MSG =
+  'Tanggal selesai tidak boleh sebelum tanggal mulai.';
+
+export function isAnalyticsDateRangeValid(startDate: string, endDate: string): boolean {
+  if (!startDate || !endDate) return false;
+  return endDate >= startDate;
+}
+
 export interface AttendanceRecapRow {
   employee_code: string;
   full_name: string;

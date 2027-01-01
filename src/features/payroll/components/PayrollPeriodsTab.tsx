@@ -38,6 +38,7 @@ import type {
 } from '@/types/domain';
 
 interface PayrollPeriodsTabProps {
+  activeCompanyId?: string | null;
   periods: PayrollPeriod[];
   selectedPeriod: PayrollPeriod | null;
   initialMonth?: string | null;
@@ -66,6 +67,7 @@ interface PayrollPeriodsTabProps {
 }
 
 export function PayrollPeriodsTab({
+  activeCompanyId = null,
   periods,
   selectedPeriod,
   initialMonth = null,
@@ -796,6 +798,7 @@ export function PayrollPeriodsTab({
 
             {selectedRecord ? (
               <PayrollRecordInspector
+                activeCompanyId={activeCompanyId}
                 selectedPeriod={selectedPeriod}
                 selectedRecord={selectedRecord}
                 selectedBreakdown={selectedBreakdown}

@@ -520,7 +520,7 @@ export function EmployeeProfilePage() {
                       name="doc_type"
                       value={docType}
                       onChange={(e) => setDocType(e.target.value as DocumentType)}
-                      className="min-h-[40px] w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"
+                      className="min-h-[44px] md:min-h-[40px] w-full rounded-lg border border-input bg-card px-3 text-[16px] md:text-sm text-foreground"
                     >
                       {Object.entries(DOC_TYPE_LABEL).map(([val, label]) => (
                         <option key={val} value={val}>

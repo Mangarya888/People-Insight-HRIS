@@ -344,7 +344,7 @@ export function EmployeeOvertimePage() {
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 placeholder="Jelaskan tugas yang dikerjakan saat lembur."
-                className="w-full rounded-lg border border-input bg-card p-2.5 text-sm text-foreground"
+                className="w-full rounded-lg border border-input bg-card p-2.5 text-[16px] md:text-sm text-foreground"
               />
             </div>
 
@@ -498,7 +498,7 @@ export function EmployeeOvertimePage() {
                   maxLength={500}
                   value={revReason}
                   onChange={(e) => setRevReason(e.target.value)}
-                  className="w-full rounded-lg border border-input bg-card p-2 text-sm text-foreground"
+                  className="w-full rounded-lg border border-input bg-card p-2 text-[16px] md:text-sm text-foreground"
                 />
               </div>
               <div className="flex justify-end gap-2">
@@ -535,7 +535,7 @@ export function EmployeeOvertimePage() {
                 value={reviewNote}
                 onChange={(e) => setReviewNote(e.target.value)}
                 placeholder="Catatan atasan…"
-                className="w-full rounded-lg border border-input bg-card p-2 text-sm text-foreground"
+                className="w-full rounded-lg border border-input bg-card p-2 text-[16px] md:text-sm text-foreground"
               />
               <div className="flex justify-end gap-2">
                 <Button type="button" variant="outline" onClick={() => setReviewTarget(null)}>

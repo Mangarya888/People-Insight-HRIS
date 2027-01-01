@@ -6,6 +6,7 @@ import type {
   EmployeeCustomPayrollComponent,
   EmployeeTaxProfile,
   PayrollComponentDefinition,
+  PayrollPeriod,
   SalaryComponent,
 } from '@/types/domain';
 
@@ -20,6 +21,7 @@ interface PayrollComponentsHubTabProps {
   taxProfiles: EmployeeTaxProfile[];
   customDefinitions: PayrollComponentDefinition[];
   customAssignments: EmployeeCustomPayrollComponent[];
+  periods?: PayrollPeriod[];
   activeCurrency: string;
   activeTimezone: string;
   onBaseSaved: () => Promise<void>;
@@ -37,6 +39,7 @@ export function PayrollComponentsHubTab({
   taxProfiles,
   customDefinitions,
   customAssignments,
+  periods = [],
   activeCurrency,
   activeTimezone,
   onBaseSaved,
@@ -92,6 +95,7 @@ export function PayrollComponentsHubTab({
         <CustomPayrollComponentsTab
           definitions={customDefinitions}
           assignments={customAssignments}
+          periods={periods}
           employees={employees}
           departments={departments}
           activeCurrency={activeCurrency}

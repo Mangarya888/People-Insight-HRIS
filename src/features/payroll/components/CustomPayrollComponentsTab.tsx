@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Info,
   Layers,
+  Lock,
   Pencil,
   Plus,
   Power,
@@ -20,9 +21,11 @@ import {
   CUSTOM_PAYROLL_PRESETS,
   formatCalcModeLabel,
   formatCategoryLabel,
-  formatThousandInput,
+  getCustomPayrollHighAmountThreshold,
+  isCustomAssignmentPeriodLocked,
   monthInputToPeriodStart,
-  parseNonNegativeInt,
+  sanitizeCustomPayrollAmountInput,
+  validateCustomPayrollAmount,
   type CustomPayrollComponentPreset,
 } from '@/features/payroll/components/payrollHelpers';
 import * as payrollService from '@/features/payroll/payrollService';
@@ -37,11 +40,13 @@ import type {
   PayrollComponentCalcMode,
   PayrollComponentCategory,
   PayrollComponentDefinition,
+  PayrollPeriod,
 } from '@/types/domain';
 
 interface CustomPayrollComponentsTabProps {
   definitions: PayrollComponentDefinition[];
   assignments: EmployeeCustomPayrollComponent[];
+  periods?: PayrollPeriod[];
   employees: Employee[];
   departments: Department[];
   activeCurrency: string;
@@ -51,9 +56,23 @@ interface CustomPayrollComponentsTabProps {
   onToast: (msg: string | null) => void;
 }
 
+interface PendingBulkAssignPayload {
+  componentDefinitionId: string;
+  componentName: string;
+  departmentId: string | null;
+  employeeIds: string[] | null;
+  targetSummary: string;
+  amount: number;
+  effectiveFrom: string | null;
+  effectiveTo: string | null;
+  targetPeriodStart: string | null;
+  note: string | null;
+}
+
 export function CustomPayrollComponentsTab({
   definitions,
   assignments,
+  periods = [],
   employees,
   departments,
   activeCurrency,
@@ -97,6 +116,9 @@ export function CustomPayrollComponentsTab({
   const [selectedEmpIds, setSelectedEmpIds] = React.useState<Set<string>>(() => new Set());
   const [empSearch, setEmpSearch] = React.useState('');
   const [bulkAmount, setBulkAmount] = React.useState('');
+  const [bulkAmountError, setBulkAmountError] = React.useState<string | null>(null);
+  const [pendingHighAmountConfirm, setPendingHighAmountConfirm] =
+    React.useState<PendingBulkAssignPayload | null>(null);
   const [bulkMonth, setBulkMonth] = React.useState(() =>
     getTodayInTimezoneISO(activeTimezone).slice(0, 7),
   );
@@ -306,6 +328,49 @@ export function CustomPayrollComponentsTab({
     setSelectedEmpIds(new Set());
   };
 
+  const executeBulkAssign = async (payload: PendingBulkAssignPayload) => {
+    setSubmittingBulk(true);
+    try {
+      const res = await payrollService.bulkAssignCustomPayrollComponent({
+        componentDefinitionId: payload.componentDefinitionId,
+        departmentId: payload.departmentId,
+        employeeIds: payload.employeeIds,
+        amount: payload.amount,
+        effectiveFrom: payload.effectiveFrom,
+        effectiveTo: payload.effectiveTo,
+        targetPeriodStart: payload.targetPeriodStart,
+        note: payload.note,
+      });
+      setPendingHighAmountConfirm(null);
+      setBulkResult(res);
+      onToast(
+        `Komponen "${payload.componentName}" diterapkan — Ditambahkan: ${res.assigned}, Diperbarui: ${res.updated}, Dilewati: ${res.skipped}.`,
+      );
+      await onReload();
+    } catch (err) {
+      setPendingHighAmountConfirm(null);
+      onError(mapFriendlyError(err, 'Gagal menerapkan komponen kustom secara massal.'));
+    } finally {
+      setSubmittingBulk(false);
+    }
+  };
+
+  const handleBulkAmountChange = (rawValue: string) => {
+    setBulkResult(null);
+    const sanitized = sanitizeCustomPayrollAmountInput(rawValue, bulkAmount);
+    setBulkAmount(sanitized.display);
+    if (sanitized.error) {
+      setBulkAmountError(sanitized.error);
+      return;
+    }
+    if (sanitized.display.trim() === '') {
+      setBulkAmountError(null);
+      return;
+    }
+    const checked = validateCustomPayrollAmount(sanitized.display, activeCurrency);
+    setBulkAmountError(checked.error);
+  };
+
   const handleBulkAssign = async (e: React.FormEvent) => {
     e.preventDefault();
     onError(null);
@@ -326,15 +391,13 @@ export function CustomPayrollComponentsTab({
       return;
     }
 
-    if (bulkAmount.trim() === '') {
-      onError('Nominal komponen wajib diisi.');
-      return;
-    }
-    const parsedAmount = parseNonNegativeInt(bulkAmount, 'Nominal komponen');
+    const parsedAmount = validateCustomPayrollAmount(bulkAmount, activeCurrency);
     if (parsedAmount.error) {
+      setBulkAmountError(parsedAmount.error);
       onError(parsedAmount.error);
       return;
     }
+    setBulkAmountError(null);
 
     let effectiveFrom: string | null = null;
     let effectiveTo: string | null = null;
@@ -359,28 +422,29 @@ export function CustomPayrollComponentsTab({
       effectiveTo = bulkEffTo || null;
     }
 
-    setSubmittingBulk(true);
-    try {
-      const res = await payrollService.bulkAssignCustomPayrollComponent({
-        componentDefinitionId: selectedBulkDef.id,
-        departmentId: targetMode === 'department' ? bulkDepartmentId : null,
-        employeeIds: targetMode === 'employees' ? Array.from(selectedEmpIds) : null,
-        amount: parsedAmount.value,
-        effectiveFrom,
-        effectiveTo,
-        targetPeriodStart,
-        note: bulkNote.trim() || null,
-      });
-      setBulkResult(res);
-      onToast(
-        `Komponen "${selectedBulkDef.name}" diterapkan — Ditambahkan: ${res.assigned}, Diperbarui: ${res.updated}, Dilewati: ${res.skipped}.`,
-      );
-      await onReload();
-    } catch (err) {
-      onError(mapFriendlyError(err, 'Gagal menerapkan komponen kustom secara massal.'));
-    } finally {
-      setSubmittingBulk(false);
+    const targetDept = activeDepartments.find((d) => d.id === bulkDepartmentId);
+    const payload: PendingBulkAssignPayload = {
+      componentDefinitionId: selectedBulkDef.id,
+      componentName: selectedBulkDef.name,
+      departmentId: targetMode === 'department' ? bulkDepartmentId : null,
+      employeeIds: targetMode === 'employees' ? Array.from(selectedEmpIds) : null,
+      targetSummary:
+        targetMode === 'department'
+          ? `Departemen ${targetDept?.name ?? 'terpilih'}`
+          : `${selectedEmpIds.size} karyawan terpilih`,
+      amount: parsedAmount.value,
+      effectiveFrom,
+      effectiveTo,
+      targetPeriodStart,
+      note: bulkNote.trim() || null,
+    };
+
+    if (parsedAmount.requiresHighAmountConfirm) {
+      setPendingHighAmountConfirm(payload);
+      return;
     }
+
+    await executeBulkAssign(payload);
   };
 
   const handleConfirmDeleteAssignment = async () => {
@@ -578,9 +642,20 @@ export function CustomPayrollComponentsTab({
                 inputMode="numeric"
                 placeholder="mis. 500.000"
                 className="tabular-nums"
+                aria-invalid={Boolean(bulkAmountError)}
+                aria-describedby={bulkAmountError ? 'bulk-custom-amount-error' : undefined}
                 value={bulkAmount}
-                onChange={(e) => setBulkAmount(formatThousandInput(e.target.value))}
+                onChange={(e) => handleBulkAmountChange(e.target.value)}
               />
+              {bulkAmountError ? (
+                <p
+                  id="bulk-custom-amount-error"
+                  role="alert"
+                  className="text-xs text-[var(--danger-text)]"
+                >
+                  {bulkAmountError}
+                </p>
+              ) : null}
             </div>
           </div>
 
@@ -898,6 +973,7 @@ export function CustomPayrollComponentsTab({
                 filteredAssignments.map((item) => {
                   const def = item.component_definition;
                   const isDeduction = def?.category === 'deduction';
+                  const isLockedFinal = isCustomAssignmentPeriodLocked(item, periods);
                   return (
                     <tr key={item.id}>
                       <td className="px-4 py-3">
@@ -947,17 +1023,34 @@ export function CustomPayrollComponentsTab({
                         {item.note || '—'}
                       </td>
                       <td className="px-4 py-3 text-right">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => setDeleteTarget(item)}
-                          aria-label={`Hapus penugasan ${def?.name ?? 'komponen'} milik ${
-                            item.employee?.full_name ?? 'karyawan'
-                          }`}
-                        >
-                          <Trash2 className="h-3.5 w-3.5 text-[var(--danger-text)]" aria-hidden="true" />
-                          Hapus
-                        </Button>
+                        {isLockedFinal ? (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled
+                            title="Periode payroll sudah Final dan terkunci permanen"
+                            aria-label={`Penugasan ${def?.name ?? 'komponen'} milik ${
+                              item.employee?.full_name ?? 'karyawan'
+                            } terkunci (Final)`}
+                          >
+                            <Lock className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+                            Terkunci (Final)
+                          </Button>
+                        ) : (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setDeleteTarget(item)}
+                            aria-label={`Hapus penugasan ${def?.name ?? 'komponen'} milik ${
+                              item.employee?.full_name ?? 'karyawan'
+                            }`}
+                          >
+                            <Trash2 className="h-3.5 w-3.5 text-[var(--danger-text)]" aria-hidden="true" />
+                            Hapus
+                          </Button>
+                        )}
                       </td>
                     </tr>
                   );
@@ -1124,6 +1217,58 @@ export function CustomPayrollComponentsTab({
             </Button>
           </div>
         </form>
+      </Modal>
+
+      {/* Modal: Konfirmasi Nominal Besar */}
+      <Modal
+        open={Boolean(pendingHighAmountConfirm)}
+        onClose={() => {
+          if (!submittingBulk) setPendingHighAmountConfirm(null);
+        }}
+        title="Konfirmasi Nominal Besar"
+        size="sm"
+      >
+        {pendingHighAmountConfirm ? (
+          <div className="space-y-4">
+            <div className="rounded-lg border border-[var(--warning-border)] bg-[var(--warning-bg)] px-3.5 py-2.5 text-xs text-[var(--warning-text)]">
+              Nominal yang dimasukkan melebihi ambang verifikasi{' '}
+              <strong className="tabular-nums">
+                {formatCurrency(
+                  getCustomPayrollHighAmountThreshold(activeCurrency),
+                  activeCurrency,
+                )}
+              </strong>
+              . Pastikan angka tidak kelebihan nol sebelum diterapkan.
+            </div>
+            <p className="text-sm text-muted-foreground">
+              Terapkan komponen{' '}
+              <strong className="text-foreground">{pendingHighAmountConfirm.componentName}</strong>{' '}
+              sebesar{' '}
+              <strong className="tabular-nums text-foreground">
+                {formatCurrency(pendingHighAmountConfirm.amount, activeCurrency)}
+              </strong>{' '}
+              ke <strong className="text-foreground">{pendingHighAmountConfirm.targetSummary}</strong>
+              ?
+            </p>
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setPendingHighAmountConfirm(null)}
+                disabled={submittingBulk}
+              >
+                Batal
+              </Button>
+              <Button
+                type="button"
+                onClick={() => void executeBulkAssign(pendingHighAmountConfirm)}
+                disabled={submittingBulk}
+              >
+                {submittingBulk ? 'Menerapkan…' : 'Ya, Terapkan Nominal Ini'}
+              </Button>
+            </div>
+          </div>
+        ) : null}
       </Modal>
 
       {/* Modal: Konfirmasi Hapus Penugasan */}

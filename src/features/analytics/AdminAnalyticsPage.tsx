@@ -26,11 +26,13 @@ import { PageTabs } from '@/components/common/PageTabs';
 import { Input } from '@/components/ui/input';
 import { WorkforceAnalyticsContent } from '@/features/analytics/components/WorkforceAnalyticsTab';
 import {
+  ANALYTICS_REVERSED_DATE_MSG,
   computeCountDelta,
   computeMonthlyGrossPayrollDelta,
   computeMonthlyOvertimeCostDelta,
   computeMonthlyTurnoverDelta,
   computeOvertimePayrollRatio,
+  isAnalyticsDateRangeValid,
   normalizeAttendanceRecapRows,
   type AttendanceRecapRow,
   type ExpiringContractRadarItem,
@@ -194,8 +196,14 @@ export function AdminAnalyticsPage() {
   const [expiringContracts, setExpiringContracts] = React.useState<ExpiringContractRadarItem[]>([]);
 
   const activeCurrency = analytics?.currency ?? activeCompany?.currency ?? 'IDR';
+  const isDateRangeInvalid = !isAnalyticsDateRangeValid(startDate, endDate);
 
   const loadAnalytics = React.useCallback(async () => {
+    if (!isAnalyticsDateRangeValid(startDate, endDate)) {
+      setErrorMsg(ANALYTICS_REVERSED_DATE_MSG);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setErrorMsg(null);
     try {
@@ -217,8 +225,10 @@ export function AdminAnalyticsPage() {
   }, [loadAnalytics]);
 
   React.useEffect(() => {
-    if (!canExportAttendanceSummary) {
-      setRecapRows([]);
+    if (!canExportAttendanceSummary || isDateRangeInvalid) {
+      if (!canExportAttendanceSummary) {
+        setRecapRows([]);
+      }
       setRecapLoading(false);
       return;
     }
@@ -245,11 +255,13 @@ export function AdminAnalyticsPage() {
     return () => {
       active = false;
     };
-  }, [startDate, endDate, departmentId, activeCompanyId, canExportAttendanceSummary]);
+  }, [startDate, endDate, departmentId, activeCompanyId, canExportAttendanceSummary, isDateRangeInvalid]);
 
   React.useEffect(() => {
-    if (!canViewEmployees) {
-      setExpiringContracts([]);
+    if (!canViewEmployees || isDateRangeInvalid) {
+      if (!canViewEmployees) {
+        setExpiringContracts([]);
+      }
       return;
     }
     let active = true;
@@ -263,13 +275,17 @@ export function AdminAnalyticsPage() {
     return () => {
       active = false;
     };
-  }, [endDate, activeCompanyId, canViewEmployees]);
+  }, [endDate, activeCompanyId, canViewEmployees, isDateRangeInvalid]);
 
   React.useEffect(() => {
     setCrossFilterDept(null);
   }, [departmentId, activeCompanyId]);
 
   const handleRefreshEtl = async () => {
+    if (isDateRangeInvalid) {
+      setErrorMsg(ANALYTICS_REVERSED_DATE_MSG);
+      return;
+    }
     setRefreshing(true);
     setErrorMsg(null);
     setToastMsg(null);
@@ -289,6 +305,10 @@ export function AdminAnalyticsPage() {
   };
 
   const handleExportSummary = async (format: 'csv' | 'xlsx' | 'pdf') => {
+    if (isDateRangeInvalid) {
+      setErrorMsg(ANALYTICS_REVERSED_DATE_MSG);
+      return;
+    }
     setExporting(true);
     setErrorMsg(null);
     try {
@@ -522,6 +542,7 @@ export function AdminAnalyticsPage() {
             <Input
               id="ana-end"
               type="date"
+              min={startDate}
               max={todayLocal}
               value={endDate}
               onChange={(e) => setEndDate(e.target.value)}

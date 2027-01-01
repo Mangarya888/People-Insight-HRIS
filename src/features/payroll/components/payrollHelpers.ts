@@ -1,15 +1,187 @@
+import * as payrollService from '@/features/payroll/payrollService';
+import { formatCurrency } from '@/lib/format';
 import { getPaginationMeta, MAX_ADMIN_PAGE_SIZE, mergeUniqueById } from '@/lib/pagination';
 import type {
+  Department,
   Employee,
+  EmployeeCustomPayrollComponent,
+  EmployeeOffboardingSummary,
   EmployeePayslip,
+  EmployeeTaxProfile,
+  PayrollBankBatch,
   PayrollComponentCalcMode,
   PayrollComponentCategory,
+  PayrollComponentDefinition,
+  PayrollOffcycleRun,
   PayrollPeriod,
   PayrollRecord,
+  PayrollRevisionRun,
 } from '@/types/domain';
 
 export const MAX_COMPONENT_AMOUNT = 1_000_000_000;
+export const MAX_CUSTOM_PAYROLL_AMOUNT_IDR = 10_000_000_000;
+export const MAX_CUSTOM_PAYROLL_AMOUNT_SGD = 1_000_000;
+export const HIGH_CUSTOM_PAYROLL_THRESHOLD_IDR = 100_000_000;
+export const HIGH_CUSTOM_PAYROLL_THRESHOLD_SGD = 10_000;
+export const CUSTOM_PAYROLL_POSITIVE_MSG =
+  'Nominal harus lebih dari 0. Gunakan komponen bertipe Potongan untuk pengurangan.';
 export const PAYROLL_PAGE_SIZE = 10;
+
+const LOCKED_PAYROLL_PERIOD_STATUSES: ReadonlySet<string> = new Set(['finalized', 'paid']);
+
+export function getMaxCustomPayrollAmount(currency: string): number {
+  return currency.trim().toUpperCase() === 'SGD'
+    ? MAX_CUSTOM_PAYROLL_AMOUNT_SGD
+    : MAX_CUSTOM_PAYROLL_AMOUNT_IDR;
+}
+
+export function getCustomPayrollHighAmountThreshold(currency: string): number {
+  return currency.trim().toUpperCase() === 'SGD'
+    ? HIGH_CUSTOM_PAYROLL_THRESHOLD_SGD
+    : HIGH_CUSTOM_PAYROLL_THRESHOLD_IDR;
+}
+
+export function sanitizeCustomPayrollAmountInput(
+  raw: string,
+  prevFormatted = '',
+): { display: string; error: string | null } {
+  const trimmed = raw.trim();
+  if (trimmed === '') {
+    return { display: '', error: null };
+  }
+
+  // Never silently strip minus sign: surface an explicit negative-amount error.
+  if (trimmed.includes('-')) {
+    return { display: raw, error: CUSTOM_PAYROLL_POSITIVE_MSG };
+  }
+
+  if (trimmed.includes(',') || /[^\d.]/.test(trimmed)) {
+    return {
+      display: raw,
+      error: 'Nominal komponen harus berupa bilangan bulat positif tanpa desimal.',
+    };
+  }
+
+  if (trimmed.includes('.')) {
+    const isExactThousandGroups = /^\d{1,3}(\.\d{3})+$/.test(trimmed);
+    const prevHadDot = prevFormatted.includes('.');
+    const isNaturalFormattedEdit =
+      prevHadDot &&
+      /^\d{1,4}(\.\d{2,4})+$/.test(trimmed) &&
+      Math.abs(trimmed.length - prevFormatted.length) <= 1;
+
+    if (!isExactThousandGroups && !isNaturalFormattedEdit) {
+      return {
+        display: raw,
+        error: 'Nominal komponen harus berupa bilangan bulat positif tanpa desimal.',
+      };
+    }
+  }
+
+  return { display: formatThousandInput(trimmed), error: null };
+}
+
+export function validateCustomPayrollAmount(
+  raw: string,
+  currency: string,
+): { value: number; error: string | null; requiresHighAmountConfirm: boolean } {
+  const trimmed = raw.trim();
+  if (trimmed === '') {
+    return {
+      value: 0,
+      error: 'Nominal komponen wajib diisi.',
+      requiresHighAmountConfirm: false,
+    };
+  }
+
+  if (trimmed.includes('-')) {
+    return {
+      value: 0,
+      error: CUSTOM_PAYROLL_POSITIVE_MSG,
+      requiresHighAmountConfirm: false,
+    };
+  }
+
+  if (trimmed.includes(',') || /[^\d.]/.test(trimmed)) {
+    return {
+      value: 0,
+      error: 'Nominal komponen harus berupa bilangan bulat positif tanpa desimal.',
+      requiresHighAmountConfirm: false,
+    };
+  }
+
+  if (trimmed.includes('.') && !/^\d{1,3}(\.\d{3})+$/.test(trimmed)) {
+    return {
+      value: 0,
+      error: 'Nominal komponen harus berupa bilangan bulat positif tanpa desimal.',
+      requiresHighAmountConfirm: false,
+    };
+  }
+
+  const normalized = trimmed.replace(/\./g, '');
+  if (!/^\d+$/.test(normalized)) {
+    return {
+      value: 0,
+      error: 'Nominal komponen harus berupa bilangan bulat positif tanpa desimal.',
+      requiresHighAmountConfirm: false,
+    };
+  }
+
+  const maxCap = getMaxCustomPayrollAmount(currency);
+  if (normalized.length > 15) {
+    return {
+      value: 0,
+      error: `Nominal komponen melebihi batas maksimal (${formatCurrency(maxCap, currency)}).`,
+      requiresHighAmountConfirm: false,
+    };
+  }
+
+  const num = Number(normalized);
+  if (!Number.isFinite(num) || !Number.isSafeInteger(num)) {
+    return {
+      value: 0,
+      error: `Nominal komponen melebihi batas maksimal (${formatCurrency(maxCap, currency)}).`,
+      requiresHighAmountConfirm: false,
+    };
+  }
+
+  if (num <= 0) {
+    return {
+      value: 0,
+      error: CUSTOM_PAYROLL_POSITIVE_MSG,
+      requiresHighAmountConfirm: false,
+    };
+  }
+
+  if (num > maxCap) {
+    return {
+      value: 0,
+      error: `Nominal komponen melebihi batas maksimal (${formatCurrency(maxCap, currency)}).`,
+      requiresHighAmountConfirm: false,
+    };
+  }
+
+  const highThreshold = getCustomPayrollHighAmountThreshold(currency);
+  return {
+    value: num,
+    error: null,
+    requiresHighAmountConfirm: num > highThreshold,
+  };
+}
+
+export function isCustomAssignmentPeriodLocked(
+  assignment: Pick<EmployeeCustomPayrollComponent, 'target_period_start'>,
+  periods: ReadonlyArray<Pick<PayrollPeriod, 'period_start' | 'status'>>,
+): boolean {
+  if (!assignment.target_period_start) return false;
+  const targetMonth = assignment.target_period_start.slice(0, 7);
+  return periods.some(
+    (p) =>
+      LOCKED_PAYROLL_PERIOD_STATUSES.has(String(p.status)) &&
+      (p.period_start === assignment.target_period_start ||
+        p.period_start.slice(0, 7) === targetMonth),
+  );
+}
 
 export interface CustomPayrollComponentPreset {
   key: string;
@@ -126,6 +298,68 @@ export async function callOptional<T>(invoke: () => Promise<T>, fallback: T): Pr
   } catch {
     return fallback;
   }
+}
+
+export interface PayrollExpansionBundle {
+  taxProfiles: EmployeeTaxProfile[];
+  offcycleRuns: PayrollOffcycleRun[];
+  offboardings: EmployeeOffboardingSummary[];
+  revisionRuns: PayrollRevisionRun[];
+  bankBatches: PayrollBankBatch[];
+  customDefinitions: PayrollComponentDefinition[];
+  customAssignments: EmployeeCustomPayrollComponent[];
+  departments: Department[];
+}
+
+export async function fetchPayrollExpansionBundle(
+  companyId: string | null | undefined,
+  canManagePayroll: boolean,
+): Promise<PayrollExpansionBundle> {
+  const [
+    taxProfiles,
+    offcycleRuns,
+    offboardings,
+    revisionRuns,
+    bankBatches,
+    customDefinitions,
+    customAssignments,
+    departments,
+  ] = await Promise.all([
+    callOptional(() => payrollService.listEmployeeTaxProfiles(companyId), [] as EmployeeTaxProfile[]),
+    callOptional(() => payrollService.listOffcycleRuns(companyId), [] as PayrollOffcycleRun[]),
+    callOptional(
+      () => payrollService.listExecutedOffboardings(companyId),
+      [] as EmployeeOffboardingSummary[],
+    ),
+    callOptional(() => payrollService.listRevisionRuns(companyId), [] as PayrollRevisionRun[]),
+    callOptional(() => payrollService.listBankBatches(companyId), [] as PayrollBankBatch[]),
+    canManagePayroll
+      ? callOptional(
+          () => payrollService.listPayrollComponentDefinitions(companyId),
+          [] as PayrollComponentDefinition[],
+        )
+      : Promise.resolve([] as PayrollComponentDefinition[]),
+    canManagePayroll
+      ? callOptional(
+          () => payrollService.listEmployeeCustomPayrollComponents(companyId),
+          [] as EmployeeCustomPayrollComponent[],
+        )
+      : Promise.resolve([] as EmployeeCustomPayrollComponent[]),
+    canManagePayroll
+      ? callOptional(() => payrollService.listPayrollDepartments(companyId), [] as Department[])
+      : Promise.resolve([] as Department[]),
+  ]);
+
+  return {
+    taxProfiles,
+    offcycleRuns,
+    offboardings,
+    revisionRuns,
+    bankBatches,
+    customDefinitions,
+    customAssignments,
+    departments,
+  };
 }
 
 export const SALARY_INTEGER_VALIDATION_MSG =

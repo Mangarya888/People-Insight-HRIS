@@ -151,7 +151,7 @@ export function AttendanceCorrectionForm({
             name="corr_type"
             value={correctionType}
             onChange={(e) => setCorrectionType(e.target.value as CorrectionType)}
-            className="min-h-[40px] w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"
+            className="min-h-[44px] md:min-h-[40px] w-full rounded-lg border border-input bg-card px-3 text-[16px] md:text-sm text-foreground"
           >
             <option value="missing_checkout">Lupa Check-out</option>
             <option value="missing_checkin">Lupa Check-in</option>
@@ -206,7 +206,7 @@ export function AttendanceCorrectionForm({
           value={reason}
           onChange={(e) => setReason(e.target.value)}
           placeholder="Jelaskan kendala absensi secara spesifik."
-          className="w-full rounded-lg border border-input bg-card p-2.5 text-sm text-foreground"
+          className="w-full rounded-lg border border-input bg-card p-2.5 text-[16px] md:text-sm text-foreground"
         />
       </div>
 

@@ -22,6 +22,7 @@ import type {
 } from '@/types/domain';
 
 interface PayrollRecordInspectorProps {
+  activeCompanyId?: string | null;
   selectedPeriod: PayrollPeriod;
   selectedRecord: PayrollRecord;
   selectedBreakdown: PayrollStatutoryBreakdown | null;
@@ -37,6 +38,7 @@ interface PayrollRecordInspectorProps {
 }
 
 export function PayrollRecordInspector({
+  activeCompanyId = null,
   selectedPeriod,
   selectedRecord,
   selectedBreakdown,
@@ -64,6 +66,16 @@ export function PayrollRecordInspector({
 
   React.useEffect(() => {
     let active = true;
+    setLineItems([]);
+    if (
+      activeCompanyId &&
+      selectedPeriod.company_id &&
+      selectedPeriod.company_id !== activeCompanyId
+    ) {
+      return () => {
+        active = false;
+      };
+    }
     async function loadLineItems() {
       try {
         const fn = payrollService.getPayrollRecordLineItems;
@@ -81,7 +93,7 @@ export function PayrollRecordInspector({
     return () => {
       active = false;
     };
-  }, [selectedRecord.id]);
+  }, [activeCompanyId, selectedPeriod.company_id, selectedRecord.id]);
 
   const handleSaveDraftAdjustment = async (e: React.FormEvent) => {
     e.preventDefault();

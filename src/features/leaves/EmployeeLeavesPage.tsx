@@ -123,6 +123,7 @@ export function EmployeeLeavesPage() {
   const [reason, setReason] = React.useState('');
   const [evidenceFile, setEvidenceFile] = React.useState<File | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
+  const submitLockRef = React.useRef(false);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
   const [successMsg, setSuccessMsg] = React.useState<string | null>(null);
 
@@ -260,6 +261,7 @@ export function EmployeeLeavesPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitLockRef.current) return;
     setErrorMsg(null);
     setSuccessMsg(null);
 
@@ -293,6 +295,7 @@ export function EmployeeLeavesPage() {
       }
     }
 
+    submitLockRef.current = true;
     setSubmitting(true);
     try {
       const created = await createLeaveRequest({
@@ -312,6 +315,7 @@ export function EmployeeLeavesPage() {
       }
       setReason('');
       setEvidenceFile(null);
+      setErrorMsg(null);
       setSuccessMsg(
         created.approval_stage === 'manager'
           ? 'Pengajuan izin dikirim dan menunggu persetujuan atasan langsung.'
@@ -320,8 +324,10 @@ export function EmployeeLeavesPage() {
       setTab('history');
       await loadLeaves();
     } catch (err) {
+      setSuccessMsg(null);
       setErrorMsg(mapFriendlyError(err, 'Gagal mengajukan izin.'));
     } finally {
+      submitLockRef.current = false;
       setSubmitting(false);
     }
   };
@@ -548,7 +554,7 @@ export function EmployeeLeavesPage() {
                 name="lv_type"
                 value={leaveType}
                 onChange={(e) => setLeaveType(e.target.value as LeaveType)}
-                className="min-h-[40px] w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"
+                className="min-h-[44px] md:min-h-[40px] w-full rounded-lg border border-input bg-card px-3 text-[16px] md:text-sm text-foreground"
               >
                 {activeLeaveTypes.map((lt) => (
                   <option key={lt.code} value={lt.code}>
@@ -631,7 +637,7 @@ export function EmployeeLeavesPage() {
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 placeholder="Jelaskan keperluan izin secara singkat."
-                className="w-full rounded-lg border border-input bg-card p-2.5 text-sm text-foreground"
+                className="w-full rounded-lg border border-input bg-card p-2.5 text-[16px] md:text-sm text-foreground"
               />
             </div>
 
@@ -871,7 +877,7 @@ export function EmployeeLeavesPage() {
                     name="rev_type"
                     value={revType}
                     onChange={(e) => setRevType(e.target.value as LeaveType)}
-                    className="min-h-[40px] w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"
+                    className="min-h-[44px] md:min-h-[40px] w-full rounded-lg border border-input bg-card px-3 text-[16px] md:text-sm text-foreground"
                   >
                     {activeLeaveTypes.map((lt) => (
                       <option key={lt.code} value={lt.code}>
@@ -918,7 +924,7 @@ export function EmployeeLeavesPage() {
                     maxLength={500}
                     value={revReason}
                     onChange={(e) => setRevReason(e.target.value)}
-                    className="w-full rounded-lg border border-input bg-card p-2.5 text-sm text-foreground"
+                    className="w-full rounded-lg border border-input bg-card p-2.5 text-[16px] md:text-sm text-foreground"
                   />
                 </div>
 
@@ -1039,7 +1045,7 @@ export function EmployeeLeavesPage() {
                       ? 'Contoh: Mohon lampirkan bukti atau perjelas alasan.'
                       : 'Tambahkan catatan keputusan…'
                   }
-                  className="w-full rounded-lg border border-input bg-card p-2.5 text-sm text-foreground"
+                  className="w-full rounded-lg border border-input bg-card p-2.5 text-[16px] md:text-sm text-foreground"
                 />
               </div>
 
