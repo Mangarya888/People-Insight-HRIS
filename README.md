@@ -1,12 +1,12 @@
-# PeopleInsight HRIS (v3.2.0)
+# PeopleInsight HRIS (v3.3.0)
 
 **Multi-Company Human Resource Information System & Exception-Driven HR Business Intelligence**
 
-[![Release v3.2.0](https://img.shields.io/badge/release-v3.2.0-2F6660?style=flat-square)](https://github.com/Mangarya888/People-Insight-HRIS/releases/tag/v3.2.0)
+[![Release v3.3.0](https://img.shields.io/badge/release-v3.3.0-2F6660?style=flat-square)](https://github.com/Mangarya888/People-Insight-HRIS/releases/tag/v3.3.0)
 [![Live Demo](https://img.shields.io/badge/live-peopleinsight.vercel.app-13222E?style=flat-square)](https://peopleinsight.vercel.app)
 [![PostgreSQL RLS](https://img.shields.io/badge/PostgreSQL%20RLS-82%2F82%20(100%25)-2F6660?style=flat-square)](#verified-engineering--quality-metrics)
-[![Vitest](https://img.shields.io/badge/Vitest-377%2F377%20PASS-2F6660?style=flat-square)](#verified-engineering--quality-metrics)
-[![Bundle Size](https://img.shields.io/badge/entry%20bundle-393.84%20kB-13222E?style=flat-square)](#verified-engineering--quality-metrics)
+[![Vitest](https://img.shields.io/badge/Vitest-386%2F386%20PASS-2F6660?style=flat-square)](#verified-engineering--quality-metrics)
+[![Bundle Size](https://img.shields.io/badge/entry%20bundle-394.88%20kB-13222E?style=flat-square)](#verified-engineering--quality-metrics)
 
 PeopleInsight HRIS is a production-grade, multi-entity HRIS and workforce intelligence platform built to unify daily employee operations, shift rostering, automated payroll, and executive HR analytics across multiple subsidiaries, timezones (`WIB`, `WITA`, `WIT`, `SGT`), and currencies (`IDR`, `SGD`).
 
@@ -53,20 +53,21 @@ Most entry-level HRIS tools act solely as passive record-keeping databases. **Pe
 
 ## Verified Engineering & Quality Metrics
 
-| Engineering Pillar | Verified Production Status (`v3.2.0`) |
+| Engineering Pillar | Verified Production Status (`v3.3.0`) |
 | :--- | :--- |
-| **Database Schema** | **46** sequential PostgreSQL migrations (`0001`–`0046`) on Supabase |
+| **Database Schema** | **47** sequential PostgreSQL migrations (`0001`–`0047`) on Supabase |
 | **Row-Level Security (RLS)** | **82 / 82** public tables protected with active RLS policies (`100%`) |
-| **Server-Side Functions** | **226 / 226** `SECURITY DEFINER` functions hardened with locked `search_path` |
+| **Server-Side Functions** | **233 / 233** `SECURITY DEFINER` functions hardened with locked `search_path` |
 | **Account Lifecycle Edge Function** | `admin-account-lifecycle` **v4** (strict CORS allowlist, `group_admin` anti-escalation guard, proactive JWT refresh) |
-| **Automated Test Suite** | **84 / 84** test files, **377 / 377** Vitest unit tests passing (`100%`) |
+| **Automated Test Suite** | **85 / 85** test files, **386 / 386** Vitest unit tests passing (`100%`) |
 | **Static Analysis** | `0` TypeScript errors (`tsc --noEmit`), `0` ESLint errors/warnings |
-| **Production Bundle** | **`393.84 kB`** entry JS chunk (`123.98 kB` gzip, `< 400 kB` & `< 500 kB` budget) |
+| **Production Bundle** | **`394.88 kB`** entry JS chunk (`124.33 kB` gzip, `< 400 kB` & `< 450 kB` budget) |
+| **Governance & Concurrency (`v3.3.0`)** | Server-enforced Payroll **Maker-Checker** + **Auto-STALE** triggers (5 source tables), **Optimistic Locking** on single & bulk approvals, and **Explainable Payslip** audit trace (`IDR` & `SGD`) |
 | **Performance & UX Polish (`v3.2.0`)** | Zero-dep `45s` per-company SWR cache (**28× faster** warm `/admin/employees` navigation: `4,349 ms → 154 ms`), non-blocking account status pill, `0` Flash-of-Zero `(0)` |
 | **Responsive & Preview Hygiene** | `0` horizontal overflow (`1280×800`, `1366×768`, `390×844`), `16px` mobile ESS inputs (zero iOS auto-zoom), `0` `<iframe>` PDF previews |
 | **Code & Security Hygiene** | `0` hardcoded hex in TSX, `0` `window.alert`/`confirm`, `0` `dangerouslySetInnerHTML`, HSTS + strict CSP (`vercel.json`) |
 | **Information Architecture** | **16-menu** streamlined sidebar (`12` visible on load, `0` clipping, `0` duplicate icons, `5` backward-compatible redirects) |
-| **Live QA Verification (`v3.2.0`)** | **100% PASS** across Desktop & Mobile (`0` console errors, `0` HTTP `>= 400`, `0` residual `[QA-TEST]` data) |
+| **Live QA Verification (`v3.3.0`)** | **100% PASS** via Playwright (`1280×800` & `390×844`, `0` uncaught JS errors, `0` unhandled HTTP `>= 400`, `0` residual test data) |
 
 ---
 
@@ -119,8 +120,8 @@ flowchart LR
     end
 
     subgraph Supabase["Supabase Cloud (Singapore)"]
-        PG["PostgreSQL (46 Migrations, 82/82 RLS)"]
-        RPC["226 Hardened SECURITY DEFINER RPCs"]
+        PG["PostgreSQL (47 Migrations, 82/82 RLS)"]
+        RPC["233 Hardened SECURITY DEFINER RPCs"]
         RT["Realtime Engine (Live Operational Tables)"]
         EF["Edge Function: admin-account-lifecycle v4"]
         ST["Private Buckets (Short-Lived Signed URLs)"]
@@ -156,7 +157,7 @@ The live deployment at [peopleinsight.vercel.app](https://peopleinsight.vercel.a
 
 ### Prerequisites
 - Node.js `18+` and npm
-- A Supabase project configured with migrations `0001`–`0046` and the `admin-account-lifecycle` Edge Function (`v4`)
+- A Supabase project configured with migrations `0001`–`0047` and the `admin-account-lifecycle` Edge Function (`v4`)
 
 ### Setup
 ```bash
@@ -180,23 +181,23 @@ npm run dev
 npm run check       # Runs typecheck + lint + test + build in one command
 npm run typecheck   # TypeScript strict check (0 errors)
 npm run lint        # ESLint check (0 errors, 0 warnings)
-npm test            # Vitest suite (84 files, 377 tests)
-npm run build       # Production Vite bundle (393.84 kB entry chunk)
+npm test            # Vitest suite (85 files, 386 tests)
+npm run build       # Production Vite bundle (394.88 kB entry chunk)
 ```
 
 ---
 
-## Release v3.2.0 Highlights
+## Release v3.3.0 Highlights
 
-- **Zero-Dependency SWR Query Cache (`28×` Faster Warm Navigation):** Added a lightweight `45s` per-`companyId` stale-while-revalidate cache (`src/lib/queryCache.ts`) across master resources (`employees`, `departments`, `salary_components`, `shift_templates`, `company_holidays`, `office_locations`, and account statuses) with automatic mutation invalidation and logout clearing—cutting warm `/admin/employees` transitions from `4,349 ms` to **`154 ms`** with non-blocking `Memuat…` account status pills.
-- **Zero Flash-of-Zero `(0)` & Skeleton Loading:** Eliminated premature `(0)` tab counters and false empty states across `/admin/approval-monitoring`, `/admin/employees`, `/admin/leaves`, `/admin/payroll`, `/admin/companies`, `/admin/workforce-scheduling`, and `/admin/integrations` during initial hydration.
-- **Custom Payroll Amount Cap, Explicit Confirmation & Locked-Period Guard (`0045`):** Rejects negative amounts explicitly (no silent minus stripping), enforces defensive upper caps (`10B IDR` / `1M SGD`) in both frontend and PostgreSQL RPC, prompts confirmation for high amounts (`> 100M IDR` / `> 10K SGD`), disables deletion on finalized payroll periods, fixes entity-switch race conditions, and validates reversed date ranges on `/admin/analytics` before firing RPCs.
-- **Unified 1-Click Offboarding, WhatsApp Phone Field (`0046`) & Safer Account Management:** Added optional normalized **Nomor HP / WhatsApp** input in Add/Edit Employee modals connected directly to `/admin/dashboard` WhatsApp & Copy Phone quick actions, a default-checked *"Sekaligus tangguhkan akses login portal"* checkbox during employee deactivation, and 2-click suspend confirmation with instant status updates inside `Kelola Akun`.
-- **Team Overlap Consistency, Holiday Reminder & Copy/A11y Polish:** Brought the **`Bentrok Tim`** same-department overlap badge to `/admin/leaves`, added a non-intrusive year-start holiday reminder banner deep-linking to `/admin/workforce-scheduling?tab=holidays`, auto-slugged `snake_case` approval workflow codes, fixed inline empty-form validation in `+ Tambah Perusahaan`, upgraded all mobile ESS form inputs to **`16px`** (zero iOS Safari auto-zoom) with double-click leave submit locking, renamed `Pratinjau PDF` → `Pratinjau Slip`, cleaned IT/demo jargon, and made the `/login` slot-roll clock screen-reader accessible (`aria-hidden` + `sr-only`).
+- **Payroll Maker-Checker (`Pembuat != Penyetuju`) & Auto-STALE Guard (`0047`):** Tracks `calculated_by`, `calculated_at`, `approved_by`, `approved_at`, `is_stale`, `stale_reason`, and `stale_at` on `public.payroll_periods` with 5 PostgreSQL triggers (`attendances`, `leave_requests`, `overtime_requests`, `employee_custom_payroll_components`, `salary_components`). Server-side `finalize_payroll` rejects stale drafts (`PAYROLL_STALE`) and self-finalization (`MAKER_CHECKER_VIOLATION`), while `/admin/payroll` displays an amber Auto-STALE warning banner with 1-click **Hitung Ulang**, a Maker-Checker governance strip, and automatic Finalize button protection.
+- **Optimistic Locking on Single & Bulk Approvals (`/admin/approval-monitoring`, `/employee/approvals`, & Domain Queues):** Propagates `expected_updated_at` (`p_expected_updated_at`) across approval engine and domain review RPCs (`CONFLICT_ALREADY_DECIDED` guard) so concurrent multi-tab/multi-user decisions never overwrite prior outcomes or abort valid peer items—reporting honest partial-batch summaries (e.g., *"2 pengajuan disetujui, 1 dilewati karena sudah diproses pengguna lain."*) with an amber skipped-item breakdown and automatic list refresh.
+- **Explainable Payslip — Source Trace & Rule Version (`Pratinjau Slip`, `0` `<iframe>`):** Enhanced `<PayslipMobilePreview />` across both `/admin/payroll` and `/employee/payroll` (`0` horizontal overflow at `390×844`) with concise per-row calculation traces (prorata working days, attendance meal days, approved overtime source, custom component calc mode/tax tags, `PPh 21 TER (PMK 168/2023)` + `BPJS` for IDR or `CPF Statutory` for SGD) and a compact **Jejak Audit & Aturan Perhitungan** footer showing Period Code, Document Status (`Final (Terkunci)` / `Simulasi Draft`), and Maker/Checker verification.
 
 ---
 
 ## Earlier Release History
+
+- **`v3.2.0`** — *Speed Polish, QA Hardening & Real-Case HR Workflows (`0045`–`0046`)*: Zero-dep `45s` per-company SWR query cache (`28×` faster warm navigation), non-blocking account status pill, `0` Flash-of-Zero `(0)`, custom payroll amount cap & confirmation + locked-period guard, reversed date-range validation on `/admin/analytics`, unified 1-click offboarding + WhatsApp phone field, team overlap badge on `/admin/leaves`, `16px` mobile ESS inputs, and accessible `/login` clock.
 
 - **`v3.1.0`** — *UX Simplification (`SIMP-01..10`)*: 16-menu zero-clipping Sidebar IA with 5 backward-compatible redirects & `Ctrl+K` shortcuts, 4-tab `Struktur Organisasi`, 5-tab `Payroll & Pajak` with 1-line stepper & collapsed department summary, structured Indonesian `Audit Log RBAC`, slide-over schedule history drawer, modal creation workflows, and clean Indonesian operational copy.
 - **`v3.0.0`** — *Real-User Daily Operations & Field Comfort (Wave A / B / C)*: Shift-aware morning triage with WhatsApp/Copy Phone actions, overnight vs forgot-checkout disambiguation, GPS indoor retry, rich Manager approvals with `Bentrok Tim` alerts, Pre-Payroll Readiness Strip & `Δ %` net variance, Group Contract Expiry Radar & contextual drill-down, backdated `H-7` sick/emergency leave (`0043`), Visual 7-Day Roster Matrix + standby picker, Unified HR Actionable Queue, and Per-Company Holiday Calendar (`0044`).
