@@ -1,12 +1,12 @@
-# PeopleInsight HRIS (v3.3.1)
+# PeopleInsight HRIS (v4.0.0)
 
 **Multi-Company Human Resource Information System & Exception-Driven HR Business Intelligence**
 
-[![Release v3.3.1](https://img.shields.io/badge/release-v3.3.1-2F6660?style=flat-square)](https://github.com/Mangarya888/People-Insight-HRIS/releases/tag/v3.3.1)
+[![Release v4.0.0](https://img.shields.io/badge/release-v4.0.0-2F6660?style=flat-square)](https://github.com/Mangarya888/People-Insight-HRIS/releases/tag/v4.0.0)
 [![Live Demo](https://img.shields.io/badge/live-peopleinsight.vercel.app-13222E?style=flat-square)](https://peopleinsight.vercel.app)
-[![PostgreSQL RLS](https://img.shields.io/badge/PostgreSQL%20RLS-82%2F82%20(100%25)-2F6660?style=flat-square)](#verified-engineering--quality-metrics)
-[![Vitest](https://img.shields.io/badge/Vitest-395%2F395%20PASS-2F6660?style=flat-square)](#verified-engineering--quality-metrics)
-[![Bundle Size](https://img.shields.io/badge/entry%20bundle-395.83%20kB-13222E?style=flat-square)](#verified-engineering--quality-metrics)
+[![PostgreSQL RLS](https://img.shields.io/badge/PostgreSQL%20RLS-83%2F83%20(100%25)-2F6660?style=flat-square)](#verified-engineering--quality-metrics)
+[![Vitest](https://img.shields.io/badge/Vitest-403%2F403%20PASS-2F6660?style=flat-square)](#verified-engineering--quality-metrics)
+[![Bundle Size](https://img.shields.io/badge/entry%20bundle-395.98%20kB-13222E?style=flat-square)](#verified-engineering--quality-metrics)
 
 PeopleInsight HRIS is a production-grade, multi-entity HRIS and workforce intelligence platform built to unify daily employee operations, shift rostering, automated payroll, and executive HR analytics across multiple subsidiaries, timezones (`WIB`, `WITA`, `WIT`, `SGT`), and currencies (`IDR`, `SGD`).
 
@@ -53,22 +53,23 @@ Most entry-level HRIS tools act solely as passive record-keeping databases. **Pe
 
 ## Verified Engineering & Quality Metrics
 
-| Engineering Pillar | Verified Production Status (`v3.3.1`) |
+| Engineering Pillar | Verified Production Status (`v4.0.0`) |
 | :--- | :--- |
-| **Database Schema** | **47** sequential PostgreSQL migrations (`0001`–`0047`) on Supabase |
-| **Row-Level Security (RLS)** | **82 / 82** public tables protected with active RLS policies (`100%`) |
-| **Server-Side Functions** | **233 / 233** `SECURITY DEFINER` functions hardened with locked `search_path` |
+| **Database Schema** | **49** sequential PostgreSQL migrations (`0001`–`0049`) on Supabase |
+| **Row-Level Security (RLS)** | **83 / 83** public tables protected with active RLS policies (`100%`) |
+| **Server-Side Functions** | **239 / 239** `SECURITY DEFINER` functions hardened with locked `search_path` |
 | **Account Lifecycle Edge Function** | `admin-account-lifecycle` **v4** (strict CORS allowlist, `group_admin` anti-escalation guard, proactive JWT refresh) |
-| **Automated Test Suite** | **86 / 86** test files, **395 / 395** Vitest unit tests passing (`100%`) |
+| **Automated Test Suite** | **88 / 88** test files, **403 / 403** Vitest unit tests passing (`100%`) |
 | **Static Analysis** | `0` TypeScript errors (`tsc --noEmit`), `0` ESLint errors/warnings |
-| **Production Bundle** | **`395.83 kB`** entry JS chunk (`124.64 kB` gzip, `< 400 kB` budget) |
+| **Production Bundle** | **`395.98 kB`** entry JS chunk (`124.70 kB` gzip, `< 400 kB` budget) + lazy `20.12 kB` GL chunk |
+| **Enterprise History & ERP GL (`v4.0.0`)** | Effective-dated **Assignment History (`as_of`) & Cost Center** (`0048`, `EXCLUDE USING gist`, `?as_of=YYYY-MM-DD`, Auto-`STALE` hook) + **Accounting GL Journal Export (`ERP-01`)** (`0049`, balanced `Total Debit === Total Credit` for `IDR` & `SGD`, anti CSV formula-injection) |
 | **Governance & Concurrency (`v3.3.0`)** | Server-enforced Payroll **Maker-Checker** + **Auto-STALE** triggers (5 source tables), **Optimistic Locking** on single & bulk approvals, and **Explainable Payslip** audit trace (`IDR` & `SGD`) |
 | **Micro-UX Comfort (`v3.3.1`)** | URL-synced filter & bulk selection persistence across drawers, exact KPI click-throughs + live `Data per HH.MM` freshness timestamp, self-explaining disabled buttons (`title` + `aria-describedby`), 1-thumb Mobile ESS bottom nav & Escape focus return |
 | **Performance & UX Polish (`v3.2.0`)** | Zero-dep `45s` per-company SWR cache (**28× faster** warm `/admin/employees` navigation: `4,349 ms → 154 ms`), non-blocking account status pill, `0` Flash-of-Zero `(0)` |
 | **Responsive & Preview Hygiene** | `0` horizontal overflow (`1280×800`, `1366×768`, `390×844`), `16px` mobile ESS inputs (zero iOS auto-zoom), `0` `<iframe>` PDF previews |
 | **Code & Security Hygiene** | `0` hardcoded hex in TSX, `0` `window.alert`/`confirm`, `0` `dangerouslySetInnerHTML`, HSTS + strict CSP (`vercel.json`) |
 | **Information Architecture** | **16-menu** streamlined sidebar (`12` visible on load, `0` clipping, `0` duplicate icons, `5` backward-compatible redirects) |
-| **Live QA Verification (`v3.3.1`)** | **100% PASS** via Playwright (`1280×800` & `390×844`, `0` console errors/warnings, `0` HTTP `>= 400`) |
+| **Live QA Verification (`v4.0.0`)** | **100% PASS** via Playwright (`1280×800` & `390×844`, `PI-HQ` IDR & `PI-SG` SGD GL balanced `0` imbalance, `0` console errors/warnings, `0` HTTP `>= 400`) |
 
 ---
 
@@ -121,8 +122,8 @@ flowchart LR
     end
 
     subgraph Supabase["Supabase Cloud (Singapore)"]
-        PG["PostgreSQL (47 Migrations, 82/82 RLS)"]
-        RPC["233 Hardened SECURITY DEFINER RPCs"]
+        PG["PostgreSQL (49 Migrations, 83/83 RLS)"]
+        RPC["239 Hardened SECURITY DEFINER RPCs"]
         RT["Realtime Engine (Live Operational Tables)"]
         EF["Edge Function: admin-account-lifecycle v4"]
         ST["Private Buckets (Short-Lived Signed URLs)"]
@@ -158,7 +159,7 @@ The live deployment at [peopleinsight.vercel.app](https://peopleinsight.vercel.a
 
 ### Prerequisites
 - Node.js `18+` and npm
-- A Supabase project configured with migrations `0001`–`0047` and the `admin-account-lifecycle` Edge Function (`v4`)
+- A Supabase project configured with migrations `0001`–`0049` and the `admin-account-lifecycle` Edge Function (`v4`)
 
 ### Setup
 ```bash
@@ -182,22 +183,26 @@ npm run dev
 npm run check       # Runs typecheck + lint + test + build in one command
 npm run typecheck   # TypeScript strict check (0 errors)
 npm run lint        # ESLint check (0 errors, 0 warnings)
-npm test            # Vitest suite (86 files, 395 tests)
-npm run build       # Production Vite bundle (395.83 kB entry chunk)
+npm test            # Vitest suite (88 files, 403 tests)
+npm run build       # Production Vite bundle (395.98 kB entry chunk)
 ```
 
 ---
 
-## Release v3.3.1 Highlights
+## Release v4.0.0 Highlights
 
-- **URL-Synced Filter & Bulk Selection Persistence (`/admin/employees`, `/admin/leaves`, `/admin/approval-monitoring`):** Syncs search, status, department, leave type, active-date, and approval queue filters cleanly with URL search params so opening/closing detail drawers or navigating back never resets HR's working context or checked bulk items.
-- **Exact KPI Click-Throughs + Data Freshness Timestamp (`/admin/dashboard`):** Aligns operational KPI cards and SLA alerts 1:1 with target page filters (`/admin/employees?status=active`, `/admin/attendance?date=<today>`, `/admin/leaves?status=approved&active_on=<today>`, `/admin/approval-monitoring?tab=monitoring&overdue=1`) and adds a subtle live `Data per HH.MM` freshness badge in the dashboard header.
-- **Self-Explaining Disabled Buttons:** Equips disabled primary actions (`Finalisasi periode` under Auto-`STALE` or Maker-Checker, locked `Terkunci (Final)` / `Terkunci (Sudah Dibayar)` payroll actions, and `BulkApprovalBar` when `0` items are selected) with explicit `title`, `aria-describedby`, and touch-friendly inline hints.
-- **1-Thumb Mobile ESS Bottom Nav & Escape Focus Return:** Polishes Mobile ESS bottom navigation (`min-h-[60px] min-w-[44px] touch-manipulation`, `pb-[env(safe-area-inset-bottom)]`, `overflow-x-hidden`, clear active indicator) and upgrades `<Modal>` with topmost-only stacked `Escape` handling plus reliable keyboard focus return to the triggering element.
+1. **Effective-Dated Assignment History (`as_of`) & Cost Center (`0048`):**
+   - Extends `public.employee_assignments` with effective-dated Cost Center codes (`cost_center_code`), office location, job title, employment status, base salary, currency, and audit metadata—protected at the database layer by an `EXCLUDE USING gist` anti-overlap constraint (`btree_gist`) and atomic previous-row closing inside `admin_record_employee_assignment`.
+   - Adds a dedicated **`Riwayat Penugasan`** timeline tab inside the employee detail drawer, a historical **`?as_of=YYYY-MM-DD`** directory snapshot mode on `/admin/employees` powered by `get_employee_assignment_as_of`, and automatic **Auto-`STALE`** invalidation on overlapping draft payroll periods whenever assignment/salary history changes.
+2. **Accounting GL Journal Export per Cost Center (`ERP-01`, `0049`):**
+   - Introduces company-scoped `public.payroll_gl_mappings` (with 100% RLS isolation and idempotent synthetic Chart of Accounts seeds for both `IDR` and `SGD` entities) plus 3 hardened `SECURITY DEFINER` RPCs (`get_payroll_gl_mappings`, `upsert_payroll_gl_mapping`, `get_payroll_gl_journal`).
+   - Resolves each employee's effective `cost_center_code` as of `period_end`, aggregates earnings, deductions, employer/employee statutory contributions (`PPh 21`, `BPJS`, `CPF`), and `net_pay_payable` with server-verified balance enforcement (`Total Debit === Total Credit`, tolerance `<= 0.01`), exposed via a lazy-loaded **Jurnal Akuntansi (GL)** panel (`20.12 kB` chunk), an accessible **Pemetaan Akun GL** modal, and RFC-4180 **Ekspor Jurnal CSV** with anti formula-injection (`=`, `+`, `-`, `@`) sanitization.
 
 ---
 
 ## Earlier Release History
+
+- **`v3.3.1`** — *Micro-UX Comfort Polish*: URL-synced filter & bulk selection persistence across drawers (`/admin/employees`, `/admin/leaves`, `/admin/approval-monitoring`), exact KPI click-throughs + live `Data per HH.MM` freshness timestamp on `/admin/dashboard`, self-explaining disabled buttons (`title` + `aria-describedby` + inline hints), 1-thumb Mobile ESS bottom navigation, and stacked `Escape` focus return on `<Modal>`.
 
 - **`v3.3.0`** — *Enterprise Governance & Traceability Upgrade (`0047`)*: Server-enforced Payroll Maker-Checker (`Pembuat != Penyetuju`) + 5-table Auto-STALE triggers & 1-click recalculation banner, Optimistic Locking (`expected_updated_at` / `CONFLICT_ALREADY_DECIDED`) on single & bulk approvals with honest partial-conflict summaries, and Explainable Payslip (`<PayslipMobilePreview />`) with source traces (`PPh 21 TER PMK 168/2023 + BPJS` / `CPF Statutory`) and Maker/Checker audit footer.
 

@@ -124,7 +124,7 @@ describe('v2.9.1 — ErrorBoundary Resilience, HSTS/CSP, Robots/Meta & Consisten
     const pkg = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8')) as {
       version: string;
     };
-    expect(pkg.version).toBe('3.3.1');
+    expect(pkg.version).toBe('4.0.0');
 
     // window.open noopener,noreferrer consistency
     const empPayrollSrc = readFileSync(

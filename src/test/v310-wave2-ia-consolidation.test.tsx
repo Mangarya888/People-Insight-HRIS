@@ -372,7 +372,7 @@ describe('v3.1.0 Wave 2 — Sidebar IA Consolidation, Route Redirects, Tab Slimm
     const pkg = JSON.parse(readFileSync(resolve(process.cwd(), 'package.json'), 'utf8')) as {
       version: string;
     };
-    expect(pkg.version).toBe('3.3.1');
+    expect(pkg.version).toBe('4.0.0');
   });
 
   it('[SIMP-07] preserves backward-compatible redirects for all 4 legacy URLs behind RBAC guards and exposes Ctrl+K QuickJump aliases', () => {

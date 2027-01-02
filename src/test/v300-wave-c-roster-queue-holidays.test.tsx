@@ -754,6 +754,6 @@ describe('v3.0.0 Wave C — 7-Day Roster Matrix, Unified HR Queue, and Per-Compa
     const pkg = JSON.parse(readFileSync(resolve(process.cwd(), 'package.json'), 'utf8')) as {
       version: string;
     };
-    expect(pkg.version).toBe('3.3.1');
+    expect(pkg.version).toBe('4.0.0');
   });
 });
