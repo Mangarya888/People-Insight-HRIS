@@ -21,9 +21,16 @@ import { isOptimisticLockConflictError, mapFriendlyError } from '@/lib/friendlyE
 interface UnifiedHrActionQueueTabProps {
   items: UnifiedHrQueueItem[];
   loading: boolean;
+  searchParams?: URLSearchParams;
+  onSearchParamsChange?: (next: URLSearchParams) => void;
   onChanged: () => Promise<void>;
   onError: (msg: string | null) => void;
   onToast: (msg: string | null) => void;
+}
+
+function parseQueueModuleParam(raw: string | null): 'all' | UnifiedHrModule {
+  if (raw === 'leave' || raw === 'overtime' || raw === 'attendance_correction') return raw;
+  return 'all';
 }
 
 const MODULE_TONE: Record<UnifiedHrModule, 'info' | 'warning' | 'neutral'> = {
@@ -35,13 +42,32 @@ const MODULE_TONE: Record<UnifiedHrModule, 'info' | 'warning' | 'neutral'> = {
 export function UnifiedHrActionQueueTab({
   items,
   loading,
+  searchParams,
+  onSearchParamsChange,
   onChanged,
   onError,
   onToast,
 }: UnifiedHrActionQueueTabProps) {
-  const [moduleFilter, setModuleFilter] = React.useState<'all' | UnifiedHrModule>('all');
+  const urlQueueModule = parseQueueModuleParam(searchParams?.get('queue_module') ?? null);
+  const [moduleFilter, setModuleFilterState] = React.useState<'all' | UnifiedHrModule>(
+    () => urlQueueModule,
+  );
   const [selectedKeys, setSelectedKeys] = React.useState<Set<string>>(new Set());
   const [busyKey, setBusyKey] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (!searchParams) return;
+    setModuleFilterState(urlQueueModule);
+  }, [searchParams, urlQueueModule]);
+
+  const setModuleFilter = (next: 'all' | UnifiedHrModule) => {
+    setModuleFilterState(next);
+    if (!searchParams || !onSearchParamsChange) return;
+    const updated = new URLSearchParams(searchParams);
+    if (next === 'all') updated.delete('queue_module');
+    else updated.set('queue_module', next);
+    onSearchParamsChange(updated);
+  };
 
   const [rejectTarget, setRejectTarget] = React.useState<UnifiedHrQueueItem | null>(null);
   const [rejectNote, setRejectNote] = React.useState('');
@@ -252,7 +278,13 @@ export function UnifiedHrActionQueueTab({
       <BulkApprovalBar
         selectedCount={selectedItems.length}
         itemLabel="pengajuan"
+        showWhenEmpty={filteredItems.length > 0}
         disabled={Boolean(busyKey)}
+        disabledReason={
+          busyKey
+            ? 'Sedang memproses aksi persetujuan lain. Tunggu hingga selesai.'
+            : 'Pilih minimal 1 pengajuan pada daftar di bawah untuk mengaktifkan aksi massal.'
+        }
         onClearSelection={() => setSelectedKeys(new Set())}
         onConfirmBulk={handleBulkConfirm}
         onDone={async (res, decision) => {

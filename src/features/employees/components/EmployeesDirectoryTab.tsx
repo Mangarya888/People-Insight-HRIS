@@ -13,6 +13,8 @@ import type { Department, Employee } from '@/types/domain';
 interface EmployeesDirectoryTabProps {
   employees: Employee[];
   departments: Department[];
+  searchParams?: URLSearchParams;
+  onSearchParamsChange?: (next: URLSearchParams) => void;
   canCreateEmployee: boolean;
   canManageAccounts?: boolean;
   accountStatuses?: Record<string, EmployeeAccountStatus>;
@@ -26,9 +28,16 @@ interface EmployeesDirectoryTabProps {
   onManageAccount?: (emp: Employee) => void;
 }
 
+function parseEmployeeStatusParam(raw: string | null): 'all' | 'active' | 'inactive' {
+  if (raw === 'active' || raw === 'inactive') return raw;
+  return 'all';
+}
+
 export function EmployeesDirectoryTab({
   employees,
   departments,
+  searchParams,
+  onSearchParamsChange,
   canCreateEmployee,
   canManageAccounts = false,
   accountStatuses = {},
@@ -41,9 +50,56 @@ export function EmployeesDirectoryTab({
   onOpenEdit,
   onManageAccount,
 }: EmployeesDirectoryTabProps) {
-  const [search, setSearch] = React.useState('');
-  const [departmentFilter, setDepartmentFilter] = React.useState('all');
-  const [statusFilter, setStatusFilter] = React.useState('all');
+  const urlQ = searchParams?.get('q') ?? '';
+  const urlDept = searchParams?.get('dept') || 'all';
+  const urlStatus = parseEmployeeStatusParam(searchParams?.get('status') ?? null);
+
+  const [search, setSearchState] = React.useState(() => urlQ);
+  const [departmentFilter, setDepartmentFilterState] = React.useState(() => urlDept);
+  const [statusFilter, setStatusFilterState] = React.useState<string>(() => urlStatus);
+
+  React.useEffect(() => {
+    if (!searchParams) return;
+    setSearchState(urlQ);
+    setDepartmentFilterState(urlDept);
+    setStatusFilterState(urlStatus);
+  }, [searchParams, urlQ, urlDept, urlStatus]);
+
+  const updateUrlParams = React.useCallback(
+    (patch: { q?: string; dept?: string; status?: string }) => {
+      if (!searchParams || !onSearchParamsChange) return;
+      const next = new URLSearchParams(searchParams);
+      if (patch.q !== undefined) {
+        if (patch.q.trim()) next.set('q', patch.q);
+        else next.delete('q');
+      }
+      if (patch.dept !== undefined) {
+        if (patch.dept && patch.dept !== 'all') next.set('dept', patch.dept);
+        else next.delete('dept');
+      }
+      if (patch.status !== undefined) {
+        if (patch.status && patch.status !== 'all') next.set('status', patch.status);
+        else next.delete('status');
+      }
+      onSearchParamsChange(next);
+    },
+    [searchParams, onSearchParamsChange],
+  );
+
+  const setSearch = (value: string) => {
+    setSearchState(value);
+    updateUrlParams({ q: value });
+  };
+
+  const setDepartmentFilter = (value: string) => {
+    setDepartmentFilterState(value);
+    updateUrlParams({ dept: value });
+  };
+
+  const setStatusFilter = (value: string) => {
+    setStatusFilterState(value);
+    updateUrlParams({ status: value });
+  };
 
   const filteredEmployees = React.useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -59,9 +115,10 @@ export function EmployeesDirectoryTab({
   }, [employees, search, departmentFilter, statusFilter]);
 
   const resetFilters = () => {
-    setSearch('');
-    setDepartmentFilter('all');
-    setStatusFilter('all');
+    setSearchState('');
+    setDepartmentFilterState('all');
+    setStatusFilterState('all');
+    updateUrlParams({ q: '', dept: 'all', status: 'all' });
   };
 
   return (

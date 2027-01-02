@@ -22,6 +22,17 @@ const SIZE_CLASS: Record<'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl', string> = {
   '3xl': 'max-w-3xl',
 };
 
+const openModalStack: string[] = [];
+
+function safeFocusReturn(el: HTMLElement | null) {
+  if (!el || !el.isConnected) return;
+  try {
+    el.focus({ preventScroll: true });
+  } catch {
+    el.focus();
+  }
+}
+
 export interface ModalProps {
   open: boolean;
   onClose: () => void;
@@ -62,10 +73,12 @@ export function Modal({
   children,
 }: ModalProps) {
   const titleId = React.useId();
+  const modalInstanceId = React.useId();
   const panelRef = React.useRef<HTMLDivElement | null>(null);
   const previousFocusRef = React.useRef<HTMLElement | null>(null);
   const onCloseRef = React.useRef(onClose);
   const closeOnEscapeRef = React.useRef(closeOnEscape);
+  const closeDisabledRef = React.useRef(closeDisabled);
 
   React.useEffect(() => {
     onCloseRef.current = onClose;
@@ -76,8 +89,13 @@ export function Modal({
   }, [closeOnEscape]);
 
   React.useEffect(() => {
+    closeDisabledRef.current = closeDisabled;
+  }, [closeDisabled]);
+
+  React.useEffect(() => {
     if (!open) return;
 
+    openModalStack.push(modalInstanceId);
     previousFocusRef.current =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
@@ -94,8 +112,13 @@ export function Modal({
     }
 
     const handleKeyDown = (event: KeyboardEvent) => {
+      const isTopmost =
+        openModalStack.length === 0 ||
+        openModalStack[openModalStack.length - 1] === modalInstanceId;
+      if (!isTopmost) return;
+
       if (event.key === 'Escape') {
-        if (!closeOnEscapeRef.current) return;
+        if (!closeOnEscapeRef.current || closeDisabledRef.current) return;
         event.preventDefault();
         onCloseRef.current();
         return;
@@ -134,13 +157,27 @@ export function Modal({
     document.addEventListener('keydown', handleKeyDown);
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
-      const prev = previousFocusRef.current;
-      if (prev && prev.isConnected) {
-        prev.focus();
+      const stackIdx = openModalStack.lastIndexOf(modalInstanceId);
+      if (stackIdx !== -1) {
+        openModalStack.splice(stackIdx, 1);
       }
+      const prev = previousFocusRef.current;
       previousFocusRef.current = null;
+      if (prev && prev.isConnected) {
+        safeFocusReturn(prev);
+        if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+          window.requestAnimationFrame(() => {
+            if (
+              prev.isConnected &&
+              (document.activeElement === document.body || document.activeElement === null)
+            ) {
+              safeFocusReturn(prev);
+            }
+          });
+        }
+      }
     };
-  }, [open]);
+  }, [open, modalInstanceId]);
 
   if (!open) return null;
 
@@ -153,7 +190,7 @@ export function Modal({
       aria-label={ariaLabel}
       aria-labelledby={ariaLabel ? undefined : titleId}
       onMouseDown={(e) => {
-        if (closeOnBackdrop && e.target === e.currentTarget) {
+        if (closeOnBackdrop && !closeDisabled && e.target === e.currentTarget) {
           onClose();
         }
       }}

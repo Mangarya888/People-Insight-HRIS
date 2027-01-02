@@ -80,6 +80,7 @@ export function PayrollGovernanceBanner({
     <div className="space-y-2.5" data-testid="payroll-governance-banner">
       {isStale ? (
         <div
+          id="payroll-stale-notice"
           role="alert"
           data-testid="payroll-stale-banner"
           className="flex flex-col gap-3 rounded-[10px] border border-[var(--warning-border)] bg-[var(--warning-bg)] px-4 py-3 text-[var(--warning-text)] sm:flex-row sm:items-center sm:justify-between"

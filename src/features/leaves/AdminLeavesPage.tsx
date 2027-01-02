@@ -46,6 +46,7 @@ const LEAVE_TYPE_LABEL: Record<LeaveType, string> = {
 };
 
 type LeaveStatusFilter = 'all' | 'pending' | 'approved' | 'rejected' | 'cancelled';
+type LeaveStageTab = 'pending_hr' | 'pending_manager' | 'history';
 
 function parseLeaveStatusParam(raw: string | null): LeaveStatusFilter | null {
   if (
@@ -60,10 +61,29 @@ function parseLeaveStatusParam(raw: string | null): LeaveStatusFilter | null {
   return null;
 }
 
+function parseLeaveStageParam(raw: string | null): LeaveStageTab | null {
+  if (raw === 'pending_hr' || raw === 'pending_manager' || raw === 'history') return raw;
+  return null;
+}
+
+function parseLeaveTypeParam(raw: string | null): 'all' | LeaveType {
+  if (raw === 'annual_leave' || raw === 'sick' || raw === 'permission') return raw;
+  return 'all';
+}
+
+function parseIsoDateParam(raw: string | null): string | null {
+  if (!raw) return null;
+  return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : null;
+}
+
 export function AdminLeavesPage() {
   const { activeCompanyId, companySwitchNonce } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const urlStatusParam = parseLeaveStatusParam(searchParams.get('status'));
+  const urlStageParam = parseLeaveStageParam(searchParams.get('stage'));
+  const urlTypeParam = parseLeaveTypeParam(searchParams.get('type'));
+  const urlQueryParam = searchParams.get('q') ?? '';
+  const urlActiveOnParam = parseIsoDateParam(searchParams.get('active_on'));
   const urlTabParam = searchParams.get('tab');
   const canManageLeave = usePermission('leave.manage', 'any').allowed;
   const canFinalApproveLeave =
@@ -71,11 +91,17 @@ export function AdminLeavesPage() {
   const [modeTab, setModeTab] = React.useState<'approvals' | 'policies'>(() =>
     urlTabParam === 'policies' && canManageLeave ? 'policies' : 'approvals',
   );
-  const [tab, setTab] = React.useState<'pending_hr' | 'pending_manager' | 'history'>(() =>
-    urlStatusParam === 'approved' || urlStatusParam === 'rejected' || urlStatusParam === 'cancelled'
-      ? 'history'
-      : 'pending_hr',
-  );
+  const [tab, setTabState] = React.useState<LeaveStageTab>(() => {
+    if (urlStageParam) return urlStageParam;
+    if (
+      urlStatusParam === 'approved' ||
+      urlStatusParam === 'rejected' ||
+      urlStatusParam === 'cancelled'
+    ) {
+      return 'history';
+    }
+    return 'pending_hr';
+  });
 
   React.useEffect(() => {
     if (urlTabParam === 'policies' && canManageLeave) {
@@ -85,39 +111,113 @@ export function AdminLeavesPage() {
     }
   }, [urlTabParam, canManageLeave]);
 
+  const syncLeaveParams = React.useCallback(
+    (patch: {
+      tab?: 'approvals' | 'policies';
+      stage?: LeaveStageTab;
+      q?: string;
+      type?: 'all' | LeaveType;
+      status?: LeaveStatusFilter;
+      active_on?: string | null;
+    }) => {
+      const nextParams = new URLSearchParams(searchParams);
+      if (patch.tab !== undefined) {
+        if (patch.tab === 'approvals') nextParams.delete('tab');
+        else nextParams.set('tab', patch.tab);
+      }
+      if (patch.stage !== undefined) {
+        if (patch.stage === 'pending_hr') nextParams.delete('stage');
+        else nextParams.set('stage', patch.stage);
+      }
+      if (patch.q !== undefined) {
+        if (patch.q.trim()) nextParams.set('q', patch.q);
+        else nextParams.delete('q');
+      }
+      if (patch.type !== undefined) {
+        if (patch.type === 'all') nextParams.delete('type');
+        else nextParams.set('type', patch.type);
+      }
+      if (patch.status !== undefined) {
+        if (patch.status === 'all') nextParams.delete('status');
+        else nextParams.set('status', patch.status);
+      }
+      if (patch.active_on !== undefined) {
+        if (patch.active_on) nextParams.set('active_on', patch.active_on);
+        else nextParams.delete('active_on');
+      }
+      setSearchParams(nextParams, { replace: true });
+    },
+    [searchParams, setSearchParams],
+  );
+
   const handleModeTabChange = (next: 'approvals' | 'policies') => {
     setModeTab(next);
-    const nextParams = new URLSearchParams(searchParams);
-    if (next === 'approvals') {
-      nextParams.delete('tab');
-    } else {
-      nextParams.set('tab', next);
-    }
-    setSearchParams(nextParams, { replace: true });
+    syncLeaveParams({ tab: next });
   };
-  const [searchQuery, setSearchQuery] = React.useState('');
-  const [leaveTypeFilter, setLeaveTypeFilter] = React.useState<'all' | LeaveType>('all');
-  const [statusFilter, setStatusFilter] = React.useState<LeaveStatusFilter>(
+  const [searchQuery, setSearchQueryState] = React.useState(() => urlQueryParam);
+  const [leaveTypeFilter, setLeaveTypeFilterState] = React.useState<'all' | LeaveType>(
+    () => urlTypeParam,
+  );
+  const [statusFilter, setStatusFilterState] = React.useState<LeaveStatusFilter>(
     () => urlStatusParam ?? 'all',
+  );
+  const [activeOnFilter, setActiveOnFilterState] = React.useState<string | null>(
+    () => urlActiveOnParam,
   );
   const [loading, setLoading] = React.useState(true);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
   const [leaves, setLeaves] = React.useState<LeaveRequest[]>([]);
   const [approvedOverlapLeaves, setApprovedOverlapLeaves] = React.useState<LeaveRequest[]>([]);
 
+  const setTab = (next: LeaveStageTab) => {
+    setTabState(next);
+    syncLeaveParams({
+      stage: next,
+      ...(next !== 'history' ? { active_on: null } : {}),
+    });
+    if (next !== 'history') setActiveOnFilterState(null);
+  };
+
+  const setSearchQuery = (next: string) => {
+    setSearchQueryState(next);
+    syncLeaveParams({ q: next });
+  };
+
+  const setLeaveTypeFilter = (next: 'all' | LeaveType) => {
+    setLeaveTypeFilterState(next);
+    syncLeaveParams({ type: next });
+  };
+
+  const setStatusFilter = (next: LeaveStatusFilter) => {
+    setStatusFilterState(next);
+    syncLeaveParams({ status: next });
+  };
+
+  const clearActiveOnFilter = () => {
+    setActiveOnFilterState(null);
+    syncLeaveParams({ active_on: null });
+  };
+
   React.useEffect(() => {
-    if (!urlStatusParam) return;
-    setStatusFilter(urlStatusParam);
-    if (
-      urlStatusParam === 'approved' ||
-      urlStatusParam === 'rejected' ||
-      urlStatusParam === 'cancelled'
-    ) {
-      setTab('history');
-    } else if (urlStatusParam === 'pending') {
-      setTab('pending_hr');
+    setSearchQueryState(urlQueryParam);
+    setLeaveTypeFilterState(urlTypeParam);
+    setActiveOnFilterState(urlActiveOnParam);
+    if (urlStageParam) {
+      setTabState(urlStageParam);
     }
-  }, [urlStatusParam]);
+    if (!urlStatusParam) return;
+    setStatusFilterState(urlStatusParam);
+    if (
+      !urlStageParam &&
+      (urlStatusParam === 'approved' ||
+        urlStatusParam === 'rejected' ||
+        urlStatusParam === 'cancelled')
+    ) {
+      setTabState('history');
+    } else if (!urlStageParam && urlStatusParam === 'pending') {
+      setTabState('pending_hr');
+    }
+  }, [urlStatusParam, urlStageParam, urlTypeParam, urlQueryParam, urlActiveOnParam]);
 
   const [selected, setSelected] = React.useState<LeaveRequest | null>(null);
   const [evidenceUrl, setEvidenceUrl] = React.useState<string | null>(null);
@@ -255,14 +355,18 @@ export function AdminLeavesPage() {
       if (tab === 'history' && statusFilter !== 'all' && lv.status !== statusFilter) {
         return false;
       }
+      if (activeOnFilter && (lv.start_date > activeOnFilter || lv.end_date < activeOnFilter)) {
+        return false;
+      }
       return true;
     });
-  }, [tab, tabLeaves, searchQuery, leaveTypeFilter, statusFilter]);
+  }, [tab, tabLeaves, searchQuery, leaveTypeFilter, statusFilter, activeOnFilter]);
 
   const hasActiveFilters = Boolean(
     searchQuery.trim() ||
       leaveTypeFilter !== 'all' ||
-      (tab === 'history' && statusFilter !== 'all'),
+      (tab === 'history' && statusFilter !== 'all') ||
+      activeOnFilter,
   );
 
   const showBulkSelection = tab === 'pending_hr' && canFinalApproveLeave;
@@ -609,14 +713,29 @@ export function AdminLeavesPage() {
               </select>
             </div>
           ) : null}
+          {activeOnFilter ? (
+            <span className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-primary/30 bg-accent px-3 py-1.5 text-xs font-medium text-foreground">
+              <span>Aktif pada {formatDateID(activeOnFilter)}</span>
+              <button
+                type="button"
+                onClick={clearActiveOnFilter}
+                aria-label="Hapus filter tanggal aktif"
+                className="rounded p-0.5 hover:bg-black/10"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </span>
+          ) : null}
           {hasActiveFilters ? (
             <Button
               variant="outline"
               size="sm"
               onClick={() => {
-                setSearchQuery('');
-                setLeaveTypeFilter('all');
-                setStatusFilter('all');
+                setSearchQueryState('');
+                setLeaveTypeFilterState('all');
+                setStatusFilterState('all');
+                setActiveOnFilterState(null);
+                syncLeaveParams({ q: '', type: 'all', status: 'all', active_on: null });
               }}
             >
               Reset filter
@@ -628,6 +747,8 @@ export function AdminLeavesPage() {
           <BulkApprovalBar
             selectedCount={selectedIds.size}
             itemLabel="pengajuan izin & cuti"
+            showWhenEmpty={visibleSelectableIds.length > 0}
+            disabledReason="Centang minimal 1 pengajuan izin & cuti menunggu HR untuk menjalankan aksi massal."
             onClearSelection={() => setSelectedIds(new Set())}
             onConfirmBulk={async ({ decision, note, onProgress }) => {
               setToastMsg(null);

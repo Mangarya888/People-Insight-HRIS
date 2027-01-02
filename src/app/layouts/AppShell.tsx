@@ -289,6 +289,29 @@ function AppShellInner({ role, pageTitle, children, isPersistent = false }: AppS
   } = useAuth();
 
   const [drawerOpen, setDrawerOpen] = React.useState(false);
+  const mobileMenuTriggerRef = React.useRef<HTMLButtonElement | null>(null);
+
+  React.useEffect(() => {
+    if (!drawerOpen) return;
+    const trigger = mobileMenuTriggerRef.current;
+    const handleDrawerKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setDrawerOpen(false);
+      }
+    };
+    document.addEventListener('keydown', handleDrawerKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleDrawerKeyDown);
+      if (trigger && trigger.isConnected) {
+        try {
+          trigger.focus({ preventScroll: true });
+        } catch {
+          trigger.focus();
+        }
+      }
+    };
+  }, [drawerOpen]);
   const [sidebarCollapsed, setSidebarCollapsed] = React.useState<boolean>(() =>
     readSidebarCollapsed(),
   );
@@ -1065,6 +1088,7 @@ function AppShellInner({ role, pageTitle, children, isPersistent = false }: AppS
         <header className="sticky top-0 z-20 flex h-14 md:h-16 items-center justify-between gap-2 border-b border-border bg-card px-3 sm:px-4 md:px-6 lg:px-8">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
             <button
+              ref={mobileMenuTriggerRef}
               type="button"
               onClick={() => setDrawerOpen(true)}
               className="lg:hidden inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg text-foreground hover:bg-secondary focus-visible:outline-2 focus-visible:outline-ring"
@@ -1201,19 +1225,19 @@ function AppShellInner({ role, pageTitle, children, isPersistent = false }: AppS
       {role === 'employee' ? (
         <nav
           aria-label="Navigasi bawah karyawan"
-          className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card lg:hidden"
+          className="fixed inset-x-0 bottom-0 z-30 overflow-x-hidden border-t border-border bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xs lg:hidden"
         >
           <ul className="grid grid-cols-4">
             {EMPLOYEE_BOTTOM_NAV.map((item) => {
               const Icon = item.icon;
               const active = location.pathname === item.to;
               return (
-                <li key={item.to}>
+                <li key={item.to} className="min-w-0">
                   <Link
                     to={item.to}
                     aria-current={active ? 'page' : undefined}
                     className={cn(
-                      'relative flex min-h-[60px] flex-col items-center justify-center gap-1 px-1 pt-2 pb-[max(0.625rem,env(safe-area-inset-bottom))] text-[12px] leading-4 font-medium transition-colors',
+                      'relative flex min-h-[60px] min-w-[44px] touch-manipulation flex-col items-center justify-center gap-1 px-1 py-2 text-[12px] leading-4 font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring',
                       active
                         ? 'text-primary font-semibold'
                         : 'text-muted-foreground hover:text-foreground',
@@ -1223,10 +1247,10 @@ function AppShellInner({ role, pageTitle, children, isPersistent = false }: AppS
                       <span
                         aria-hidden="true"
                         data-bottom-nav-indicator="true"
-                        className="absolute inset-x-3 top-0 h-[2px] rounded-b-full bg-primary"
+                        className="absolute inset-x-3 top-0 h-[3px] rounded-b-full bg-primary"
                       />
                     ) : null}
-                    <Icon className="h-5 w-5" aria-hidden="true" />
+                    <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
                     <span className="truncate max-w-full">{item.label}</span>
                   </Link>
                 </li>

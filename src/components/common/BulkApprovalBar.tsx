@@ -12,6 +12,8 @@ export interface BulkApprovalBarProps {
   selectedCount: number;
   itemLabel?: string;
   disabled?: boolean;
+  showWhenEmpty?: boolean;
+  disabledReason?: string;
   onClearSelection: () => void;
   onConfirmBulk: (input: {
     decision: 'approved' | 'rejected';
@@ -28,10 +30,13 @@ export function BulkApprovalBar({
   selectedCount,
   itemLabel = 'pengajuan',
   disabled = false,
+  showWhenEmpty = false,
+  disabledReason,
   onClearSelection,
   onConfirmBulk,
   onDone,
 }: BulkApprovalBarProps) {
+  const disabledHintId = React.useId();
   const [modalDecision, setModalDecision] = React.useState<'approved' | 'rejected' | null>(null);
   const [note, setNote] = React.useState('');
   const [validationError, setValidationError] = React.useState<string | null>(null);
@@ -94,9 +99,18 @@ export function BulkApprovalBar({
     }
   };
 
-  if (selectedCount <= 0 && modalDecision === null) {
+  if (selectedCount <= 0 && !showWhenEmpty && modalDecision === null) {
     return null;
   }
+
+  const actionsDisabled = selectedCount <= 0 || disabled || submitting;
+  const actionDisabledReason = submitting
+    ? 'Sedang memproses persetujuan massal…'
+    : selectedCount <= 0
+      ? (disabledReason ?? `Pilih minimal 1 ${itemLabel} terlebih dahulu untuk menjalankan aksi massal.`)
+      : disabled
+        ? (disabledReason ?? 'Aksi massal sementara dinonaktifkan karena proses lain sedang berjalan atau item tidak valid.')
+        : null;
 
   const isReject = modalDecision === 'rejected';
   const progressPct =
@@ -106,49 +120,71 @@ export function BulkApprovalBar({
 
   return (
     <>
-      {selectedCount > 0 ? (
+      {selectedCount > 0 || showWhenEmpty ? (
         <div
           role="region"
           aria-label="Aksi persetujuan massal"
-          className="sticky top-2 z-20 flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-primary/35 bg-accent/85 px-4 py-3 shadow-sm backdrop-blur-[2px]"
+          className={`sticky top-2 z-20 flex flex-col gap-2 rounded-[10px] border px-4 py-3 shadow-sm backdrop-blur-[2px] ${
+            selectedCount > 0
+              ? 'border-primary/35 bg-accent/85'
+              : 'border-border bg-secondary/45'
+          }`}
         >
-          <div className="flex items-center gap-2 text-sm font-medium text-accent-foreground">
-            <CheckSquare className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-            <span className="tabular-nums">
-              {selectedCount} {itemLabel} dipilih
-            </span>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-sm font-medium text-accent-foreground">
+              <CheckSquare className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+              <span className="tabular-nums">
+                {selectedCount} {itemLabel} dipilih
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                size="sm"
+                disabled={actionsDisabled}
+                title={actionDisabledReason ?? undefined}
+                aria-describedby={actionDisabledReason ? disabledHintId : undefined}
+                onClick={() => openModal('approved')}
+              >
+                <CheckCircle2 className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                Setujui Terpilih ({selectedCount})
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="destructive"
+                disabled={actionsDisabled}
+                title={actionDisabledReason ?? undefined}
+                aria-describedby={actionDisabledReason ? disabledHintId : undefined}
+                onClick={() => openModal('rejected')}
+              >
+                <XCircle className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                Tolak Terpilih ({selectedCount})
+              </Button>
+              {selectedCount > 0 ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={submitting}
+                  onClick={onClearSelection}
+                >
+                  Batal pilih
+                </Button>
+              ) : null}
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              size="sm"
-              disabled={disabled || submitting}
-              onClick={() => openModal('approved')}
+          {actionDisabledReason ? (
+            <p
+              id={disabledHintId}
+              data-testid="bulk-approval-disabled-hint"
+              className="text-[11px] text-muted-foreground"
             >
-              <CheckCircle2 className="mr-1.5 h-4 w-4" aria-hidden="true" />
-              Setujui Terpilih ({selectedCount})
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="destructive"
-              disabled={disabled || submitting}
-              onClick={() => openModal('rejected')}
-            >
-              <XCircle className="mr-1.5 h-4 w-4" aria-hidden="true" />
-              Tolak Terpilih ({selectedCount})
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={submitting}
-              onClick={onClearSelection}
-            >
-              Batal pilih
-            </Button>
-          </div>
+              {actionDisabledReason}
+            </p>
+          ) : null}
         </div>
       ) : null}
 

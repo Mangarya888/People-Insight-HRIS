@@ -1024,19 +1024,29 @@ export function CustomPayrollComponentsTab({
                       </td>
                       <td className="px-4 py-3 text-right">
                         {isLockedFinal ? (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            disabled
-                            title="Periode payroll sudah Final dan terkunci permanen"
-                            aria-label={`Penugasan ${def?.name ?? 'komponen'} milik ${
-                              item.employee?.full_name ?? 'karyawan'
-                            } terkunci (Final)`}
-                          >
-                            <Lock className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-                            Terkunci (Final)
-                          </Button>
+                          <div className="inline-flex flex-col items-end gap-1">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled
+                              title="Periode payroll sudah Final dan terkunci permanen. Gunakan tab Revisi Terkontrol untuk penyesuaian."
+                              aria-describedby={`custom-locked-hint-${item.id}`}
+                              aria-label={`Penugasan ${def?.name ?? 'komponen'} milik ${
+                                item.employee?.full_name ?? 'karyawan'
+                              } terkunci (Final)`}
+                            >
+                              <Lock className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+                              Terkunci (Final)
+                            </Button>
+                            <span
+                              id={`custom-locked-hint-${item.id}`}
+                              data-testid="locked-period-action-hint"
+                              className="text-[11px] text-muted-foreground"
+                            >
+                              Periode Final terkunci permanen
+                            </span>
+                          </div>
                         ) : (
                           <Button
                             type="button"

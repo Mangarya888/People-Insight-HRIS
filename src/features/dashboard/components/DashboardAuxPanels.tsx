@@ -155,7 +155,7 @@ export function PendingApprovalsSummaryPanel({
         <div className="flex flex-wrap items-center gap-2">
           {overdueSlaCount > 0 ? (
             <Link
-              to="/admin/approval-monitoring"
+              to="/admin/approval-monitoring?tab=monitoring&overdue=1"
               className="inline-flex items-center gap-1 rounded-md border border-[var(--danger-border)] bg-[var(--danger-bg)] px-2.5 py-1 text-xs font-medium text-[var(--danger-text)] hover:underline"
             >
               <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
@@ -188,7 +188,7 @@ export function PendingApprovalsSummaryPanel({
           <span className="tabular-nums font-semibold text-primary">{pendingOvertimeCount}</span>
         </Link>
         <Link
-          to="/admin/attendance-corrections"
+          to="/admin/attendance?tab=corrections"
           className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-secondary/40 px-3 py-1.5 font-medium text-foreground hover:bg-secondary"
         >
           <span>Koreksi Absensi</span>
@@ -197,7 +197,7 @@ export function PendingApprovalsSummaryPanel({
           </span>
         </Link>
         <Link
-          to="/admin/approval-monitoring"
+          to="/admin/approval-monitoring?tab=monitoring&status=pending"
           className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-secondary/40 px-3 py-1.5 font-medium text-foreground hover:bg-secondary"
         >
           <span>Monitoring SLA</span>

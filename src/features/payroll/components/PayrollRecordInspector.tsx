@@ -436,7 +436,17 @@ export function PayrollRecordInspector({
           </form>
         ) : null
       ) : (
-        <div className="space-y-2 border-t border-border pt-4">
+        <div className="space-y-2.5 border-t border-border pt-4">
+          <p
+            id="payroll-finalized-lock-hint"
+            data-testid="payroll-finalized-lock-hint"
+            className="flex items-start gap-1.5 rounded-lg border border-border bg-secondary/40 px-3 py-2 text-[11px] text-muted-foreground"
+          >
+            <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
+            <span>
+              Periode berstatus <strong className="font-medium text-foreground">Terkunci (Final)</strong>. Angka slip tidak dapat diedit langsung; gunakan tab Revisi Terkontrol bila perlu koreksi.
+            </span>
+          </p>
           {selectedRecord.payment_status === 'unpaid' && canApprovePayroll ? (
             <Button
               size="sm"
@@ -445,6 +455,27 @@ export function PayrollRecordInspector({
             >
               Tandai dibayar (simulasi)
             </Button>
+          ) : selectedRecord.payment_status === 'paid' && canApprovePayroll ? (
+            <div className="space-y-1">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="w-full"
+                disabled
+                title="Pembayaran slip gaji ini sudah tercatat Dibayar pada periode Terkunci (Final)."
+                aria-describedby="payroll-paid-locked-hint"
+              >
+                <Lock className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+                Terkunci (Sudah Dibayar)
+              </Button>
+              <p
+                id="payroll-paid-locked-hint"
+                className="text-[11px] text-muted-foreground text-center"
+              >
+                Status pembayaran sudah final dan tidak dapat diubah kembali.
+              </p>
+            </div>
           ) : null}
           <div className="grid grid-cols-2 gap-2">
             <Button variant="outline" size="sm" onClick={() => onOpenPreview(lineItems)}>

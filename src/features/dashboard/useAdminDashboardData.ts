@@ -86,6 +86,7 @@ export function useAdminDashboardData(
 
   const [loading, setLoading] = React.useState(true);
   const [refreshing, setRefreshing] = React.useState(false);
+  const [lastUpdatedAt, setLastUpdatedAt] = React.useState<string | null>(null);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
 
   const [activeEmployeesList, setActiveEmployeesList] = React.useState<Employee[]>([]);
@@ -273,6 +274,7 @@ export function useAdminDashboardData(
         if (hc.status === 'fulfilled') {
           setHeadcountRows(hc.value);
         }
+        setLastUpdatedAt(new Date().toISOString());
       } catch (err) {
         if (!silent) {
           setErrorMsg(mapFriendlyError(err, 'Gagal memuat ringkasan.'));
@@ -377,6 +379,7 @@ export function useAdminDashboardData(
     monthStart,
     loading,
     refreshing,
+    lastUpdatedAt,
     errorMsg,
     activeEmployeesList,
     totalEmployees,

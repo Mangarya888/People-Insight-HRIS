@@ -547,19 +547,51 @@ export function PayrollPeriodsTab({
               ) : null}
             </>
           ) : null}
-          {canApprovePayroll && selectedPeriod && selectedPeriod.status === 'draft' ? (
-            <Button
-              variant="outline"
-              onClick={() => setShowFinalizeConfirm(true)}
-              disabled={records.length === 0 || isPeriodActionBusy || finalizeGuard.blocked}
-              title={finalizeGuard.reason ?? undefined}
-              aria-describedby={
-                finalizeGuard.code === 'maker_checker' ? 'payroll-maker-checker-notice' : undefined
-              }
-            >
-              Finalisasi periode
-            </Button>
-          ) : null}
+          {canApprovePayroll && selectedPeriod && selectedPeriod.status === 'draft' ? (() => {
+            const finalizeDisabled =
+              records.length === 0 || isPeriodActionBusy || finalizeGuard.blocked;
+            const finalizeDisabledReason =
+              finalizeGuard.reason ??
+              (records.length === 0
+                ? 'Belum ada data karyawan pada periode draft ini. Jalankan Generate draft payroll terlebih dahulu.'
+                : isPeriodActionBusy
+                  ? 'Proses payroll lain sedang berjalan. Tunggu hingga selesai.'
+                  : null);
+            const finalizeDescribedBy = finalizeDisabled
+              ? [
+                  'payroll-finalize-disabled-hint',
+                  finalizeGuard.code === 'stale'
+                    ? 'payroll-stale-notice'
+                    : finalizeGuard.code === 'maker_checker'
+                      ? 'payroll-maker-checker-notice'
+                      : null,
+                ]
+                  .filter(Boolean)
+                  .join(' ')
+              : undefined;
+            return (
+              <div className="flex flex-col items-start gap-1">
+                <Button
+                  variant="outline"
+                  onClick={() => setShowFinalizeConfirm(true)}
+                  disabled={finalizeDisabled}
+                  title={finalizeDisabledReason ?? undefined}
+                  aria-describedby={finalizeDescribedBy}
+                >
+                  Finalisasi periode
+                </Button>
+                {finalizeDisabled && finalizeDisabledReason ? (
+                  <p
+                    id="payroll-finalize-disabled-hint"
+                    data-testid="payroll-finalize-disabled-hint"
+                    className="max-w-xs text-[11px] leading-snug text-muted-foreground"
+                  >
+                    {finalizeDisabledReason}
+                  </p>
+                ) : null}
+              </div>
+            );
+          })() : null}
         </div>
       ) : null}
 

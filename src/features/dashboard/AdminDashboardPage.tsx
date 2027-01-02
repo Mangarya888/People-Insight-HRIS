@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, Compass, RefreshCw } from 'lucide-react';
+import { AlertTriangle, Clock, Compass, RefreshCw } from 'lucide-react';
 import {
   Bar,
   CartesianGrid,
@@ -85,6 +85,7 @@ export function AdminDashboardPage() {
     monthStart,
     loading,
     refreshing,
+    lastUpdatedAt,
     errorMsg,
     activeEmployeesList,
     totalEmployees,
@@ -138,17 +139,21 @@ export function AdminDashboardPage() {
   const canShowQuickGuide = canViewEmployees || canManageAttendance;
   const pendingHelperText = `Cuti: ${pendingLeaves.length} · Lembur: ${pendingOvertimeCount} · Koreksi: ${pendingCorrectionCount}`;
   const pendingDrilldownTo =
-    canViewMonitoring &&
-    (overdueSlaCount > 0 || pendingOvertimeCount > 0 || pendingCorrectionCount > 0)
-      ? '/admin/approval-monitoring'
-      : canViewLeaves
-        ? '/admin/leaves?status=pending'
-        : canViewOvertime
-          ? '/admin/overtime'
-          : '/admin/attendance-corrections';
+    canViewMonitoring && overdueSlaCount > 0
+      ? '/admin/approval-monitoring?tab=monitoring&overdue=1'
+      : canViewMonitoring && (pendingOvertimeCount > 0 || pendingCorrectionCount > 0)
+        ? '/admin/approval-monitoring?tab=hr_queue'
+        : canViewLeaves
+          ? '/admin/leaves?status=pending'
+          : canViewOvertime
+            ? '/admin/overtime'
+            : '/admin/attendance?tab=corrections';
   const activeHeadcountCount = activeHeadcount
     ? activeHeadcount.unique_active_individuals
     : activeEmployeesList.length;
+  const freshnessTimeLabel = lastUpdatedAt
+    ? formatTimeInTimezone(lastUpdatedAt, activeTimezone)
+    : null;
 
   return (
     <AppShell role="admin" pageTitle="Ringkasan SDM">
@@ -159,9 +164,18 @@ export function AdminDashboardPage() {
           action={
             <div className="flex flex-wrap items-center gap-2.5">
               <RealtimeLiveBadge status={realtimeStatus} />
+              {freshnessTimeLabel && freshnessTimeLabel !== '—' ? (
+                <span
+                  data-testid="dashboard-freshness-timestamp"
+                  className="inline-flex items-center gap-1 rounded-full border border-border bg-secondary/50 px-2.5 py-1 text-xs text-muted-foreground tabular-nums"
+                >
+                  <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span>Data per {freshnessTimeLabel}</span>
+                </span>
+              ) : null}
               {overdueSlaCount > 0 ? (
                 <Link
-                  to="/admin/approval-monitoring"
+                  to="/admin/approval-monitoring?tab=monitoring&overdue=1"
                   className="inline-flex items-center gap-1 rounded-full border border-[var(--danger-border)] bg-[var(--danger-bg)] px-2.5 py-1 text-xs font-medium text-[var(--danger-text)] hover:underline"
                 >
                   <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
@@ -169,12 +183,7 @@ export function AdminDashboardPage() {
                 </Link>
               ) : null}
               {canShowQuickGuide && isGuideCollapsed ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => handleToggleGuide(false)}
-                >
+                <Button type="button" variant="outline" size="sm" onClick={() => handleToggleGuide(false)}>
                   <Compass className="h-4 w-4" aria-hidden="true" />
                   Panduan mulai cepat
                 </Button>
@@ -219,7 +228,7 @@ export function AdminDashboardPage() {
                 ? `Total kontrak aktif: ${activeHeadcount.total_active_contracts} (rehire: ${activeHeadcount.rehire_contract_count})`
                 : `Dari ${totalEmployees} master terdaftar`
             }
-            to="/admin/employees"
+            to="/admin/employees?status=active"
             loading={loading}
           />
           <MetricCard
@@ -236,7 +245,7 @@ export function AdminDashboardPage() {
             label="Izin disetujui hari ini"
             value={String(approvedLeavesToday.length)}
             helper="Izin/cuti aktif hari ini"
-            to="/admin/leaves?status=approved"
+            to={`/admin/leaves?status=approved&active_on=${todayLocal}`}
             loading={loading}
           />
           <MetricCard
@@ -349,77 +358,15 @@ export function AdminDashboardPage() {
                     margin={{ top: 8, right: 12, left: -4, bottom: 6 }}
                   >
                     <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
-                    <XAxis
-                      dataKey="minggu"
-                      tickMargin={8}
-                      tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }}
-                      axisLine={{ stroke: 'var(--border)' }}
-                      tickLine={false}
-                    />
-                    <YAxis
-                      yAxisId="count"
-                      allowDecimals={false}
-                      tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }}
-                      axisLine={false}
-                      tickLine={false}
-                    />
-                    <YAxis
-                      yAxisId="pct"
-                      orientation="right"
-                      domain={[0, 100]}
-                      unit="%"
-                      tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }}
-                      axisLine={false}
-                      tickLine={false}
-                    />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: 'var(--card)',
-                        borderColor: 'var(--border)',
-                        borderRadius: '8px',
-                        fontSize: '12px',
-                        color: 'var(--foreground)',
-                      }}
-                    />
-                    <Legend
-                      iconType="circle"
-                      wrapperStyle={{ fontSize: '12px', paddingTop: '8px' }}
-                    />
-                    <ReferenceLine
-                      yAxisId="pct"
-                      y={95}
-                      stroke="var(--chart-2)"
-                      strokeDasharray="4 4"
-                      label={{
-                        value: 'Target 95%',
-                        position: 'insideTopRight',
-                        fontSize: 11,
-                        fill: 'var(--muted-foreground)',
-                      }}
-                    />
-                    <Bar
-                      yAxisId="count"
-                      dataKey="hadir"
-                      name="Hadir"
-                      fill="var(--chart-1)"
-                      radius={[4, 4, 0, 0]}
-                    />
-                    <Bar
-                      yAxisId="count"
-                      dataKey="terlambat"
-                      name="Terlambat"
-                      fill="var(--chart-5)"
-                      radius={[4, 4, 0, 0]}
-                    />
-                    <Line
-                      yAxisId="pct"
-                      type="monotone"
-                      dataKey="hadirPct"
-                      name="Kehadiran (%)"
-                      stroke="var(--chart-2)"
-                      strokeWidth={2}
-                      dot={{ r: 3, fill: 'var(--chart-2)' }}
-                    />
+                    <XAxis dataKey="minggu" tickMargin={8} tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }} axisLine={{ stroke: 'var(--border)' }} tickLine={false} />
+                    <YAxis yAxisId="count" allowDecimals={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }} axisLine={false} tickLine={false} />
+                    <YAxis yAxisId="pct" orientation="right" domain={[0, 100]} unit="%" tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }} axisLine={false} tickLine={false} />
+                    <Tooltip contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px', fontSize: '12px', color: 'var(--foreground)' }} />
+                    <Legend iconType="circle" wrapperStyle={{ fontSize: '12px', paddingTop: '8px' }} />
+                    <ReferenceLine yAxisId="pct" y={95} stroke="var(--chart-2)" strokeDasharray="4 4" label={{ value: 'Target 95%', position: 'insideTopRight', fontSize: 11, fill: 'var(--muted-foreground)' }} />
+                    <Bar yAxisId="count" dataKey="hadir" name="Hadir" fill="var(--chart-1)" radius={[4, 4, 0, 0]} />
+                    <Bar yAxisId="count" dataKey="terlambat" name="Terlambat" fill="var(--chart-5)" radius={[4, 4, 0, 0]} />
+                    <Line yAxisId="pct" type="monotone" dataKey="hadirPct" name="Kehadiran (%)" stroke="var(--chart-2)" strokeWidth={2} dot={{ r: 3, fill: 'var(--chart-2)' }} />
                   </ComposedChart>
                 </ResponsiveContainer>
               </div>

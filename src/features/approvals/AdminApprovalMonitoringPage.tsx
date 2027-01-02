@@ -66,6 +66,31 @@ function parseApprovalTabParam(raw: string | null): ApprovalHubTab | null {
   return null;
 }
 
+function parseApprovalModuleParam(raw: string | null): ApprovalModuleType | '' {
+  if (
+    raw === 'leave' ||
+    raw === 'overtime' ||
+    raw === 'attendance_correction' ||
+    raw === 'payroll'
+  ) {
+    return raw;
+  }
+  return '';
+}
+
+function parseMonitoringStatusParam(raw: string | null): string {
+  if (
+    raw === 'pending' ||
+    raw === 'returned' ||
+    raw === 'approved' ||
+    raw === 'rejected' ||
+    raw === 'cancelled'
+  ) {
+    return raw;
+  }
+  return '';
+}
+
 export function AdminApprovalMonitoringPage() {
   const { activeCompanyId, companies, companySwitchNonce } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -84,29 +109,70 @@ export function AdminApprovalMonitoringPage() {
   const canAccessWorkflows = canViewAccess || canEscalateAccess || canManageOrg;
 
   const urlTabParam = parseApprovalTabParam(searchParams.get('tab'));
+  const urlModuleParam = parseApprovalModuleParam(searchParams.get('module'));
+  const urlStatusParam = parseMonitoringStatusParam(searchParams.get('status'));
+  const urlDeptParam = searchParams.get('dept') ?? '';
+  const urlOverdueParam =
+    searchParams.get('overdue') === '1' || searchParams.get('overdue') === 'true';
+  const hasExplicitMonitoringQuery = Boolean(
+    urlModuleParam || urlStatusParam || urlDeptParam || urlOverdueParam,
+  );
+
   const [activeTab, setActiveTab] = React.useState<ApprovalHubTab>(() => {
     if (urlTabParam === 'workflows' && !canAccessWorkflows) return 'monitoring';
     return urlTabParam ?? 'monitoring';
   });
-  const userPickedTabRef = React.useRef(Boolean(urlTabParam));
+  const userPickedTabRef = React.useRef(Boolean(urlTabParam || hasExplicitMonitoringQuery));
 
   React.useEffect(() => {
-    if (!urlTabParam) return;
-    if (urlTabParam === 'workflows' && !canAccessWorkflows) return;
-    userPickedTabRef.current = true;
-    setActiveTab(urlTabParam);
-  }, [urlTabParam, canAccessWorkflows]);
+    if (urlTabParam) {
+      if (urlTabParam === 'workflows' && !canAccessWorkflows) return;
+      userPickedTabRef.current = true;
+      setActiveTab(urlTabParam);
+    } else if (hasExplicitMonitoringQuery) {
+      userPickedTabRef.current = true;
+      setActiveTab('monitoring');
+    }
+  }, [urlTabParam, hasExplicitMonitoringQuery, canAccessWorkflows]);
+
+  const syncMonitoringParams = React.useCallback(
+    (patch: {
+      tab?: ApprovalHubTab;
+      module?: ApprovalModuleType | '';
+      status?: string;
+      dept?: string;
+      overdue?: boolean;
+    }) => {
+      const nextParams = new URLSearchParams(searchParams);
+      if (patch.tab !== undefined) {
+        if (patch.tab === 'monitoring') nextParams.delete('tab');
+        else nextParams.set('tab', patch.tab);
+      }
+      if (patch.module !== undefined) {
+        if (patch.module) nextParams.set('module', patch.module);
+        else nextParams.delete('module');
+      }
+      if (patch.status !== undefined) {
+        if (patch.status) nextParams.set('status', patch.status);
+        else nextParams.delete('status');
+      }
+      if (patch.dept !== undefined) {
+        if (patch.dept) nextParams.set('dept', patch.dept);
+        else nextParams.delete('dept');
+      }
+      if (patch.overdue !== undefined) {
+        if (patch.overdue) nextParams.set('overdue', '1');
+        else nextParams.delete('overdue');
+      }
+      setSearchParams(nextParams, { replace: true });
+    },
+    [searchParams, setSearchParams],
+  );
 
   const handleTabChange = (next: ApprovalHubTab) => {
     userPickedTabRef.current = true;
     setActiveTab(next);
-    const nextParams = new URLSearchParams(searchParams);
-    if (next === 'monitoring') {
-      nextParams.delete('tab');
-    } else {
-      nextParams.set('tab', next);
-    }
-    setSearchParams(nextParams, { replace: true });
+    syncMonitoringParams({ tab: next });
   };
   const [rows, setRows] = React.useState<ApprovalMonitoringRow[]>([]);
   const [inboxRows, setInboxRows] = React.useState<ApprovalInboxItem[]>([]);
@@ -119,10 +185,36 @@ export function AdminApprovalMonitoringPage() {
   const [hrQueueLoading, setHrQueueLoading] = React.useState(true);
   const [hasLoadedHrQueue, setHasLoadedHrQueue] = React.useState(false);
   const [hasLoadedMonitoring, setHasLoadedMonitoring] = React.useState(false);
-  const [moduleFilter, setModuleFilter] = React.useState<ApprovalModuleType | ''>('');
-  const [statusFilter, setStatusFilter] = React.useState('');
-  const [departmentFilter, setDepartmentFilter] = React.useState('');
-  const [onlyOverdue, setOnlyOverdue] = React.useState(false);
+  const [moduleFilter, setModuleFilterState] = React.useState<ApprovalModuleType | ''>(
+    () => urlModuleParam,
+  );
+  const [statusFilter, setStatusFilterState] = React.useState(() => urlStatusParam);
+  const [departmentFilter, setDepartmentFilterState] = React.useState(() => urlDeptParam);
+  const [onlyOverdue, setOnlyOverdueState] = React.useState(() => urlOverdueParam);
+
+  React.useEffect(() => {
+    setModuleFilterState(urlModuleParam);
+    setStatusFilterState(urlStatusParam);
+    setDepartmentFilterState(urlDeptParam);
+    setOnlyOverdueState(urlOverdueParam);
+  }, [urlModuleParam, urlStatusParam, urlDeptParam, urlOverdueParam]);
+
+  const setModuleFilter = (next: ApprovalModuleType | '') => {
+    setModuleFilterState(next);
+    syncMonitoringParams({ module: next });
+  };
+  const setStatusFilter = (next: string) => {
+    setStatusFilterState(next);
+    syncMonitoringParams({ status: next });
+  };
+  const setDepartmentFilter = (next: string) => {
+    setDepartmentFilterState(next);
+    syncMonitoringParams({ dept: next });
+  };
+  const setOnlyOverdue = (next: boolean) => {
+    setOnlyOverdueState(next);
+    syncMonitoringParams({ overdue: next });
+  };
   const [loading, setLoading] = React.useState(true);
   const [escalating, setEscalating] = React.useState(false);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
@@ -564,6 +656,8 @@ export function AdminApprovalMonitoringPage() {
           <UnifiedHrActionQueueTab
             items={unifiedHrQueueItems}
             loading={hrQueueLoading || !hasLoadedHrQueue}
+            searchParams={searchParams}
+            onSearchParamsChange={(next) => setSearchParams(next, { replace: true })}
             onChanged={loadMonitoring}
             onError={setErrorMsg}
             onToast={setToastMsg}

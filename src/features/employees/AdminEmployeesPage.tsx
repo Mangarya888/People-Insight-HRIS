@@ -373,6 +373,8 @@ export function AdminEmployeesPage() {
           <EmployeesDirectoryTab
             employees={employees}
             departments={departments}
+            searchParams={searchParams}
+            onSearchParamsChange={(next) => setSearchParams(next, { replace: true })}
             canCreateEmployee={canCreateEmployee}
             canManageAccounts={canManageAccounts}
             accountStatuses={accountStatuses}
