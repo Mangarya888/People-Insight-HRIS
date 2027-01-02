@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Calculator, ChevronDown, Search, Send, Wallet } from 'lucide-react';
+import { BookOpenCheck, Calculator, ChevronDown, Search, Send, Users, Wallet } from 'lucide-react';
 import { StatusChip } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -39,6 +39,12 @@ import type {
   PayrollStatutoryBreakdown,
   SalaryComponent,
 } from '@/types/domain';
+
+const PayrollGlJournalTab = React.lazy(() =>
+  import('@/components/payroll/PayrollGlJournalTab').then((m) => ({
+    default: m.PayrollGlJournalTab,
+  })),
+);
 
 interface PayrollPeriodsTabProps {
   activeCompanyId?: string | null;
@@ -126,6 +132,7 @@ export function PayrollPeriodsTab({
     incompleteAttendances: [],
   });
   const [showDeptSummary, setShowDeptSummary] = React.useState(false);
+  const [periodView, setPeriodView] = React.useState<'records' | 'gl_journal'>('records');
   const [readinessLoading, setReadinessLoading] = React.useState(false);
   const [previousPeriodRecords, setPreviousPeriodRecords] = React.useState<PayrollRecord[]>([]);
   const [governanceMeta, setGovernanceMeta] = React.useState<PayrollPeriodGovernanceMeta | null>(
@@ -733,7 +740,58 @@ export function PayrollPeriodsTab({
             </section>
           ) : null}
 
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+          <div
+            role="group"
+            aria-label="Mode tampilan periode payroll"
+            className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-border bg-secondary/40 p-1"
+          >
+            <button
+              type="button"
+              aria-pressed={periodView === 'records'}
+              onClick={() => setPeriodView('records')}
+              className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                periodView === 'records'
+                  ? 'bg-card text-foreground shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              <Users className="h-3.5 w-3.5" aria-hidden="true" />
+              Rincian Karyawan ({records.length})
+            </button>
+            <button
+              type="button"
+              aria-pressed={periodView === 'gl_journal'}
+              onClick={() => setPeriodView('gl_journal')}
+              className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                periodView === 'gl_journal'
+                  ? 'bg-card text-foreground shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              <BookOpenCheck className="h-3.5 w-3.5" aria-hidden="true" />
+              Jurnal Akuntansi (GL)
+            </button>
+          </div>
+
+          {periodView === 'gl_journal' ? (
+            <React.Suspense
+              fallback={
+                <div className="rounded-[10px] border border-border bg-card p-8 text-center text-sm text-muted-foreground">
+                  Memuat panel Jurnal Akuntansi (GL)…
+                </div>
+              }
+            >
+              <PayrollGlJournalTab
+                companyId={activeCompanyId}
+                period={selectedPeriod}
+                currency={activeCurrency}
+                canManagePayroll={canManagePayroll}
+                onError={onError}
+                onToast={onToast}
+              />
+            </React.Suspense>
+          ) : (
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
             <div className="lg:col-span-7 space-y-3">
               <div className="flex flex-wrap items-center gap-2.5">
                 <div className="relative flex-1 min-w-[180px]">
@@ -915,6 +973,7 @@ export function PayrollPeriodsTab({
               />
             ) : null}
           </div>
+          )}
         </>
       ) : (
         <div className="rounded-[10px] border border-border bg-card p-8 text-center space-y-3">
