@@ -373,6 +373,7 @@ export function AdminEmployeesPage() {
           <EmployeesDirectoryTab
             employees={employees}
             departments={departments}
+            activeCompanyId={activeCompanyId}
             searchParams={searchParams}
             onSearchParamsChange={(next) => setSearchParams(next, { replace: true })}
             canCreateEmployee={canCreateEmployee}
@@ -388,22 +389,27 @@ export function AdminEmployeesPage() {
             onManageAccount={setManagingAccountEmployee}
           />
         ) : (
-          <DepartmentsDirectoryTab
-            departments={departments}
-            onEditDepartment={openEditDepartment}
-          />
+          <DepartmentsDirectoryTab departments={departments} onEditDepartment={openEditDepartment} />
         )}
 
         <EmployeeDetailDrawer
           selectedEmployee={selectedEmployee}
           employeeById={employeeById}
+          departments={departments}
+          activeCompanyId={activeCompanyId}
+          activeCurrency={activeCompany?.currency ?? 'IDR'}
           canUpdateEmployee={canUpdateEmployee}
           canManageEmployee={canManageEmployee}
           onClose={() => setSelectedEmployee(null)}
           onEditEmployee={openEditEmployee}
-          onRequestDeactivate={(emp) => {
-            setDeactivateError(null);
-            setDeactivatingEmployee(emp);
+          onRequestDeactivate={(emp) => { setDeactivateError(null); setDeactivatingEmployee(emp); }}
+          onAssignmentRecorded={async (msg) => {
+            setToastMessage(msg);
+            const fresh = await listEmployees(activeCompanyId).catch(() => null);
+            if (fresh) {
+              setEmployees(fresh);
+              setSelectedEmployee((curr) => (curr ? (fresh.find((e) => e.id === curr.id) ?? curr) : null));
+            }
           }}
         />
 
@@ -424,38 +430,20 @@ export function AdminEmployeesPage() {
         <EmployeeAccountModal
           open={Boolean(managingAccountEmployee)}
           companyId={activeCompanyId}
-          employee={
-            managingAccountEmployee
-              ? (employeeById.get(managingAccountEmployee.id) ?? managingAccountEmployee)
-              : null
-          }
-          accountStatus={
-            managingAccountEmployee
-              ? (() => {
-                  const latest =
-                    employeeById.get(managingAccountEmployee.id) ?? managingAccountEmployee;
-                  return latest.profile_id ? (accountStatuses[latest.profile_id] ?? null) : null;
-                })()
-              : null
-          }
+          employee={managingAccountEmployee ? (employeeById.get(managingAccountEmployee.id) ?? managingAccountEmployee) : null}
+          accountStatus={(() => {
+            const latest = managingAccountEmployee ? (employeeById.get(managingAccountEmployee.id) ?? managingAccountEmployee) : null;
+            return latest?.profile_id ? (accountStatuses[latest.profile_id] ?? null) : null;
+          })()}
           currentUserId={context?.user_id ?? null}
           onClose={() => setManagingAccountEmployee(null)}
-          onChanged={async (msg) => {
-            setToastMessage(msg);
-            await loadData();
-          }}
+          onChanged={async (msg) => { setToastMessage(msg); await loadData(); }}
         />
 
         <Modal
           open={Boolean(deactivatingEmployee)}
-          onClose={() => {
-            if (!deactivating) setDeactivatingEmployee(null);
-          }}
-          title={
-            deactivatingEmployee
-              ? `Nonaktifkan ${deactivatingEmployee.full_name}?`
-              : 'Nonaktifkan karyawan'
-          }
+          onClose={() => { if (!deactivating) setDeactivatingEmployee(null); }}
+          title={deactivatingEmployee ? `Nonaktifkan ${deactivatingEmployee.full_name}?` : 'Nonaktifkan karyawan'}
           size="md"
           closeButtonLabel="Tutup konfirmasi nonaktifkan karyawan"
           closeOnBackdrop={!deactivating}
@@ -464,11 +452,7 @@ export function AdminEmployeesPage() {
         >
           <EmployeeDeactivateContent
             employee={deactivatingEmployee}
-            accountStatus={
-              deactivatingEmployee?.profile_id
-                ? (accountStatuses[deactivatingEmployee.profile_id] ?? null)
-                : null
-            }
+            accountStatus={deactivatingEmployee?.profile_id ? (accountStatuses[deactivatingEmployee.profile_id] ?? null) : null}
             currentUserId={context?.user_id ?? null}
             canManageAccounts={canManageAccounts}
             activeTimezone={activeTimezone}
@@ -483,10 +467,7 @@ export function AdminEmployeesPage() {
           open={deptModalOpen}
           editingDepartment={editingDepartment}
           onClose={() => setDeptModalOpen(false)}
-          onSaved={async (msg) => {
-            setToastMessage(msg);
-            await loadData();
-          }}
+          onSaved={async (msg) => { setToastMessage(msg); await loadData(); }}
         />
       </div>
     </AppShell>

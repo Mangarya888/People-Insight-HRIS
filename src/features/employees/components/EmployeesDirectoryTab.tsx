@@ -1,18 +1,24 @@
 import * as React from 'react';
-import { KeyRound, Pencil, Plus, Search, UserPlus, UsersRound } from 'lucide-react';
+import { CalendarClock, KeyRound, Pencil, Plus, RotateCcw, Search, Tag, UserPlus, UsersRound } from 'lucide-react';
 import { AdminPaginationFooter } from '@/components/common/AdminPaginationFooter';
 import { StatusChip } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { EMPLOYMENT_LABEL } from '@/features/employees/components/employeeConstants';
 import { formatDateID, getInitials } from '@/lib/format';
+import { mapFriendlyError } from '@/lib/friendlyErrors';
 import type { PaginationMeta } from '@/lib/pagination';
 import type { EmployeeAccountStatus } from '@/services/accountLifecycleService';
+import {
+  getEmployeeAssignmentAsOf,
+  type EmployeeAssignmentAsOfRow,
+} from '@/services/employeeAssignmentService';
 import type { Department, Employee } from '@/types/domain';
 
 interface EmployeesDirectoryTabProps {
   employees: Employee[];
   departments: Department[];
+  activeCompanyId?: string | null;
   searchParams?: URLSearchParams;
   onSearchParamsChange?: (next: URLSearchParams) => void;
   canCreateEmployee: boolean;
@@ -33,9 +39,15 @@ function parseEmployeeStatusParam(raw: string | null): 'all' | 'active' | 'inact
   return 'all';
 }
 
+function parseIsoDateParam(raw: string | null): string {
+  if (!raw) return '';
+  return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : '';
+}
+
 export function EmployeesDirectoryTab({
   employees,
   departments,
+  activeCompanyId = null,
   searchParams,
   onSearchParamsChange,
   canCreateEmployee,
@@ -53,20 +65,54 @@ export function EmployeesDirectoryTab({
   const urlQ = searchParams?.get('q') ?? '';
   const urlDept = searchParams?.get('dept') || 'all';
   const urlStatus = parseEmployeeStatusParam(searchParams?.get('status') ?? null);
+  const urlAsOf = parseIsoDateParam(searchParams?.get('as_of') ?? null);
 
   const [search, setSearchState] = React.useState(() => urlQ);
   const [departmentFilter, setDepartmentFilterState] = React.useState(() => urlDept);
   const [statusFilter, setStatusFilterState] = React.useState<string>(() => urlStatus);
+  const [asOfDate, setAsOfDateState] = React.useState<string>(() => urlAsOf);
+  const [asOfLoading, setAsOfLoading] = React.useState(false);
+  const [asOfError, setAsOfError] = React.useState<string | null>(null);
+  const [asOfRows, setAsOfRows] = React.useState<EmployeeAssignmentAsOfRow[] | null>(null);
 
   React.useEffect(() => {
     if (!searchParams) return;
     setSearchState(urlQ);
     setDepartmentFilterState(urlDept);
     setStatusFilterState(urlStatus);
-  }, [searchParams, urlQ, urlDept, urlStatus]);
+    setAsOfDateState(urlAsOf);
+  }, [searchParams, urlQ, urlDept, urlStatus, urlAsOf]);
+
+  React.useEffect(() => {
+    if (!asOfDate) {
+      setAsOfRows(null);
+      setAsOfError(null);
+      setAsOfLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setAsOfLoading(true);
+    setAsOfError(null);
+    void getEmployeeAssignmentAsOf(activeCompanyId, asOfDate)
+      .then((rows) => {
+        if (!cancelled) setAsOfRows(rows);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setAsOfRows([]);
+          setAsOfError(mapFriendlyError(err, 'Gagal memuat snapshot penugasan per tanggal.'));
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setAsOfLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [asOfDate, activeCompanyId]);
 
   const updateUrlParams = React.useCallback(
-    (patch: { q?: string; dept?: string; status?: string }) => {
+    (patch: { q?: string; dept?: string; status?: string; as_of?: string }) => {
       if (!searchParams || !onSearchParamsChange) return;
       const next = new URLSearchParams(searchParams);
       if (patch.q !== undefined) {
@@ -80,6 +126,10 @@ export function EmployeesDirectoryTab({
       if (patch.status !== undefined) {
         if (patch.status && patch.status !== 'all') next.set('status', patch.status);
         else next.delete('status');
+      }
+      if (patch.as_of !== undefined) {
+        if (patch.as_of) next.set('as_of', patch.as_of);
+        else next.delete('as_of');
       }
       onSearchParamsChange(next);
     },
@@ -101,24 +151,46 @@ export function EmployeesDirectoryTab({
     updateUrlParams({ status: value });
   };
 
+  const setAsOfDate = (value: string) => {
+    setAsOfDateState(value);
+    updateUrlParams({ as_of: value });
+  };
+
+  const asOfByEmployeeId = React.useMemo(() => {
+    if (!asOfRows) return null;
+    return new Map(asOfRows.map((row) => [row.employee_id, row]));
+  }, [asOfRows]);
+
+  const isSnapshotMode = Boolean(asOfDate);
+
   const filteredEmployees = React.useMemo(() => {
     const q = search.trim().toLowerCase();
     return employees.filter((emp) => {
+      const snap = isSnapshotMode ? asOfByEmployeeId?.get(emp.id) : undefined;
+      if (isSnapshotMode && asOfByEmployeeId && !snap) {
+        return false;
+      }
+      const effectiveDeptId = snap ? snap.department_id : emp.department_id;
+      const effectiveTitle = (snap?.job_title ?? emp.position).toLowerCase();
+      const effectiveCostCenter = (snap?.cost_center_code ?? '').toLowerCase();
       const matchesQuery =
         !q ||
         emp.full_name.toLowerCase().includes(q) ||
-        emp.employee_code.toLowerCase().includes(q);
-      const matchesDept = departmentFilter === 'all' || emp.department_id === departmentFilter;
+        emp.employee_code.toLowerCase().includes(q) ||
+        effectiveTitle.includes(q) ||
+        effectiveCostCenter.includes(q);
+      const matchesDept = departmentFilter === 'all' || effectiveDeptId === departmentFilter;
       const matchesStatus = statusFilter === 'all' || emp.status === statusFilter;
       return matchesQuery && matchesDept && matchesStatus;
     });
-  }, [employees, search, departmentFilter, statusFilter]);
+  }, [employees, search, departmentFilter, statusFilter, isSnapshotMode, asOfByEmployeeId]);
 
   const resetFilters = () => {
     setSearchState('');
     setDepartmentFilterState('all');
     setStatusFilterState('all');
-    updateUrlParams({ q: '', dept: 'all', status: 'all' });
+    setAsOfDateState('');
+    updateUrlParams({ q: '', dept: 'all', status: 'all', as_of: '' });
   };
 
   return (
@@ -168,13 +240,65 @@ export function EmployeesDirectoryTab({
             <option value="inactive">Nonaktif</option>
           </select>
 
-          {search || departmentFilter !== 'all' || statusFilter !== 'all' ? (
+          <div className="inline-flex items-center gap-1.5">
+            <label htmlFor="emp-dir-as-of-filter" className="sr-only">
+              Per Tanggal (as_of)
+            </label>
+            <Input
+              id="emp-dir-as-of-filter"
+              type="date"
+              aria-label="Per Tanggal (as_of)"
+              title="Lihat snapshot penugasan, Cost Center, dan jabatan karyawan per tanggal tertentu"
+              value={asOfDate}
+              onChange={(e) => setAsOfDate(e.target.value)}
+              className="min-h-[44px] md:min-h-[40px] w-40 text-[16px] md:text-sm"
+            />
+          </div>
+
+          {search || departmentFilter !== 'all' || statusFilter !== 'all' || asOfDate ? (
             <Button variant="ghost" size="sm" onClick={resetFilters}>
               Reset
             </Button>
           ) : null}
         </div>
       </div>
+
+      {isSnapshotMode ? (
+        <div
+          role="status"
+          data-testid="employees-as-of-banner"
+          className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-[var(--info-border)] bg-[var(--info-bg)] px-3.5 py-2.5 text-xs text-[var(--info-text)]"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <CalendarClock className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>
+              <strong>Mode Snapshot per {formatDateID(asOfDate)}</strong>
+              {asOfLoading
+                ? ' — Memuat penugasan efektif…'
+                : ` — Menampilkan ${filteredEmployees.length} karyawan dengan penugasan aktif pada tanggal ini.`}
+            </span>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setAsOfDate('')}
+            className="bg-card text-foreground"
+          >
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+            Kembali ke Hari Ini
+          </Button>
+        </div>
+      ) : null}
+
+      {asOfError ? (
+        <div
+          role="alert"
+          className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3.5 py-2.5 text-xs text-[var(--danger-text)]"
+        >
+          {asOfError}
+        </div>
+      ) : null}
 
       <div className="rounded-[10px] border border-border bg-card overflow-hidden">
         <div className="overflow-x-auto">
@@ -184,6 +308,7 @@ export function EmployeesDirectoryTab({
                 <th className="h-11 px-4">Kode</th>
                 <th className="h-11 px-4">Karyawan</th>
                 <th className="h-11 px-4">Departemen</th>
+                {isSnapshotMode ? <th className="h-11 px-4">Cost Center</th> : null}
                 <th className="h-11 px-4">Jabatan</th>
                 <th className="h-11 px-4">Bergabung</th>
                 <th className="h-11 px-4">Jenis</th>
@@ -195,7 +320,7 @@ export function EmployeesDirectoryTab({
             <tbody className={filteredEmployees.length > 0 ? 'divide-y divide-border' : undefined}>
               {filteredEmployees.length === 0 ? (
                 <tr className="border-0">
-                  <td colSpan={9} className="px-4 py-10 text-center">
+                  <td colSpan={isSnapshotMode ? 10 : 9} className="px-4 py-10 text-center">
                     <div className="mx-auto max-w-md space-y-2.5">
                       <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-accent text-primary">
                         <UsersRound className="h-5 w-5" aria-hidden="true" />
@@ -227,6 +352,7 @@ export function EmployeesDirectoryTab({
                 </tr>
               ) : (
                 filteredEmployees.map((emp) => {
+                  const snap = isSnapshotMode ? asOfByEmployeeId?.get(emp.id) : undefined;
                   const acct = emp.profile_id ? accountStatuses[emp.profile_id] : undefined;
                   const hasAccount = Boolean(emp.profile_id);
                   const isSuspended = Boolean(acct?.is_suspended);
@@ -247,9 +373,17 @@ export function EmployeesDirectoryTab({
                         </div>
                       </td>
                       <td className="px-4 py-3 text-muted-foreground">
-                        {emp.department?.name ?? '—'}
+                        {snap?.department_name ?? emp.department?.name ?? '—'}
                       </td>
-                      <td className="px-4 py-3">{emp.position}</td>
+                      {isSnapshotMode ? (
+                        <td className="px-4 py-3">
+                          <span className="inline-flex items-center gap-1 rounded-md border border-border bg-secondary/50 px-2 py-0.5 font-mono text-xs font-medium text-foreground">
+                            <Tag className="h-3 w-3 text-primary" aria-hidden="true" />
+                            {snap?.cost_center_code ?? 'GEN-000'}
+                          </span>
+                        </td>
+                      ) : null}
+                      <td className="px-4 py-3">{snap?.job_title ?? emp.position}</td>
                       <td className="px-4 py-3 tabular-nums text-muted-foreground">
                         {formatDateID(emp.hire_date)}
                       </td>

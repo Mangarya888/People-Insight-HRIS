@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { CalendarRange, FileSignature, MailCheck, UserX } from 'lucide-react';
+import { EmployeeAssignmentHistoryTab } from '@/components/employees/EmployeeAssignmentHistoryTab';
 import { StatusChip, type StatusTone } from '@/components/common/StatusChip';
 import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/ui/modal';
@@ -9,7 +10,7 @@ import {
   getEmployeeLifecycle,
 } from '@/features/employees/employeeService';
 import { formatDateID, maskNikDemo } from '@/lib/format';
-import type { Employee } from '@/types/domain';
+import type { Department, Employee } from '@/types/domain';
 
 const CONTRACT_TYPE_LABEL: Record<string, string> = {
   permanent: 'Tetap',
@@ -37,29 +38,44 @@ const INVITATION_STATUS_META: Record<string, { label: string; tone: StatusTone }
 interface EmployeeDetailDrawerProps {
   selectedEmployee: Employee | null;
   employeeById: Map<string, Employee>;
+  departments?: Department[];
+  activeCompanyId?: string | null;
+  activeCurrency?: string;
   canUpdateEmployee: boolean;
   canManageEmployee: boolean;
   onClose: () => void;
   onEditEmployee: (emp: Employee) => void;
   onRequestDeactivate: (emp: Employee) => void;
+  onAssignmentRecorded?: (msg: string) => Promise<void> | void;
 }
 
 export function EmployeeDetailDrawer({
   selectedEmployee,
   employeeById,
+  departments = [],
+  activeCompanyId = null,
+  activeCurrency = 'IDR',
   canUpdateEmployee,
   canManageEmployee,
   onClose,
   onEditEmployee,
   onRequestDeactivate,
+  onAssignmentRecorded,
 }: EmployeeDetailDrawerProps) {
+  const [drawerTab, setDrawerTab] = React.useState<'overview' | 'assignments'>('overview');
   const [lifecycleLoading, setLifecycleLoading] = React.useState(false);
   const [lifecycleDetail, setLifecycleDetail] = React.useState<EmployeeLifecycleDetail | null>(
     null,
   );
 
+  const selectedEmployeeId = selectedEmployee?.id ?? null;
+
   React.useEffect(() => {
-    if (!selectedEmployee) {
+    setDrawerTab('overview');
+  }, [selectedEmployeeId]);
+
+  React.useEffect(() => {
+    if (!selectedEmployeeId) {
       setLifecycleDetail(null);
       setLifecycleLoading(false);
       return;
@@ -67,7 +83,7 @@ export function EmployeeDetailDrawer({
     let cancelled = false;
     setLifecycleLoading(true);
     setLifecycleDetail(null);
-    void getEmployeeLifecycle(selectedEmployee.id)
+    void getEmployeeLifecycle(selectedEmployeeId)
       .then((detail) => {
         if (!cancelled) setLifecycleDetail(detail);
       })
@@ -82,7 +98,7 @@ export function EmployeeDetailDrawer({
     return () => {
       cancelled = true;
     };
-  }, [selectedEmployee]);
+  }, [selectedEmployeeId]);
 
   const manager =
     selectedEmployee?.manager_id ? employeeById.get(selectedEmployee.manager_id) : undefined;
@@ -101,6 +117,50 @@ export function EmployeeDetailDrawer({
       closeButtonLabel="Tutup detail karyawan"
     >
       {selectedEmployee ? (
+        <div className="space-y-4">
+          <div
+            role="tablist"
+            aria-label="Tab detail karyawan"
+            className="flex items-center gap-4 border-b border-border"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={drawerTab === 'overview'}
+              onClick={() => setDrawerTab('overview')}
+              className={`border-b-2 pb-2 text-xs font-semibold transition-colors ${
+                drawerTab === 'overview'
+                  ? 'border-primary text-foreground'
+                  : 'border-transparent text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              Ringkasan
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={drawerTab === 'assignments'}
+              onClick={() => setDrawerTab('assignments')}
+              className={`border-b-2 pb-2 text-xs font-semibold transition-colors ${
+                drawerTab === 'assignments'
+                  ? 'border-primary text-foreground'
+                  : 'border-transparent text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              Riwayat Penugasan
+            </button>
+          </div>
+
+          {drawerTab === 'assignments' ? (
+            <EmployeeAssignmentHistoryTab
+              employee={selectedEmployee}
+              activeCompanyId={activeCompanyId}
+              activeCurrency={activeCurrency}
+              departments={departments}
+              canRecordAssignment={canUpdateEmployee || canManageEmployee}
+              onAssignmentRecorded={onAssignmentRecorded}
+            />
+          ) : (
         <div>
           <dl className="space-y-3 text-sm">
             <div className="flex justify-between gap-4 border-b border-border pb-2">
@@ -321,6 +381,8 @@ export function EmployeeDetailDrawer({
               ) : null}
             </div>
           ) : null}
+        </div>
+          )}
         </div>
       ) : null}
     </Modal>

@@ -27,6 +27,8 @@ export const FRIENDLY_ERROR_MESSAGES: Record<string, string> = {
     'Masa berlaku API key ini telah berakhir. Terbitkan API key sintetis baru melalui menu Integrasi & Reliabilitas.',
   VALIDATION_FAILED:
     'Data yang dimasukkan belum sesuai. Periksa kembali kolom wajib dan format isian Anda.',
+  OVERLAP_ASSIGNMENT_DATE:
+    'Tanggal efektif penugasan harus lebih baru dari penugasan aktif terakhir dan tidak boleh tumpang tindih.',
 
   // Auth & session
   AUTH_REQUIRED: 'Sesi login Anda telah berakhir. Silakan masuk kembali.',
